@@ -130,7 +130,7 @@ export function strip<K extends keyof HTMLElementTagNameMap>(tag: K, kind: Threa
 /** A thread's one-line head: its title, then who can see it and its status as text, such as "Local · answered". Only a thread about a whole file or PR, or one outside the diff's lines, names its place. */
 function threadHead(thread: Thread, note: string, status: readonly string[], place: string, title?: string): HTMLElement {
   const node = el('summary', 'strip');
-  const source = el('span', 'source', [kindLabels[threadKind(thread)], ...status.map((part) => part.toLowerCase())].join(' · '));
+  const source = el('span', 'source', [thread.source === 'github' ? 'GitHub' : kindLabels[threadKind(thread)], ...status.map((part) => part.toLowerCase())].join(' · '));
   source.title = note;
   node.append(...title === undefined ? [] : [el('span', 'title', title)], source, el('span', 'gap'), el('span', 'muted at' + (thread.scope === undefined ? ' line' : ''), place));
   return node;
@@ -156,25 +156,17 @@ function drawThread(thread: Thread, chapter: boolean): HTMLElement {
   box.addEventListener('toggle', () => {
     if (box.open === !thread.resolved) threadOpen.delete(thread.id); else threadOpen.set(thread.id, box.open);
   });
-  const status = github ? thread.status.split(' · ').filter((part) => part !== 'Open' && part !== 'Pending')
+  const status = github ? thread.status.split(' · ')
     : thread.status.split(' · ').filter((part) => !fromClaude || part !== 'Answered');
   const summary = threadHead(thread,
     github ? (thread.pending ? 'Only you see it until you submit your review.' : 'Everyone on the PR sees it.') : fromAnalysis ? 'From Claude\'s guide. Reply to ask about it.' : fromClaude ? 'From Claude\'s code review. Reply to ask about it.' : 'Only you and Claude see it.',
-    status, thread.scope === 'pullRequest' ? 'Whole PR' : thread.scope === 'file' ? 'Whole file' : (thread.side === 'old' ? 'Base · ' : '') + range(thread.startLine, thread.endLine, thread.source === 'local' && thread.marked !== undefined ? thread.columns : undefined), thread.source === 'local' ? thread.title : undefined);
+    status, thread.scope === 'pullRequest' ? 'Whole PR' : thread.scope === 'file' ? 'Whole file' : (thread.side === 'old' ? 'Base · ' : '') + range(thread.startLine, thread.endLine, thread.source === 'local' && thread.marked !== undefined ? thread.columns : undefined), thread.source === 'local' ? thread.title : thread.text.split('\n')[0] || undefined);
   box.addEventListener('mouseenter', () => { hoverSpan(thread.id); });
   box.addEventListener('mouseleave', () => { hoverSpan(undefined); });
   summary.addEventListener('click', () => { if (box.open) keepInView(box, summary); });
   if (finding !== undefined) {
     summary.querySelector('.source')?.after(...agentTags(finding.reviewers));
     summary.querySelector('.gap')?.after(...findingMarks(finding));
-  }
-  if (thread.url) {
-    const open = el('button', 'icon-button');
-    open.append(icon(icons.github));
-    open.setAttribute('aria-label', 'Open on GitHub');
-    open.dataset.tip = 'Open on GitHub';
-    open.addEventListener('click', (event) => { event.preventDefault(); event.stopPropagation(); post({ action: 'github', id: thread.id }); });
-    summary.append(open);
   }
   summary.hidden = chapter;
   box.append(summary);
@@ -323,6 +315,7 @@ function threadMenu(thread: Thread): HTMLElement | undefined {
   if (thread.source === 'local' && !thread.url && !received.current?.localMode) rows.push(publishRow(thread));
   else if (thread.source !== 'local' && !thread.url && !received.current?.localMode) rows.push({ label: 'Publish to GitHub', svg: icons.github, run: () => post({ action: 'publish', id: thread.id }) });
   if (thread.source === 'local') rows.push({ label: 'Archive', svg: icons.archive, run: () => setArchived(thread, true) });
+  if (thread.url) rows.unshift({ label: 'Open on GitHub', svg: icons.github, run: () => post({ action: 'github', id: thread.id }) });
   if (rows.length === 0) return undefined;
   const id = 'thread-more-' + thread.id;
   const more = button('', () => {

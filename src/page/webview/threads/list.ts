@@ -76,7 +76,13 @@ export function renderNavThreads(): void {
     item.append(row);
     list.append(item);
   }
-  panel.replaceChildren(el('h3', 'nav-section', 'Threads'), list);
+  // Beside the diffs the section is a heading; on a narrow page it folds into a row like the file list.
+  const head = el('button', 'nav-section');
+  head.setAttribute('aria-expanded', String(!ui.threadsFolded));
+  head.append(chevronMark(ui.threadsFolded), el('span', 'wide', 'Threads'), el('span', 'narrow', threads.length + (threads.length === 1 ? ' thread' : ' threads')));
+  head.addEventListener('click', () => { ui.threadsFolded = !ui.threadsFolded; renderNavThreads(); });
+  panel.classList.toggle('folded', ui.threadsFolded);
+  panel.replaceChildren(head, list);
 }
 
 /** A thread's name in lists: its title, or the first line of its first message. */
