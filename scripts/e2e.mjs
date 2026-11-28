@@ -148,7 +148,7 @@ const scenarios = [
       step('The Claude chip opened and closed its menu');
 
       await page.click('button:has-text("Resolve")');
-      await page.locator('.state:visible', { hasText: 'Resolved' }).first().waitFor({ timeout: 10_000 });
+      await page.locator('details.thread > summary .source:visible', { hasText: 'resolved' }).first().waitFor({ timeout: 10_000 });
       await workbench.screenshot({ path: join(out, 'local-resolved.png') });
       step('Resolve marked the thread resolved');
     },
