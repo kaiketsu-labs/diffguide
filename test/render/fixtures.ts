@@ -30,6 +30,8 @@ export interface Step {
   /** A key or chord for the focused element, in Playwright's names, such as `ControlOrMeta+F`. */
   readonly press?: string;
   readonly hover?: string;
+  /** A selector to focus, as Tab would. */
+  readonly focus?: string;
   readonly scroll?: number;
   readonly scrollTo?: string;
   readonly wait?: number;
@@ -321,6 +323,90 @@ const headerFits = (width: number): Scene => scene(longHeader, [
   { click: '#tab-files', wait: 200 }, { tallest: ['.seg', 30] }, { inside: ['.seg > *', '.seg'] }, { shot: `header-long-${width}-files.png` },
 ], { width, height: 500 });
 
+/** The Files tab of a large PR: a long path, big counts, added, deleted and renamed files, a Markdown file, long thread titles, a GitHub thread and a resolved one. */
+const longPath = 'src/service/classification/hierarchical_taxonomy_classifier_with_fallback.py';
+const longTitle = 'Why does the fallback taxonomy swallow every ValueError from the upstream client instead of surfacing the original traceback to the caller?';
+const sized = (path: string, change: FileDiff['change'], additions: number, deletions: number, extra: Partial<FileDiff> = {}): FileDiff => ({ ...file(path), change, additions, deletions, ...extra });
+const filesTabFiles: FileDiff[] = [
+  sized(longPath, 'modified', 1234, 112), file('src/auth/user.ts'), file('src/api/client.ts'), sized('src/export/new_streaming_writer.ts', 'added', 88, 0),
+  sized('src/legacy/removed_helper.ts', 'deleted', 0, 40), sized('src/export/renamed_writer.ts', 'renamed', 3, 1, { oldPath: 'src/export/old_writer.ts' }), sized('docs/README.md', 'modified', 12, 3),
+];
+const lastWordHuman = (each: OverviewState['threads'][number]): OverviewState['threads'][number] => {
+  const { newAnswer: _newAnswer, ...rest } = each;
+  return { ...rest, status: 'Open', messages: each.messages.slice(0, 1) };
+};
+const filesTabState: OverviewState = {
+  ...pullRequest, heading: 'feat(export): stream notes as newline-delimited JSON', headBranch: 'feature/streaming-export',
+  changes: { additions: 1334, deletions: 155, files: filesTabFiles.length }, reviewed: { done: 1, total: filesTabFiles.length }, viewed: ['docs/README.md'],
+  threads: [
+    { ...thread('aaaaaaaa-1111-1111-1111-111111111111', longPath, 8, longTitle, 3), messages: [
+      { author: 'human', html: '<p>' + longTitle + '</p>', createdAt: ago(9), intent: 'ask' },
+      { author: 'claude', html: '<p>The wrapper catches <code>Exception</code> around the whole call, so a <code>ValueError</code> from the client is logged and replaced by the fallback label. That also hides real bugs in the client, which is why the traceback never reaches the caller.</p>', createdAt: ago(3), model: 'claude-opus-5-5' },
+    ] },
+    ...pullRequest.threads,
+    lastWordHuman(thread('bbbbbbbb-2222-2222-2222-222222222222', 'src/export/new_streaming_writer.ts', 6, 'Flush after every record, or only at the end of the stream?', 12)),
+    thread('cccccccc-3333-3333-3333-333333333333', 'src/export/renamed_writer.ts', 5, 'Keep the old export name as an alias for one release', 40),
+    thread('dddddddd-4444-4444-4444-444444444444', 'docs/README.md', 7, 'Document the new --stream flag and its exit codes in the usage section', 55, true),
+  ],
+  github: [{ id: 'g-files-1', location: 'src/auth/user.ts:9', text: 'Could this return early?', status: 'Open', url: 'https://github.com/acme/app/pull/142#discussion_r1', path: 'src/auth/user.ts', side: 'new', startLine: 9, endLine: 9, outdated: false, resolved: false, pending: false,
+    messages: [{ id: 'gm1', author: 'alice', avatarUrl: '', html: '<p>Could this return early instead of nesting?</p>', body: 'Could this return early instead of nesting?', canDelete: false, canEdit: false, canHide: false, canReact: false, edited: false, reactions: [], pending: false, createdAt: ago(80) }] }],
+};
+const filesTabScene = (width: number, extra: readonly Step[] = [], tail: readonly Step[] = []): Scene => ({
+  state: filesTabState, messages: [{ state: filesTabState }, { ...filesMessage, files: filesTabFiles }], saved: { view: 'files' }, width, height: 900, steps: [...extra, ...tail],
+});
+const userThread = '#thread-11111111-1111-1111-1111-111111111111';
+const resolvedThread = '#thread-22222222-2222-2222-2222-222222222222';
+const longTitled = '#thread-aaaaaaaa-1111-1111-1111-111111111111';
+const userHead = '.file[data-path="src/auth/user.ts"] > .file-head';
+const longHead = `.file[data-path="${longPath}"] > .file-head`;
+/** The plain tree panel with its Threads section; no card, no "M", no old icons. */
+const treeChecks = (width: number): Step[] => [
+  { expect: '#file-filter:visible' }, { tallest: ['#file-filter', 30] }, { inside: ['#filter-menu', '#filter-box'] }, { absent: '#search-toggle' }, { absent: '#nav-toggle' }, { absent: '#fold-all' }, { absent: '#nav-split' },
+  { css: ['#file-nav', '', 'border-top-style', 'none'] }, { css: ['#nav-threads', '', 'border-top-style', 'none'] }, { css: ['#nav-threads', '', 'border-top-left-radius', '0px'] },
+  { expect: '#nav-threads .nav-section', text: 'Threads' }, { absent: '#nav-threads .nav-head' }, { expect: '#nav-threads .nav-thread', count: 8 },
+  { expect: '#nav-threads .nav-who.agent' }, { expect: '#nav-threads .nav-who:not(.agent):not(.resolved)' }, { expect: '#nav-threads .nav-who.resolved', count: 2 }, { absent: '#nav-threads .nav-kind' },
+  { tallest: ['#nav-threads .nav-thread', 26] }, { css: ['#nav-threads .nav-thread .nav-name', '', 'text-overflow', 'ellipsis'] }, { css: ['#nav-threads .nav-thread .nav-name', '', 'white-space', 'nowrap'] }, { tallest: ['#file-nav .nav-file', 26] },
+  { absent: '.nav-file .badge:text-is("M")' }, { absent: '.badge.modified' }, { expect: '#file-nav .badge.added', text: 'A' }, { expect: '#file-nav .badge.deleted', text: 'D' }, { expect: '#file-nav .badge.renamed', text: 'R' },
+  { shot: `files-tab-${width}.png` },
+];
+/** At rest the header shows the path, counts and Viewed only; its actions take no room and never cover them. */
+const headChecks = (width: number): Step[] => [
+  { hover: '#nav-col' }, { css: [`${userHead} .head-actions > span`, '', 'max-width', '0px'] }, { css: [`${userHead} .head-actions > span`, '', 'opacity', '0'] }, { tallest: [userHead, 44] },
+  { absent: `${userHead} .badge` }, { next: [`${userHead} .stats`, `${userHead} .name`, 24] },
+  { absent: `${longHead} .badge` }, { tallest: [`${longHead} .stats`, 24] }, { inside: [`${longHead} .name`, longHead] }, { inside: [`${longHead} label.viewed`, longHead] }, { after: [`${longHead} label.viewed`, `${longHead} .comments`] },
+  { expect: '.file[data-path="docs/README.md"] > .file-head .head-actions button:not([hidden]):text-is("Preview")' }, { expect: `${userHead} .head-actions button[hidden]:text-is("Preview")` }, { shot: `files-tab-head-rest-${width}.png` },
+  { hover: userHead }, { css: [`${userHead} .head-actions > span`, '', 'opacity', '1'] }, { tallest: [`${userHead} .head-actions button:not([hidden])`, 28] }, { inside: [`${userHead} .head-actions > span`, userHead] },
+  { after: [`${userHead} .head-actions > span`, `${userHead} .stats`] }, { after: [`${userHead} .comments`, `${userHead} .head-actions > span`] }, { after: [`${userHead} label.viewed`, `${userHead} .comments`] }, { level: [`${userHead} .name`, `${userHead} .head-actions button:not([hidden])`] }, { shot: `files-tab-head-hover-${width}.png` },
+  { hover: longHead }, { after: [`${longHead} .head-actions > span`, `${longHead} .stats`] }, { after: [`${longHead} .comments`, `${longHead} .head-actions > span`] }, { after: [`${longHead} label.viewed`, `${longHead} .comments`] }, { inside: [`${longHead} .name`, longHead] }, { tallest: [`${longHead} .head-actions button:not([hidden])`, 28] }, { shot: `files-tab-head-hover-long-${width}.png` },
+  { hover: '#nav-col' }, { focus: `${userHead} .head-actions button:last-child` }, { css: [`${userHead} .head-actions > span`, '', 'opacity', '1'] }, { after: [`${userHead} .comments`, `${userHead} .head-actions > span`] }, { shot: `files-tab-head-focus-${width}.png` },
+ 
+];
+/** A thread is a line, a title and text; its Reply and Resolve show, Publish and Archive wait in ···. */
+const threadChecks = (width: number): Step[] => [
+  { scrollTo: userThread }, { css: [userThread, '', 'border-left-width', '2px'] }, { css: [userThread, '', 'border-top-width', '0px'] }, { css: [userThread, '', 'border-top-left-radius', '0px'] }, { css: [userThread, '', 'background-color', 'rgba(0, 0, 0, 0)'] },
+  { expect: `${userThread} > summary .title`, text: 'Null check in parseUser' }, { expect: `${userThread} > summary .source`, text: 'Local · answered' }, { absent: `${userThread} > summary svg` }, { absent: `${userThread} .pill` },
+  { css: [`${userThread} > summary .at`, '', 'display', 'none'] }, { tallest: [`${userThread} > summary`, 26] }, { next: [`${userThread} > summary .source`, `${userThread} > summary .title`, 14] },
+  { css: [`${userThread} .msg`, '', 'border-top-width', '0px'] }, { css: [`${userThread} .msg`, '', 'background-color', 'rgba(0, 0, 0, 0)'] }, { expect: `${userThread} .msg .who`, text: 'You' }, { expect: `${userThread} .msg .orb-avatar` },
+  { expect: `${userThread} .actions button:visible:text-is("Reply")` }, { expect: `${userThread} .actions button:visible:text-is("Resolve")` },
+  { absent: `${userThread} .actions button:visible:text-is("Publish")` }, { absent: `${userThread} .actions :visible:text-is("Archive")` }, { absent: `${userThread} .actions button:has-text("Publish")` }, { absent: '.thread-menu' },
+  { tallest: [`${userThread} .actions`, 30] }, { level: [`${userThread} .actions .reply`, `${userThread} .actions .resolve`] }, { level: [`${userThread} .actions .resolve`, `${userThread} .actions .more`] },
+  { shot: `files-tab-thread-${width}.png` },
+  { hover: `${userThread} .msg` }, { shot: `files-tab-thread-hover-${width}.png` },
+  { focus: `${userThread} .actions button:text-is("Reply")` }, { shot: `files-tab-thread-focus-${width}.png` },
+  { click: `${userThread} .actions .more`, expect: '.thread-menu .picker-row:has-text("Archive")' }, { expect: '.thread-menu .picker-row:has-text("Publish to GitHub")' }, { inside: ['.thread-menu', 'body'] }, { below: ['.thread-menu', '#tabs-row'] }, { tallest: ['.thread-menu .picker-row', 30] },
+  { shot: `files-tab-thread-menu-${width}.png` },
+  { press: 'Escape', absent: '.thread-menu' },
+  { scrollTo: resolvedThread }, { absent: `${resolvedThread}[open]` }, { expect: `${resolvedThread} > summary .source`, text: 'Local · resolved' }, { tallest: [resolvedThread, 34] }, { css: [resolvedThread, '', 'border-left-color', 'rgba(0, 0, 0, 0)'] }, { absent: `${resolvedThread} .actions:visible` },
+  { shot: `files-tab-thread-resolved-${width}.png` },
+  { scrollTo: longTitled }, { tallest: [`${longTitled} > summary`, 26] }, { css: [`${longTitled} > summary .title`, '', 'text-overflow', 'ellipsis'] }, { css: [`${longTitled} > summary .title`, '', 'white-space', 'nowrap'] }, { next: [`${longTitled} > summary .source`, `${longTitled} > summary .title`, 14] }, { shot: `files-tab-thread-long-${width}.png` },
+  { expect: '#thread-more-11111111-1111-1111-1111-111111111111' },
+];
+/** Lines a guide chapter's linked phrases cite carry a dot in the gutter. */
+const citedChecks = (width: number): Step[] => [
+  { expect: '.file[data-path="src/auth/user.ts"] td.num.cited', count: 3 }, { absent: '.file[data-path="src/api/client.ts"] td.num.cited' }, { css: ['.file[data-path="src/auth/user.ts"] td.num.cited', '::before', 'border-radius', '50%'] }, { css: ['.file[data-path="src/auth/user.ts"] td.num.cited', '::before', 'width', '6px'] },
+  { scrollTo: '.file[data-path="src/auth/user.ts"]', shot: `files-tab-cited-${width}.png` },
+];
+
 const foldedHtml = '<details><summary>Test output</summary><p>All 12 passed.</p></details>';
 const foldedPullRequest: OverviewState = {
   ...pullRequest, details: { ...pullRequest.details!, bodyHtml: foldedHtml },
@@ -330,6 +416,26 @@ const foldedPullRequest: OverviewState = {
 /** Scenes by name; `npm run render -- <name>` renders one, no name renders all. */
 export const scenes: Readonly<Record<string, Scene>> = {
   'header-local': { ...scene({ ...pullRequest, localMode: true, headBranch: 'feature/streaming-export' }, [{ next: ['#byline', '#title', 24] }, { tallest: ['#byline', 26] }, { shot: 'header-local.png' }]), width: 1100, height: 400 },
+  'files-tab-1280': filesTabScene(1280, treeChecks(1280), [...headChecks(1280), ...citedChecks(1280), ...threadChecks(1280)]),
+  'files-tab-1100': filesTabScene(1100, treeChecks(1100), [...headChecks(1100), ...citedChecks(1100), ...threadChecks(1100)]),
+  'files-tab-900': filesTabScene(900, treeChecks(900), [...headChecks(900), ...citedChecks(900), ...threadChecks(900)]),
+  'files-tab-760': filesTabScene(760, treeChecks(760), [...headChecks(760), ...citedChecks(760), ...threadChecks(760)]),
+  // Sidebar toggle and collapse-all moved into the View menu.
+  'files-tab-view-menu': filesTabScene(1280, [
+    { click: '#view-menu', expect: '.toolbar-menu .picker-row:has-text("File list")' }, { expect: '.toolbar-menu .picker-row:has-text("Collapse all files")' }, { expect: '.toolbar-menu .picker-row:has-text("Collapse all comments")' }, { inside: ['.toolbar-menu', 'body'] }, { shot: 'files-tab-view-menu.png' },
+    { click: '.toolbar-menu .picker-row:has-text("Collapse all files")', expect: '.file.collapsed', count: 7 }, { click: '.toolbar-menu .picker-row:has-text("Collapse all files")', absent: '.file.collapsed' },
+    { click: '.toolbar-menu .picker-row:has-text("File list")', expect: '#files-layout.list-hidden' }, { absent: '#nav-col:visible' }, { absent: '#view-menu.filtered' },
+  ]),
+  // Hiding the list while a filter narrows the files leaves a dot on View.
+  'files-tab-filter-dot': filesTabScene(1280, [
+    { fill: ['#file-filter', 'user'], expect: '#filter-menu[aria-pressed=true]' }, { absent: '#view-menu.filtered' }, { click: '#view-menu' }, { click: '.toolbar-menu .picker-row:has-text("File list")', expect: '#view-menu.filtered' }, { css: ['#view-menu', '::before', 'width', '6px'] },
+  ]),
+  // The Guide tab draws threads the same way and marks the cited lines.
+  'files-tab-guide': { ...filesTabScene(1280), saved: { view: 'code', order: 'guide' }, steps: [
+    { expect: '.chapter-code .file[data-path="src/auth/user.ts"] td.num.cited', count: 3 }, { scrollTo: `.chapter-code ${userThread}` }, { css: [userThread, '', 'border-left-width', '2px'] }, { css: [userThread, '', 'border-top-width', '0px'] },
+    { expect: `${userThread} > summary .source`, text: 'Local · answered' }, { absent: `${userThread} .pill` }, { absent: `${userThread} .actions button:visible:text-is("Publish")` }, { expect: `${userThread} .actions button:visible:text-is("Reply")` },
+    { scrollTo: '.step-wrap[data-key="g0.0"]', scroll: 0, shot: 'files-tab-guide.png' },
+  ] },
   'header-long-1280': headerFits(1280), 'header-long-1100': headerFits(1100), 'header-long-900': headerFits(900), 'header-long-760': headerFits(760),
   'header-actions': scene(pullRequest, [
     // Two rows: what the PR is and its actions, then the tabs with the viewed progress.
@@ -454,7 +560,7 @@ export const scenes: Readonly<Record<string, Scene>> = {
   overview: scene(pullRequest, [{ absent: '#nav-toggle:visible' }, { absent: '#code-bar:visible' }, { expect: '#finish-review:visible', shot: 'overview.png', full: true }], { saved: { view: 'overview' } }),
   // A page saved before the Code tab remembers 'files' or 'guide' as its view; both open Code in that order.
   'code-files': scene(pullRequest, [
-    { expect: '#tab-files[aria-selected=true]' }, { absent: '#tab-guide[aria-selected=true]' }, { expect: '#nav-threads .nav-head', text: 'Threads' },
+    { expect: '#tab-files[aria-selected=true]' }, { absent: '#tab-guide[aria-selected=true]' }, { expect: '#nav-threads .nav-section', text: 'Threads' },
     { expect: '#nav-threads .nav-thread .nav-name', text: 'Null check in parseUser' },
     // Every line of the three unviewed files; README.md is Viewed and folded in both orders.
     { expect: '#files tr:is(.context,.add,.del)', count: 78 },
@@ -532,21 +638,23 @@ export const scenes: Readonly<Record<string, Scene>> = {
     { press: 'ControlOrMeta+F', stay: '#files', expect: '#find-input:focus', shot: 'find-scroll.png' },
   ], { saved: { view: 'code' } }),
   search: scene(pullRequest, [
-    { expect: '#search-toggle.filtered' }, { absent: '#filter-box:visible' },
-    { click: '#search-toggle', expect: '#nav-order.searching #file-filter:focus', shot: 'search-open.png' },
-    { click: '#head-gap', absent: '#nav-order.searching' }, { expect: '#search-toggle.filtered:visible', shot: 'search-closed.png' },
+    { expect: '#file-filter:visible' }, { value: ['#file-filter', 'user'] }, { expect: '#filter-menu[aria-pressed=true]' }, { absent: '#search-toggle' }, { shot: 'search-filtered.png' },
+    { click: '#filter-clear', value: ['#file-filter', ''], expect: '#filter-menu[aria-pressed=false]' },
+    { click: '#head-gap', press: 't', expect: '#file-filter:focus', shot: 'search-open.png' },
   ], { saved: { view: 'code', order: 'files', filter: 'user' } }),
   toolbar: scene(pullRequest, [
-    { expect: '#code-bar #nav-toggle:visible' }, { expect: '#code-bar #range:visible' }, { expect: '#code-bar #view-menu:visible' }, { absent: '#column-toggle' },
+    { absent: '#nav-toggle' }, { absent: '#fold-all' }, { expect: '#code-bar #range:visible' }, { expect: '#code-bar #view-menu:visible' }, { absent: '#column-toggle' },
     { absent: '#files-bar #range' }, { absent: '#files-bar #view-menu' }, { absent: '.margin-mark' }, { expect: '#files tr.inline .thread' },
     { click: '#view-menu', absent: '.toolbar-menu .picker-row:has-text("margin")' },
     { click: '#view-menu', scroll: 900, expect: '#code-bar:visible', shot: 'code-scrolled.png' },
     // At the end of the page the sticky list stays under the tab row.
     { scroll: 100_000, below: ['#nav-order', '#files-bar'] },
-    { scroll: 0, click: '#nav-toggle', expect: '#files-layout.list-hidden' }, { absent: '#nav-col:visible' }, { expect: '#nav-toggle:visible', shot: 'list-hidden.png' },
+    { scroll: 0, click: '#view-menu', expect: '.toolbar-menu .picker-row:has-text("File list")' }, { click: '.toolbar-menu .picker-row:has-text("File list")', expect: '#files-layout.list-hidden' }, { absent: '#nav-col:visible', shot: 'list-hidden.png' },
+    { click: '.toolbar-menu .picker-row:has-text("File list")', absent: '#files-layout.list-hidden' }, { expect: '#nav-col:visible' },
   ], { saved: { view: 'code', order: 'files' } }),
   'toolbar-guide': scene(pullRequest, [
-    { absent: '#code-bar #nav-toggle:visible' }, { expect: '#code-bar #range:visible' }, { absent: '#code-bar #analyze' },
+    { absent: '#nav-toggle' }, { expect: '#code-bar #range:visible' }, { absent: '#code-bar #analyze' },
+    { click: '#view-menu', expect: '.toolbar-menu .picker-row:has-text("Collapse all steps")' }, { absent: '.toolbar-menu .picker-row:has-text("File list")' },
   ], { saved: { view: 'code', order: 'guide' } }),
   'order-switch': scene(pullRequest, [
     { click: '#tab-guide', expect: '.step-wrap[data-key="g0.0"] .chapter-title', text: 'user.ts null check' },

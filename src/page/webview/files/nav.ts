@@ -14,7 +14,16 @@ import { renderFiles } from './render.js';
 
 /** CSS font families of the icon theme's fonts already added to the page, by font id. */
 const iconFonts = new Map<string, string>();
-export const changeLetters: Record<FileDiff['change'], string> = { added: 'A', modified: 'M', deleted: 'D', renamed: 'R', unchanged: '' };
+/** Git letters of the unusual changes; a modified file, the usual one, shows none. */
+export const changeLetters: Record<FileDiff['change'], string> = { added: 'A', modified: '', deleted: 'D', renamed: 'R', unchanged: '' };
+
+/** A file's Git letter, or nothing for a modified or unchanged file. */
+export function changeBadge(file: FileDiff): HTMLElement[] {
+  if (changeLetters[file.change] === '') return [];
+  const badge = el('span', 'badge ' + file.change, changeLetters[file.change]);
+  badge.title = file.change;
+  return [badge];
+}
 
 /** Folders opened or folded in the file navigator by hand, apart from the file list's own folders. */
 const navFolders = new Map<string, boolean>();
@@ -100,11 +109,7 @@ function navFile(entry: NavEntry, depth: number, threads: readonly Thread[], clo
     count.title = open + (open === 1 ? ' open comment' : ' open comments');
     row.append(count);
   }
-  if (file && file.change !== 'unchanged') {
-    const badge = el('span', 'badge ' + file.change, changeLetters[file.change]);
-    badge.title = file.change;
-    row.append(badge);
-  }
+  if (file) row.append(...changeBadge(file));
   const done = el('span', 'nav-done');
   if (isViewed) {
     done.title = 'Viewed';
@@ -160,9 +165,9 @@ export function markCurrentNavFile(rebuilt = true): void {
   const moved = top !== navTop;
   if (!moved && !rebuilt) return;
   navTop = top;
-  const nav = $('file-nav');
+  const nav = $('nav-scroll');
   let currentRow: HTMLElement | undefined;
-  for (const row of nav.querySelectorAll<HTMLElement>('.nav-file')) {
+  for (const row of nav.querySelectorAll<HTMLElement>('#file-nav .nav-file')) {
     const isTop = top !== undefined && row.dataset.navPath === top;
     row.setAttribute('aria-current', String(isTop));
     if (isTop) currentRow = row;
@@ -256,9 +261,4 @@ export function openFolders(path: string): void {
 export function showNavWidth(): void {
   if (prefs.navWidth === undefined) document.body.style.removeProperty('--nav-width');
   else document.body.style.setProperty('--nav-width', prefs.navWidth + 'px');
-}
-/** Drag the line between the file list and the comments panel to share their height; double-click restores the default. */
-export function showNavThreadsHeight(): void {
-  if (prefs.navThreadsHeight === undefined) document.body.style.removeProperty('--nav-threads-height');
-  else document.body.style.setProperty('--nav-threads-height', prefs.navThreadsHeight + 'px');
 }

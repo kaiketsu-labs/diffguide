@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The Files tab is quieter. The file list is a plain side panel with one Filter files field, and the Threads card became a Threads section of that list, each thread with a dot for who answered last (Claude, someone else, or hollow once resolved). The list toggle and Collapse all files moved into the View menu. A file header shows Preview, Full file, Comment and Open file as text only while the pointer or focus is on it, and the "M" letter is gone; added, deleted and renamed files keep theirs.
+- Threads in the code are lighter: a line on the left, the title with its status as text such as "Local · answered", and no boxes. Reply and Resolve show; Publish and Archive sit in a ··· menu. A resolved thread folds to one line. Guide chapters use the same threads.
+- A small dot in the gutter marks the lines that a Guide chapter's linked phrases cite.
 - A reply in a Guide chapter's conversation offers Ask only. Implement stays on code threads, since a chapter's questions are about understanding.
 - The header's hover icons no longer cover text or each other: the copy icons and the change-base and edit-title pencils sit beside their chips. Folded Details sections show the page's own chevron instead of the browser's triangle.
 - The Guide tab reads as chapters: a short "What this PR does", then each guide step with its note, a Viewed count and Claude's questions and answers on the left, and its diff on the right. Phrases in a note that cite lines light those lines when you hover them. "Ask about this chapter" replies in the step's guide thread. The steps tree, the severity labels and the "About this file" tag are gone, and files the guide does not place sit in a last "Not in a chapter" section. New guides cite line ranges in their notes; older ones still show as before.

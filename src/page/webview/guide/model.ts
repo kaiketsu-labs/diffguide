@@ -1,5 +1,5 @@
 /** Claude's guide: steps, slices and their read state. */
-import { type Analysis, type GuideGroup, type GuideStep, type StepSpan, stepViewed as isStepViewed } from '../../../core/prAnalysis.js';
+import { type Analysis, buildGuide, type GuideGroup, type GuideStep, noteSegments, type StepSpan, stepViewed as isStepViewed } from '../../../core/prAnalysis.js';
 import type { DiffHunk, FileDiff } from '../../../core/unifiedDiff.js';
 import { icons } from '../../icons.js';
 import type { DiffSide } from '../../protocol.js';
@@ -74,6 +74,22 @@ export function guideOwners(groups: readonly GuideGroup[], parts: ReadonlyMap<st
   }
   const draft = prefs.composer ? owner(prefs.composer.path, prefs.composer.side, prefs.composer.end) : undefined;
   return draft === undefined ? { threads, notes } : { threads, notes, draft };
+}
+
+/** The new-side lines of `path` that a chapter's linked phrases cite, so the diff can mark them in its gutter. */
+export function citedLines(path: string): ReadonlySet<number> {
+  const result = received.current?.analysis.result;
+  const file = received.files?.find((item) => item.path === path);
+  const cited = new Set<number>();
+  if (!result || !file || !received.files) return cited;
+  received.guide ??= buildGuide(result, received.files);
+  for (const step of received.guide.flatMap((group) => group.steps)) {
+    if (step.path !== path || !step.note) continue;
+    for (const { ref } of noteSegments(step.note, step.refs, file)) {
+      if (ref) for (let line = ref.from; line <= ref.to; line++) cited.add(line);
+    }
+  }
+  return cited;
 }
 
 export function guideIntro(): HTMLElement {
