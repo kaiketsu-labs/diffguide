@@ -1,7 +1,7 @@
 import { mkdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { anchorFromText } from '../../core/anchors.js';
-import type { ChangeRequestComment, ChangeRequestDetails, ChangeRequestEdit, ChangeRequestSummary, ConversationComment, Forge, RemoteThread, ReviewEvent, TimelineItem } from '../../core/forge.js';
+import type { ChangeRequestComment, ChangeRequestDetails, ChangeRequestEdit, ChangeRequestSummary, ConversationComment, Forge, RemoteThread, ReviewEvent, ReviewerSet, TimelineItem } from '../../core/forge.js';
 import { git, readPullRequestBase, reviewDataPath } from '../../core/git/worktrees.js';
 import { type Analysis, changeBlocks } from '../../core/prAnalysis.js';
 import { createReviewStore } from '../../core/store.js';
@@ -87,7 +87,12 @@ export function createDemoForge(): Forge {
       timeline = [...timeline, { kind: 'review', ...mine(id, body), state, comments: own }];
       details = { ...details, reviewers: [...details.reviewers.filter((each) => each.name !== viewerLogin), { name: viewerLogin, state }] };
     },
-    merge: unavailable,
+    async merge(number) {
+      if (number !== demoNumber) throw new Error('The demo pull request does not support this action.');
+      if (!details.open) throw new Error('This pull request is already closed.');
+      details = { ...details, open: false, merged: true };
+      timeline = [...timeline, { kind: 'event', id: nextId('event'), actor: viewerLogin, avatarUrl: '', createdAt: now(), text: 'merged this pull request' }];
+    },
     async editPullRequest(_number, edit: ChangeRequestEdit) {
       const milestone = edit.milestone === undefined ? details.milestone : edit.milestone === null ? undefined : fixture.milestones.find((each) => each.number === edit.milestone);
       const { milestone: _previous, ...rest } = details;
@@ -102,8 +107,16 @@ export function createDemoForge(): Forge {
       };
     },
     async setDraft(_number, draft) { details = { ...details, draft }; },
-    requestReviewers: unavailable,
-    removeReviewers: unavailable,
+    async requestReviewers(_number, { users, teams }: ReviewerSet) {
+      const asked = [
+        ...users.map((name) => ({ name, state: 'requested' as const })),
+        ...teams.map((slug) => ({ name: slug === 'core' ? 'Core' : slug, state: 'requested' as const, team: slug })),
+      ].filter((reviewer) => !details.reviewers.some((each) => each.name === reviewer.name && each.state === 'requested'));
+      details = { ...details, reviewers: [...details.reviewers.filter((each) => !asked.some((reviewer) => reviewer.name === each.name)), ...asked] };
+    },
+    async removeReviewers(_number, { users, teams }: ReviewerSet) {
+      details = { ...details, reviewers: details.reviewers.filter((each) => !(each.state === 'requested' && (each.team === undefined ? users.includes(each.name) : teams.includes(each.team)))) };
+    },
     deleteBranch: unavailable,
     pickerOptions: async () => ({ users: fixture.users, teams: [{ name: 'Core', slug: 'core' }], labels: fixture.labels, milestones: fixture.milestones }),
     search: async () => [],

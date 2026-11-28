@@ -5,7 +5,7 @@ import { $, button, el, icon } from '../dom.js';
 import { askInMenu, closeToolbarMenu, menuRow, openToolbarMenu } from '../menus.js';
 import { showCommits, showUnpushed } from '../range.js';
 import { received, ui } from '../state.js';
-import { refreshPage } from '../status.js';
+import { changePullRequest, refreshPage } from '../status.js';
 import { post } from '../transport.js';
 
 function action(id: string, label: string, svg: string, pick: () => void): HTMLElement {
@@ -26,6 +26,12 @@ export function openPageMenu(): void {
       action('terminal', 'Open in terminal', icons.terminal, () => post({ action: 'terminal' })),
     );
     rows.push(action('link-pr', 'Link a PR…', icons.link, openLinkForm), el('div', 'menu-divider'));
+    const { details } = state;
+    if (details?.canEdit === true && details.open) {
+      const number = state.number === undefined ? 'this PR' : '#' + state.number;
+      if (!details.draft) rows.push(action('draft', 'Convert to draft', icons.draftPullRequest, () => changePullRequest({ action: 'draft', draft: true })));
+      rows.push(action('close-pr', 'Close pull request', icons.closePullRequest, () => askInMenu('page-menu-button', 'Close ' + number + ' without merging? You can reopen it later.', 'Close pull request', () => changePullRequest({ action: 'close' }))), el('div', 'menu-divider'));
+    }
   }
   rows.push(action('refresh', 'Refresh', icons.refresh, refreshPage));
   openToolbarMenu('page-menu-button', rows);

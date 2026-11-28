@@ -17,7 +17,7 @@ import { setupFind } from './find.js';
 import { frameParking, renderFiles } from './files/render.js';
 import { paintDrag, pick, setupSelectionComment } from './files/selection.js';
 import { openConnectMenu, openContextMenu } from './header/connect.js';
-import { clickMerge, closeMergeForm, openMethodMenu, openUpdateMenu } from './header/merge.js';
+import { clickMerge, closeMergeForm, closeMergeMenu, openMethodMenu, openUpdateMenu, toggleMergeMenu } from './header/merge.js';
 import { fitPush, openPageMenu, openUnpushedMenu, pushCommits } from './header/actions.js';
 import { editBody, editTitle } from './header/pullRequest.js';
 import { askInMenu, closePicker, closeToolbarMenu, openPicker, stopAsking } from './menus.js';
@@ -144,6 +144,8 @@ $('tab-guide').addEventListener('click', () => { setView('code', 'guide'); });
 $('tab-files').addEventListener('click', () => { setView('code', 'files'); });
 $('tab-conversation').addEventListener('click', () => { setView('overview'); });
 $('finish-review').addEventListener('click', toggleReviewForm);
+$('status-button').addEventListener('click', () => toggleMergeMenu());
+$('merge-head').addEventListener('click', () => toggleMergeMenu(true));
 for (const choice of $('verdicts').querySelectorAll<HTMLButtonElement>('[data-verdict]')) choice.addEventListener('click', () => { pickVerdict(choice.dataset.verdict as ReviewEvent); });
 $('pending-list').addEventListener('click', closeReviewForm);
 $('range').addEventListener('click', openRangeMenu);
@@ -183,6 +185,7 @@ $('filter-menu').setAttribute('aria-pressed', String(filtersOn()));
 document.addEventListener('pointerdown', (event) => {
   if (event.target instanceof Node && !$('claude-anchor').contains(event.target)) closeClaudeMenu();
   if (event.target instanceof Node && !$('bar-review').contains(event.target)) closeReviewForm();
+  if (event.target instanceof Node && !$('status-anchor').contains(event.target) && !$('merge-head').contains(event.target)) closeMergeMenu();
   if (ui.toolbarMenu && event.target instanceof Node && !ui.toolbarMenu.node.contains(event.target) && !(document.getElementById(ui.toolbarMenu.anchor)?.contains(event.target) ?? false)) closeToolbarMenu();
   if (ui.emojiFor !== undefined && event.target instanceof Element && !event.target.closest('.reactions')) {
     ui.emojiFor = undefined;
@@ -252,7 +255,7 @@ document.addEventListener('pointerdown', (event) => {
 window.addEventListener('keydown', (event) => {
   if (event.key === 'Escape' && ui.picker) closePicker(false);
   if (event.key === 'Escape' && ui.toolbarMenu) closeToolbarMenu();
-  else if (event.key === 'Escape') { closeClaudeMenu(); closeReviewForm(); }
+  else if (event.key === 'Escape') { closeClaudeMenu(); closeReviewForm(); closeMergeMenu(); }
   if (event.key === 'Escape' && ui.asking) stopAsking();
 });
 $('merge').addEventListener('click', () => {

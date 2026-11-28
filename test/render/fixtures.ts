@@ -329,11 +329,87 @@ const hoverChecks = (width: number): Step[] => [
 ];
 const headerFits = (width: number): Scene => scene(longHeader, [
   { css: ['#byline', '', 'padding-right', '0px'] }, { tallest: ['#claude-chip', 30] }, { inside: ['#claude-chip .chip-new', '#claude-chip'] }, { inside: ['#claude-chip', '#claude-chip'] },
-  { tallest: ['#byline', 26] }, ...rowChecks(width), { after: ['#reviewed', '#verdict'] }, { inside: ['#finish-review', '#finish-review'] }, { tallest: ['#finish-review', 30] },
+  { tallest: ['#byline', 26] }, ...rowChecks(width), { after: ['#reviewed', '#status-anchor'] }, { inside: ['#finish-review', '#finish-review'] }, { tallest: ['#finish-review', 30] },
   { level: ['#title', '#finish-review'] }, { inside: ['#byline .base-ref .ref', '#byline'] }, { after: ['#head .toolbar', '#title'] }, { tallest: ['#push', 30] }, { inside: ['#push', '#push'] }, { shot: `header-long-${width}.png` },
   ...hoverChecks(width),
   { click: '#tab-files', wait: 200 }, { tallest: ['.seg', 30] }, { inside: ['.seg > *', '.seg'] }, { shot: `header-long-${width}-files.png` },
 ], { width, height: 500 });
+
+/** The merge status button, its menu and the header's Merge: a long list of checks and reviewers, in every state the button tells. */
+const checkNames = ['build / unit (ubuntu-latest, node 20)', 'build / unit (windows-latest, node 22)', 'build / integration (macos-14, shard 3 of 4)', 'lint', 'typecheck', 'e2e / chromium', 'e2e / firefox', 'docs preview', 'license scan', 'codeql / analyze (javascript-typescript)', 'bundle size', 'pre-commit.ci', 'dependency review', 'coverage / upload'] as const;
+const checksWith = (states: Partial<Record<(typeof checkNames)[number], 'failure' | 'pending' | 'neutral'>>): NonNullable<OverviewState['details']>['checks'] =>
+  checkNames.map((name) => ({ name, state: states[name] ?? 'success' }));
+const manyReviewers: NonNullable<OverviewState['details']>['reviewers'] = [
+  { name: 'alice', state: 'approved' }, { name: 'bob-the-builder-with-a-long-login', state: 'commented' }, { name: 'carol', state: 'requested' },
+  { name: 'Core platform team', state: 'requested', team: 'core' }, { name: 'dave', state: 'approved' }, { name: 'eve', state: 'dismissed' },
+];
+const mergeOf = (merge: Partial<NonNullable<OverviewState['conversation']>['merge']>): NonNullable<OverviewState['conversation']> => ({ ...pullRequest.conversation!, merge: { ...pullRequest.conversation!.merge, ...merge } });
+const withMerge = (details: Partial<NonNullable<OverviewState['details']>>, merge: Partial<NonNullable<OverviewState['conversation']>['merge']>): OverviewState => ({ ...longHeader, details: { ...longHeader.details!, ...details }, conversation: mergeOf(merge) });
+const failingMerge = withMerge({ checks: checksWith({ 'e2e / chromium': 'failure', 'e2e / firefox': 'failure', 'bundle size': 'pending' }), reviewers: manyReviewers }, { state: 'unstable', reviewDecision: 'required' });
+const failingOne = withMerge({ checks: checksWith({ 'e2e / chromium': 'failure' }), reviewers: manyReviewers }, { state: 'unstable', reviewDecision: 'required' });
+const blockedMerge = withMerge({ checks: checksWith({}), reviewers: [{ name: 'carol', state: 'requested' }, { name: 'Core platform team', state: 'requested', team: 'core' }] }, { state: 'blocked', reviewDecision: 'required' });
+const readyMerge = withMerge({ checks: checksWith({}), reviewers: [{ name: 'alice', state: 'approved' }, { name: 'dave', state: 'approved' }] }, { state: 'clean', reviewDecision: 'approved' });
+const readyAsReviewer: OverviewState = { ...readyMerge, details: { ...readyMerge.details!, viewerIsAuthor: false, canEdit: false } };
+/** The status button sits in the tabs row without squashing its label, and its menu stays inside the window. */
+const statusChecks = (label: string, width: number): Step[] => [
+  { expect: '#status-button:visible', text: label }, { tallest: ['#status-button', 30] }, { inside: ['#status-button', '#status-button'] }, { inside: ['#status-button .status-text', '#status-button'] }, { after: ['#status-anchor', '#tab-conversation'] }, { after: ['#reviewed', '#status-anchor'] },
+  { click: '#status-button', expect: '#merge-menu:visible' }, { expect: '#status-button[aria-expanded=true]' }, { inside: ['#merge-menu', 'body'] }, { below: ['#merge-menu', '#tabs-row'] },
+  { tallest: ['#merge', 32] }, { tallest: ['#method', 32] }, { level: ['#method', '#merge'] }, { inside: ['#merge-row', '#merge-menu'] }, { css: ['#merge-menu', '', 'border-top-left-radius', '8px'] },
+  { shot: `merge-menu-${label.replaceAll(/\W+/gu, '-').toLowerCase()}-${width}.png` },
+];
+const mergeMenuScene = (state: OverviewState, label: string, width: number, extra: readonly Step[] = []): Scene => scene(state, [...statusChecks(label, width), ...extra, { press: 'Escape', absent: '#merge-menu:visible' }], { width, height: 760, saved: { view: 'overview' } });
+const oneFilled = (filled: '#merge-head' | '#finish-review', other: '#merge-head' | '#finish-review', width: number, shot: string): Step[] => [
+  { expect: `${filled}:visible.primary` }, { absent: `${other}.primary` }, { expect: '#head .toolbar button.primary:visible', count: 1 }, { expect: `${other}:visible` },
+  { tallest: ['#merge-head', 30] }, { tallest: ['#finish-review', 30] }, { inside: ['#merge-head', '#merge-head'] }, { level: ['#merge-head', '#finish-review'] }, { level: ['#title', '#finish-review'] },
+  { after: ['#merge-head', '#claude-chip'] }, { after: ['#finish-review', '#merge-head'] }, { after: ['#head .toolbar', '#title'] }, { shot: `header-${shot}-${width}.png` },
+];
+const headerMergeScene = (width: number): Scene => scene(readyMerge, [
+  ...oneFilled('#merge-head', '#finish-review', width, 'author-ready'),   { click: '#merge-head', expect: '#merge-form:visible' }, { expect: '#merge.primary', text: 'Confirm merge' }, { absent: '#finish-review.primary' }, { inside: ['#merge-menu', 'body'] }, { inside: ['#merge-row', '#merge-menu'] }, { tallest: ['#merge', 32] }, { level: ['#method', '#merge'] }, { shot: `merge-confirm-${width}.png` },
+  { click: '#method', expect: '.method-menu' }, { inside: ['.method-menu', 'body'] }, { expect: '.method-menu .picker-row', count: 2 }, { shot: `merge-method-${width}.png` },
+  { click: '.method-menu .picker-row:has-text("Create a merge commit")', absent: '.method-menu' }, { expect: '#merge', text: 'Confirm merge' },
+  { press: 'Escape' }, { press: 'Escape', absent: '#merge-menu:visible' }, { click: '#merge-head', expect: '#merge-menu:visible' }, { click: '#merge-head', absent: '#merge-menu:visible' },
+], { width, height: 700, saved: { view: 'overview' } });
+const headerNotReadyScene = (width: number): Scene => scene(failingOne, [
+  ...oneFilled('#finish-review', '#merge-head', width, 'author-not-ready')
+], { width, height: 500, saved: { view: 'overview' } });
+const pageMenuScene = (width: number): Scene => scene(readyMerge, [
+  { click: '#page-menu-button', expect: '#page-menu #draft', text: 'Convert to draft' }, { expect: '#page-menu #close-pr', text: 'Close pull request' }, { inside: ['#page-menu', 'body'] }, { tallest: ['#page-menu #close-pr', 28] }, { inside: ['#page-menu #close-pr', '#page-menu'] }, { shot: `page-menu-${width}.png` },
+  { click: '#close-pr', expect: '.ask-menu', text: 'Close #42 without merging?' }, { inside: ['.ask-menu', 'body'] }, { inside: ['.ask-menu .ask-text', '.ask-menu'] }, { tallest: ['.ask-menu .ask-text', 60] }, { expect: '.ask-menu button.primary', count: 1 }, { shot: `page-menu-close-${width}.png` }, { press: 'Escape', absent: '.ask-menu' },
+  { absent: '#state-actions button:has-text("Convert to draft")' }, { absent: '#state-actions button:has-text("Close pull request")' },
+], { width, height: 500, saved: { view: 'overview' } });
+const widths = [1280, 1100, 900, 760] as const;
+const mergeScenes: Record<string, Scene> = Object.fromEntries(widths.flatMap((width) => [
+  [`merge-menu-failing-${width}`, mergeMenuScene(failingMerge, '2 checks failing', width, [{ expect: '#merge-menu #checks li', count: 14 }, { tallest: ['#merge-menu #checks', 180] }, { expect: '#merge-menu #merge-status li', text: 'Review required' }])],
+  [`merge-menu-blocked-${width}`, mergeMenuScene(blockedMerge, 'Review required', width, [{ expect: '#merge-menu #merge-status li:has-text("Review required")' }])],
+  [`merge-menu-ready-${width}`, mergeMenuScene(readyMerge, 'Approved', width, [{ expect: '#merge-menu #merge-status li:has-text("Approved")' }])],
+  [`header-merge-${width}`, headerMergeScene(width)],
+  [`header-merge-not-ready-${width}`, headerNotReadyScene(width)],
+  [`header-page-menu-${width}`, pageMenuScene(width)],
+]));
+const mergeCheckScenes: Record<string, Scene> = {
+  'merge-status-states': scene(pullRequest, [
+    { expect: '#status-button', text: 'Pre-commit failing' }, { expect: '#status-button[data-tone=bad]' }, { expect: '#status-button[title="Pre-commit is failing. Approved by alice"]' },
+    { send: { state: failingMerge }, expect: '#status-button', text: '2 checks failing' },
+    { send: { state: failingOne }, expect: '#status-button', text: 'e2e / chromium failing' },
+    { send: { state: withMerge({ checks: checksWith({}), reviewers: [{ name: 'bob', state: 'changes' }] }, { state: 'unstable' }) }, expect: '#status-button[data-tone=bad]', text: 'Changes requested' },
+    { send: { state: withMerge({ checks: checksWith({}), mergeable: 'no' }, { state: 'dirty' }) }, expect: '#status-button[data-tone=bad]', text: 'Conflicts' },
+    { send: { state: blockedMerge }, expect: '#status-button[data-tone=wait]', text: 'Review required' },
+    { send: { state: withMerge({ checks: checksWith({ lint: 'pending' }), reviewers: [] }, { state: 'unstable' }) }, expect: '#status-button[data-tone=wait]', text: 'Checks running' },
+    { send: { state: readyMerge }, expect: '#status-button[data-tone=ok]', text: 'Approved' },
+    { send: { state: withMerge({ checks: checksWith({}), reviewers: [] }, { state: 'clean' }) }, expect: '#status-button[data-tone=ok]', text: 'Ready to merge' },
+    { send: { state: withMerge({ draft: true }, {}) }, expect: '#status-button', text: 'Draft' }, { absent: '#merge-head:visible' },
+    { send: { state: withMerge({ open: false, merged: true }, {}) }, expect: '#status-button[data-tone=merged]', text: 'Merged' }, { absent: '#merge-head:visible' }, { absent: '#bar-review:visible' },
+    { click: '#status-button', expect: '#state-actions button:has-text("Revert")' },
+    { send: { state: withMerge({ open: false, merged: false }, {}) }, expect: '#status-button', text: 'Closed' },
+    { absent: '#pr-state' }, { absent: '#check-status' }, { absent: '#verdict' },
+  ], { saved: { view: 'overview' } }),
+  'merge-reviewer-header': scene(readyAsReviewer, [{ absent: '#merge-head:visible' }, { expect: '#finish-review.primary:visible' }, { expect: '#head .toolbar button.primary:visible', count: 1 }, { expect: '#status-button', text: 'Approved' }], { saved: { view: 'overview' } }),
+  'merge-in-menu': scene(readyMerge, [
+    { absent: '#merge-menu:visible' }, { absent: '#panel-overview #merge:visible' }, { absent: '#panel-overview .rail #merge-row' }, { expect: '#status-anchor #merge-menu #merge-row' },
+    { click: '#status-button', expect: '#merge-menu:visible' }, { absent: '#merge-form:visible' }, { click: '#merge', expect: '#merge-form:visible' }, { expect: '#merge', text: 'Confirm merge' },
+    { click: '#merge-cancel', absent: '#merge-form:visible' }, { expect: '#merge', text: 'Merge' }, { click: '#tab-files', absent: '#merge-menu:visible' },
+  ], { saved: { view: 'overview' } }),
+};
 
 /** The Files tab of a large PR: a long path, big counts, added, deleted and renamed files, a Markdown file, long thread titles, a GitHub thread and a resolved one. */
 const longPath = 'src/service/classification/hierarchical_taxonomy_classifier_with_fallback.py';
@@ -482,6 +558,7 @@ export const scenes: Readonly<Record<string, Scene>> = {
   ]),
   // The Guide tab draws its threads as the same cards and marks the cited lines.
   'files-tab-guide': guideScene(1280), 'files-tab-guide-1100': guideScene(1100), 'files-tab-guide-900': guideScene(900), 'files-tab-guide-760': guideScene(760),
+  ...mergeScenes, ...mergeCheckScenes,
   'header-long-1280': headerFits(1280), 'header-long-1100': headerFits(1100), 'header-long-900': headerFits(900), 'header-long-760': headerFits(760),
   'header-actions': scene(pullRequest, [
     // Two rows: what the PR is and its actions, then the tabs with the viewed progress.
@@ -490,7 +567,7 @@ export const scenes: Readonly<Record<string, Scene>> = {
     { expect: '#tabs-row #reviewed', text: '1 of 4 viewed' }, { absent: '#head #reviewed' }, { absent: '#file-nav > .nav-head:has-text("viewed")' },
     { expect: '#head #number', text: '#42' }, { expect: '#head #byline', text: 'fix/parser' }, { expect: '#head #byline', text: 'main' }, { expect: '#head #facts', text: '+24 −8' },
     { absent: '#head:has-text("wants to merge")' }, { absent: '#head:has-text("Opened")' },
-    { expect: '#tabs-row #check-status:visible', text: 'Pre-commit failing' }, { expect: '#tabs-row #verdict:visible', text: 'Approved' }, { absent: '#unpushed-chip, #unpushed-anchor' },
+    { expect: '#tabs-row #status-button:visible', text: 'Pre-commit failing' }, { absent: '#tabs-row #verdict, #tabs-row #check-status, #pr-state' }, { absent: '#unpushed-chip, #unpushed-anchor' },
     { expect: '#head #push-split #push:visible', text: 'Push 1' }, { next: ['#claude-anchor', '#push-split', 12] }, { absent: '#files-bar #show-unpushed' }, { expect: '#claude-chip .chip-text', text: 'Claude' }, { absent: '#claude-chip .chip-text:has-text("Idle")' },
     { click: '#page-menu-button', expect: '#page-menu #pr', text: 'Open on GitHub' },
     { expect: '#page-menu #terminal', text: 'Open in terminal' }, { absent: '#claude-menu #terminal' }, { expect: '#page-menu #link-pr', text: 'Link a PR' }, { expect: '#page-menu #refresh', text: 'Refresh' }, { absent: '#refresh-button, #head > #refresh' }, { shot: 'header-menu.png' },
@@ -503,8 +580,8 @@ export const scenes: Readonly<Record<string, Scene>> = {
   ], { saved: { view: 'code' } }),
   // The header's status words: one failing check by name, the review as Approved or Changes requested with who on hover, nothing for a passing PR.
   'header-status': scene({ ...pullRequest, details: { ...pullRequest.details!, reviewers: [{ name: 'alice', state: 'changes' }, { name: 'bob', state: 'approved' }], checks: [{ name: 'Check', state: 'failure' }, { name: 'Pre-commit', state: 'failure' }] } }, [
-    { expect: '#verdict:visible', text: 'Changes requested' }, { expect: '#verdict[title="Changes requested by alice"]' }, { expect: '#check-status:visible', text: '2 checks failing' }, { expect: '#check-status[title="Check, Pre-commit"]' },
-    { send: { state: { ...pullRequest, details: { ...pullRequest.details!, reviewers: [{ name: 'bob', state: 'requested' }], checks: [{ name: 'Check', state: 'success' }] } } }, absent: '#check-status:visible' }, { absent: '#verdict:visible' },
+    { expect: '#status-button:visible', text: '2 checks failing' }, { expect: '#status-button[title="Check, Pre-commit are failing. Changes requested by alice"]' },
+    { send: { state: { ...pullRequest, details: { ...pullRequest.details!, reviewers: [{ name: 'bob', state: 'requested' }], checks: [{ name: 'Check', state: 'success' }] } } }, absent: '#status-button[data-tone=bad]' },
   ], { saved: { view: 'code' } }),
   // Copy icons and the title's pencil show on hover; clicking the title edits it.
   'header-hover': scene(pullRequest, [
@@ -563,7 +640,7 @@ export const scenes: Readonly<Record<string, Scene>> = {
     { send: { state: pullRequest }, absent: '#linked:visible' },
   ], { saved: { view: 'overview' } }),
   'overview-checks': scene(pullRequest, [
-    { expect: '#merge-box #checks li', count: 2 }, { absent: '#merge-status :has-text("failing check")' },
+    { expect: '#merge-menu #checks li', count: 2 }, { absent: '#merge-status :has-text("failing check")' },
     { absent: '#merge-status :has-text("All checks passed")' }, { expect: '#checks li:has-text("Pre-commit")', count: 1 },
   ], { saved: { view: 'overview' } }),
   // Folded sections show our chevron, not the browser's triangle: no list marker, a drawn 14 px chevron that turns when closed.
@@ -588,19 +665,19 @@ export const scenes: Readonly<Record<string, Scene>> = {
     { click: '#details-box > summary' }, { click: '#pick-milestone', expect: '#details-box .picker input[placeholder="Filter milestones"]' },
   ], { saved: { view: 'overview' } }),
   'overview-secondary-merge': scene(pullRequest, [
-    { click: '#merge', expect: '#merge-form:visible', absent: '#merge.primary' },
+    { click: '#status-button' }, { absent: '#merge.primary' }, { click: '#merge', expect: '#merge-form:visible' }, { expect: '#merge.primary' },
   ], { saved: { view: 'overview' } }),
   'overview-layout': scene(pullRequest, [
     { expect: '#panel-overview .main-col > section:first-child #body' },
     { absent: '#panel-overview .guide-intro' }, { expect: '#tab-conversation[aria-selected=true]' },
-    { absent: '#linked:visible' }, { expect: '#merge-box #checks li', count: 2 },
+    { absent: '#linked:visible' }, { expect: '#merge-menu #checks li', count: 2 },
     { absent: '#merge-status :has-text("failing check")' }, { absent: '#merge-status :has-text("All checks passed")' },
     { absent: '#pick-assignees:visible' }, { expect: '#details-summary', text: 'octo · bug · No milestone' }, { shot: 'overview-layout.png', full: true },
     { click: '#details-box > summary', expect: '#details-box #pick-assignees:visible' },
     { click: '#pick-assignees', expect: '#details-box .picker input[placeholder="Filter people"]' },
     { click: '#pick-assignees' }, { click: '#pick-labels', expect: '#details-box .picker input[placeholder="Filter labels"]' },
     { click: '#pick-labels' }, { click: '#pick-milestone', expect: '#details-box .picker input[placeholder="Filter milestones"]', shot: 'overview-details.png' },
-    { click: '#pick-milestone' }, { click: '#merge', absent: '#merge.primary', expect: '#merge-form:visible' },
+    { click: '#pick-milestone' }, { click: '#status-button' }, { click: '#merge', expect: '#merge-form:visible' },
     { click: '#merge-cancel' }, { click: '#tab-guide', expect: '#tab-guide[aria-selected=true]' }, { expect: '.guide-intro .section-head button', text: 'Rebuild' },
   ], { saved: { view: 'overview' } }),
   overview: scene(pullRequest, [{ absent: '#nav-toggle:visible' }, { absent: '#code-bar:visible' }, { expect: '#finish-review:visible', shot: 'overview.png', full: true }], { saved: { view: 'overview' } }),
@@ -806,7 +883,7 @@ export const scenes: Readonly<Record<string, Scene>> = {
     // One header row: the page, its branch, how many files, then Claude and More; Files is the only tab.
     { expect: '#head #title', text: 'Local changes' }, { expect: '#head #byline', text: 'on feat/parser' }, { expect: '#head #facts', text: '4 files' }, { expect: '#head #claude-chip:visible' }, { expect: '#head #page-menu-button:visible' },
     { after: ['#claude-chip', '#facts'] }, { level: ['#title', '#claude-chip'] },
-    { absent: '#tab-guide:visible' }, { absent: '#tab-conversation:visible' }, { expect: '#tab-files:visible', text: 'Files' }, { absent: '#finish-review:visible' }, { absent: '#panel-overview:visible' }, { absent: '#push-split:visible' }, { absent: '#tabs-row #check-status:visible' },
+    { absent: '#tab-guide:visible' }, { absent: '#tab-conversation:visible' }, { expect: '#tab-files:visible', text: 'Files' }, { absent: '#finish-review:visible' }, { absent: '#panel-overview:visible' }, { absent: '#push-split:visible' }, { absent: '#tabs-row #status-button:visible' },
     { expect: '#panel-files:visible .file', count: 4 }, { expect: '#nav-threads .nav-name', text: 'Null check in parseUser' },
     { shot: 'local.png' }, { click: '#page-menu-button', expect: '#page-menu #refresh', text: 'Refresh' }, { absent: '#page-menu #pr' }, { absent: '#page-menu #terminal' },
     { click: '#claude-chip', expect: '#claude-menu:visible' },

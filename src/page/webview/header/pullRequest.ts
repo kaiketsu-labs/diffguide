@@ -59,10 +59,9 @@ export function editBody(): void {
   area.focus();
 }
 
-/** The merge box: merge controls while open, then the PR's state and what you can still do with it. */
+/** The merge menu: merge controls while open, then the PR's state and what you can still do with it. Convert to draft and Close live in the page menu. */
 export function renderState(details: ChangeRequestDetails): void {
   const draft = details.open && details.draft;
-  $('merge-title').textContent = details.merged ? 'Merged' : !details.open ? 'Closed' : draft ? 'Draft' : 'Merge';
   const conversation = received.current?.conversation;
   const merge = conversation?.merge;
   const queued = merge?.queuePosition !== undefined;
@@ -107,8 +106,6 @@ export function renderState(details: ChangeRequestDetails): void {
     actions.push(node);
   };
   const number = received.current?.number === undefined ? 'this PR' : '#' + received.current.number;
-  if (details.canEdit && details.open && !draft) add('Convert to draft', { action: 'draft', draft: true });
-  if (details.canEdit && details.open) add('Close pull request', { action: 'close' }, 'quiet', 'Close ' + number + ' without merging? You can reopen it later.');
   if (details.canEdit && draft) add('Ready for review', { action: 'draft', draft: false }, 'primary');
   if (details.canEdit && !details.open && !details.merged) add('Reopen', { action: 'reopen' });
   if (details.merged && details.branchDeletable && merge?.headDeleted !== true) add('Delete branch', { action: 'delete-branch' }, '', 'Delete the branch ' + (received.current?.headBranch ?? '') + ' on GitHub?');
@@ -117,8 +114,8 @@ export function renderState(details: ChangeRequestDetails): void {
   $('state-actions').replaceChildren(...ui.asking?.key === 'state' ? [askRow(ui.asking)] : actions);
 }
 
-/** A header status: a colored dot and a short text; `who` shows on hover. */
-interface HeadStatus { readonly tone: 'ok' | 'bad'; readonly label: string; readonly who: string }
+/** The merge status button: a colored dot and the one thing that matters most; `who` lists the rest on hover. */
+interface HeadStatus { readonly tone: 'ok' | 'bad' | 'wait' | 'muted' | 'merged'; readonly label: string; readonly who: string }
 
 /** "Approved" or "Changes requested", naming who on hover; nothing while the review is only comments or still waiting. */
 export function reviewVerdict(reviewers: ChangeRequestDetails['reviewers']): HeadStatus | undefined {
@@ -133,16 +130,39 @@ export function reviewVerdict(reviewers: ChangeRequestDetails['reviewers']): Hea
 export function failingCheck(details: ChangeRequestDetails): HeadStatus | undefined {
   const failing = details.checks.filter((check) => check.state === 'failure').map((check) => check.name);
   const [first] = failing;
-  return first === undefined ? undefined : { tone: 'bad', label: failing.length === 1 ? first + ' failing' : failing.length + ' checks failing', who: failing.join(', ') };
+  return first === undefined ? undefined : { tone: 'bad', label: failing.length === 1 ? first + ' failing' : failing.length + ' checks failing', who: failing.join(', ') + (failing.length === 1 ? ' is failing' : ' are failing') };
 }
 
-/** Draw a header status into its node, or hide the node. */
+/** Where the PR stands, worst news first: ended, draft, failing checks, changes requested, conflicts, blocked, running checks, then the review. */
+export function mergeStatus(state: OverviewState): HeadStatus | undefined {
+  const { details, conversation } = state;
+  if (!details) return undefined;
+  if (details.merged) return { tone: 'merged', label: 'Merged', who: 'Merged' };
+  if (!details.open) return { tone: 'bad', label: 'Closed', who: 'Closed without merging' };
+  if (details.draft) return { tone: 'muted', label: 'Draft', who: 'Mark it ready for review before merging' };
+  const merge = conversation?.merge;
+  const failing = failingCheck(details);
+  const verdict = reviewVerdict(details.reviewers);
+  const running = details.checks.some((check) => check.state === 'pending');
+  const facts = [failing?.who, verdict?.who, running ? 'Checks are running' : undefined, details.mergeable === 'no' ? 'Conflicts with the base branch' : undefined].filter((fact) => fact !== undefined).join('. ');
+  const say = (tone: HeadStatus['tone'], label: string): HeadStatus => ({ tone, label, who: facts || label });
+  if (failing) return say('bad', failing.label);
+  if (verdict?.tone === 'bad') return say('bad', verdict.label);
+  if (details.mergeable === 'no') return say('bad', 'Conflicts');
+  if (merge?.state === 'blocked' && !merge.canBypass) return say(merge.reviewDecision === 'required' ? 'wait' : 'bad', merge.reviewDecision === 'required' ? 'Review required' : 'Merge blocked');
+  if (running) return say('wait', 'Checks running');
+  if (verdict) return say(verdict.tone, verdict.label);
+  if (merge?.reviewDecision === 'required') return say('wait', 'Review required');
+  return say('ok', merge?.state === 'clean' ? 'Ready to merge' : 'Open');
+}
+
+/** Draw the merge status into its button, or hide the button. */
 export function showHeadStatus(node: HTMLElement, status: HeadStatus | undefined): void {
   node.hidden = status === undefined;
   if (!status) return;
   node.dataset.tone = status.tone;
   node.title = status.who;
-  node.replaceChildren(el('span', 'label', status.label));
+  node.replaceChildren(el('span', 'status-text', status.label), icon(icons.caret));
 }
 
 /** The Linked changes card: each other repository's PR and its state, or the branch Claude made there, with their actions. */

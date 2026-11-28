@@ -112,3 +112,26 @@ test('opening the demo PR seeds its guide and Local threads from the real diff',
   ]);
   assert.deepEqual(store.pendingEvents, []);
 });
+
+test('requesting and removing reviewers on the demo PR changes its reviewers in memory', async () => {
+  const forge = createDemoForge();
+  await forge.requestReviewers(demoNumber, { users: ['bob', 'dave'], teams: ['core', 'infra'] });
+  let reviewers = (await forge.details(demoNumber)).reviewers;
+  assert.deepEqual(reviewers.filter((each) => each.state === 'requested').map((each) => each.name).sort(), ['Core', 'bob', 'carol', 'dave', 'infra']);
+  assert.equal(reviewers.filter((each) => each.name === 'bob').length, 1);
+  await forge.removeReviewers(demoNumber, { users: ['carol', 'alice'], teams: ['core'] });
+  reviewers = (await forge.details(demoNumber)).reviewers;
+  assert.deepEqual(reviewers.filter((each) => each.state === 'requested').map((each) => each.name).sort(), ['bob', 'dave', 'infra']);
+  assert.equal(reviewers.find((each) => each.name === 'alice')?.state, 'approved');
+  assert.equal((await createDemoForge().details(demoNumber)).reviewers.length, demoFixture.details.reviewers.length);
+});
+
+test('merging the demo PR closes it as merged, adds a timeline event and does not outlive the forge', async () => {
+  const forge = createDemoForge();
+  await forge.merge(demoNumber, 'squash', { headline: 'feat(export): stream notes (#142)' });
+  const { details } = await forge.overview(demoNumber);
+  assert.deepEqual([details.open, details.merged], [false, true]);
+  assert.ok((await forge.conversation(demoNumber)).timeline.some((item) => item.kind === 'event' && item.text === 'merged this pull request'));
+  await assert.rejects(forge.merge(demoNumber, 'squash'), /already closed/);
+  assert.deepEqual([(await createDemoForge().details(demoNumber)).open, (await createDemoForge().details(demoNumber)).merged], [true, false]);
+});

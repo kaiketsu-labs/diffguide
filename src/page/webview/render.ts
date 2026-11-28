@@ -5,12 +5,13 @@ import { renderAnswers } from './answers.js';
 import { renderClaude } from './claude/panel.js';
 import { isWriter, reactionsRow, toolButton } from './conversation/comment.js';
 import { renderConversation } from './conversation/timeline.js';
-import { $, detailsLoading, el, icon, placeholders, stateIcon } from './dom.js';
+import { $, detailsLoading, el, placeholders, stateIcon } from './dom.js';
 import { openSearch, showListToggle } from './files/filters.js';
 import { drawPendingDiffs, renderFiles } from './files/render.js';
 import { guideState } from './guide/model.js';
 import { renderPush } from './header/actions.js';
-import { branchRef, copyRef, failingCheck, openedLine, pullRequestChip, pullRequestFacts, renderLinked, renderState, reviewVerdict, showHeadStatus } from './header/pullRequest.js';
+import { renderMergeHead } from './header/merge.js';
+import { branchRef, copyRef, mergeStatus, openedLine, pullRequestChip, pullRequestFacts, renderLinked, renderState, showHeadStatus } from './header/pullRequest.js';
 import { baseRef, renderReviewers } from './header/reviewers.js';
 import { renderSync } from './header/sync.js';
 import { closeToolbarMenu } from './menus.js';
@@ -173,19 +174,11 @@ export function render(state: OverviewState): void {
   setBusy(ui.busy);
   renderPendingList(pendingCount() !== undefined);
   showReviewForm();
-  showHeadStatus($('verdict'), details?.open ? reviewVerdict(details.reviewers) : undefined);
-  showHeadStatus($('check-status'), details?.open ? failingCheck(details) : undefined);
-  const prState = $('pr-state');
-  const ended = details && !details.open ? (details.merged ? 'merged' : 'closed') : undefined;
-  prState.hidden = ended === undefined;
-  if (ended && !prState.classList.contains(ended)) {
-    prState.className = 'verdict pr-state pr-only ' + ended;
-    prState.replaceChildren(icon(ended === 'merged' ? icons.merge : icons.closePullRequest), ended === 'merged' ? 'Merged' : 'Closed');
-  }
+  showHeadStatus($('status-button'), mergeStatus(state));
+  renderMergeHead(state);
   $<HTMLTextAreaElement>('review').disabled = loading;
   $('bar-review').hidden = !details?.open;
   if (!details?.open) closeReviewForm();
-  $('merge-box').hidden = !details && !loading;
   $('method').parentElement!.hidden = loading;
   if (details) {
     renderState(details);
