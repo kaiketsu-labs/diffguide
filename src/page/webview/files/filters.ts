@@ -7,7 +7,7 @@ import { guideState } from '../guide/model.js';
 import { closeToolbarMenu, menuRow, openToolbarMenu } from '../menus.js';
 import { requestFiles } from '../range.js';
 import { collapsed, guided, hiddenTypes, prefs, received, save } from '../state.js';
-import { renderNavThreads, renderThreadList } from '../threads/list.js';
+import { renderNavThreads } from '../threads/list.js';
 import { allThreads, isArchived } from '../threads/model.js';
 import { threadOpen } from '../threads/threadBox.js';
 import { openFolders } from './nav.js';
@@ -66,7 +66,7 @@ export function openFilterMenu(): void {
     (on) => { if (on) hiddenTypes.delete(type); else hiddenTypes.add(type); applyFilters(); }));
   rows.push(menuRow(['Hide viewed files'], prefs.hideViewed, (on) => { prefs.hideViewed = on; applyFilters(); }));
   const archived = (received.current?.threads ?? []).filter(isArchived).length;
-  rows.push(menuRow(['Show archived threads', el('span', 'muted', String(archived))], prefs.showArchived, (on) => { prefs.showArchived = on; save(); renderFiles(); renderThreadList(); }));
+  rows.push(menuRow(['Show archived threads', el('span', 'muted', String(archived))], prefs.showArchived, (on) => { prefs.showArchived = on; save(); renderFiles(); renderNavThreads(); }));
   const reset = button('Clear filters', () => { clearFilters(); closeToolbarMenu(); }, 'small');
   reset.disabled = !filtersOn();
   const foot = el('div', 'menu-foot');

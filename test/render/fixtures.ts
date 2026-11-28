@@ -73,6 +73,12 @@ export interface Step {
   readonly css?: readonly [string, string, string, string];
   /** Two selectors whose vertical centers must line up, as on one row. */
   readonly level?: readonly [string, string];
+  /** A selector whose whole box must lie inside the window, such as a menu that opens near its bottom edge. */
+  readonly onScreen?: string;
+  /** The page must not scroll sideways: nothing may stick out past the window's right edge. */
+  readonly noScroll?: true;
+  /** Two selectors whose text must rest on the same baseline, such as a label and its value in one row. */
+  readonly baseline?: readonly [string, string];
   /** Two selectors: the first one's contents must lie within the second's box horizontally; the same selector twice catches text spilling out of its box. */
   readonly inside?: readonly [string, string];
 }
@@ -378,6 +384,11 @@ const pageMenuScene = (width: number): Scene => scene(readyMerge, [
   { absent: '#state-actions button:has-text("Convert to draft")' }, { absent: '#state-actions button:has-text("Close pull request")' },
 ], { width, height: 500, saved: { view: 'overview' } });
 const widths = [1280, 1100, 900, 760] as const;
+/** In a short window the merge menu, with its commit fields out, must stay on screen and scroll inside itself. */
+const shortWindowScene = (width: number): Scene => scene(readyMerge, [
+  { click: '#merge-head', expect: '#merge-form:visible' }, { onScreen: '#merge-menu' }, { css: ['#merge-menu', '', 'overflow-y', 'auto'] }, { scrollTo: '#merge-menu #merge-row' }, { shot: `merge-menu-short-${width}.png` },
+  { press: 'Escape', absent: '#merge-menu:visible' },
+], { width, height: 480, saved: { view: 'overview' } });
 const mergeScenes: Record<string, Scene> = Object.fromEntries(widths.flatMap((width) => [
   [`merge-menu-failing-${width}`, mergeMenuScene(failingMerge, '2 checks failing', width, [{ expect: '#merge-menu #checks li', count: 14 }, { tallest: ['#merge-menu #checks', 180] }, { expect: '#merge-menu #merge-status li', text: 'Review required' }])],
   [`merge-menu-blocked-${width}`, mergeMenuScene(blockedMerge, 'Review required', width, [{ expect: '#merge-menu #merge-status li:has-text("Review required")' }])],
@@ -385,6 +396,7 @@ const mergeScenes: Record<string, Scene> = Object.fromEntries(widths.flatMap((wi
   [`header-merge-${width}`, headerMergeScene(width)],
   [`header-merge-not-ready-${width}`, headerNotReadyScene(width)],
   [`header-page-menu-${width}`, pageMenuScene(width)],
+  [`merge-menu-short-${width}`, shortWindowScene(width)],
 ]));
 const mergeCheckScenes: Record<string, Scene> = {
   'merge-status-states': scene(pullRequest, [
@@ -410,6 +422,65 @@ const mergeCheckScenes: Record<string, Scene> = {
     { click: '#merge-cancel', absent: '#merge-form:visible' }, { expect: '#merge', text: 'Merge' }, { click: '#tab-files', absent: '#merge-menu:visible' },
   ], { saved: { view: 'overview' } }),
 };
+
+/** The Conversation tab of a large PR: long title and branch, many checks and reviewers, a long description, reactions, and a review with a long list of comments on long paths. */
+const reviewTargets: readonly [string, number, string][] = [
+  ['src/service/classification/hierarchical_taxonomy_classifier_with_fallback.py', 112, 'This swallows every ValueError from the upstream client. Please re-raise with the original traceback.'],
+  ['src/service/classification/hierarchical_taxonomy_classifier_with_fallback.py', 240, 'Name this threshold; 0.35 appears in three places.'],
+  ['src/auth/user.ts', 7, 'Is this null check needed here?'],
+  ['src/api/client.ts', 8, 'Cap the retries at three so a dead server does not hang the client, and log the last error.'],
+  ['src/export/new_streaming_writer.ts', 31, 'Flush before closing, otherwise the last batch can be lost.'],
+  ['src/legacy/removed_helper.ts', 1, 'Nobody imports this any more, so deleting it is right.'],
+  ['src/export/renamed_writer.ts', 18, 'The rename keeps the old option name. Intended?'],
+  ['docs/README.md', 54, 'Add the new flag to the table.'],
+  ['packages/platform/telemetry/instrumentation/opentelemetry_exporter_configuration_builder.ts', 903, 'Long file, long name, one nit: prefer a const here.'],
+];
+const reviewThreads: NonNullable<OverviewState['github']> = reviewTargets.map(([path, line, body], index) => ({
+  id: `rg${index}`, location: `${path}:${line}`, text: body, status: 'Open', url: '', path, side: 'new', startLine: line, endLine: line, outdated: false, resolved: false, pending: false,
+  messages: [{ id: `rm${index}`, author: 'alice', avatarUrl: '', pending: false, html: `<p>${body}</p>`, body, canDelete: false, canEdit: false, canHide: false, canReact: true, edited: false, reactions: [], createdAt: ago(100 - index) }],
+}));
+const proseHtml = '<p>Streams notes as newline-delimited JSON so a large export no longer builds the whole file in memory. It reads the store in batches and waits for the disk between them.</p><ul><li><code>store.exportTo(file)</code> streams notes in batches and waits for the disk between them.</li><li>The v1 importer is now <code>migrateNotes</code> and tags what it imports.</li><li>Docs and release notes cover the new export, including the <code>--batch-size</code> flag and its limits on very large stores.</li></ul><p>Closes #118.</p>';
+const reaction = (content: 'THUMBS_UP' | 'HEART' | 'EYES', count: number, viewerReacted = false): { content: typeof content; count: number; viewerReacted: boolean } => ({ content, count, viewerReacted });
+const talk = (id: string, author: string, minutes: number, bodyHtml: string, reactions: readonly ReturnType<typeof reaction>[] = []): NonNullable<OverviewState['conversation']>['timeline'][number] => ({
+  kind: 'comment', id, author, avatarUrl: '', createdAt: ago(minutes), bodyHtml, body: bodyHtml.replaceAll(/<[^>]*>/gu, ''), canEdit: false, canDelete: false, canHide: false, canReact: true, edited: false, reactions,
+});
+const conversationState: OverviewState = {
+  ...failingMerge, github: reviewThreads, details: { ...failingMerge.details!, bodyHtml: proseHtml, labels: [{ name: 'enhancement', color: 'a2eeef' }, { name: 'needs-review', color: 'fbca04' }], assignees: ['octo', 'carol'], milestone: { number: 7, title: '2.4 streaming release' } },
+  conversation: {
+    ...failingMerge.conversation!, description: { id: 'd1', reactions: [reaction('THUMBS_UP', 2)], canReact: true },
+    timeline: [
+      { kind: 'commit', id: 'c1', oid: 'a'.repeat(40), headline: 'feat(export): stream notes in batches', message: '', author: 'octo', avatarUrl: '', createdAt: ago(300), checks: 'success' },
+      { kind: 'commit', id: 'c2', oid: 'b'.repeat(40), headline: 'refactor(notes): rename the v1 importer to migrateNotes and tag what it imports', message: '', author: 'octo', avatarUrl: '', createdAt: ago(290), checks: 'failure' },
+      talk('k1', 'carol', 200, '<p>Looks good overall. One question: does the batch size follow the disk speed, or is it fixed?</p><p>I would like to see it measured on a large store before this goes in.</p>', [reaction('THUMBS_UP', 3), reaction('HEART', 1, true)]),
+      { kind: 'review', id: 'r1', author: 'alice', avatarUrl: '', createdAt: ago(100), bodyHtml: '<p>A few things before this can go in.</p>', body: 'A few things before this can go in.', state: 'changes', comments: reviewThreads.map((thread) => thread.messages[0]!.id),
+        canEdit: false, canDelete: false, canHide: false, canReact: true, edited: false, reactions: [] },
+      { kind: 'event', id: 'e1', actor: 'octo', avatarUrl: '', createdAt: ago(60), text: 'force-pushed the feature/streaming-export branch' },
+      talk('k2', 'octo', 30, '<p>Thanks, fixed all of them except the threshold name, see the new commit.</p>'),
+    ],
+  },
+};
+const timelineComment = '#comment-k1';
+const conversationChecks = (width: number): Step[] => [
+  { expect: '#tab-conversation[aria-selected=true]' }, { expect: '#panel-overview .main-col > section#conversation #timeline' },
+  { absent: '#panel-overview .card' }, { absent: '#threads' }, { absent: '#threads-title' }, { absent: '.rail #merge-box' }, { absent: '.rail #merge' },
+  { css: ['#conversation', '', 'border-top-width', '0px'] }, { css: ['.desc', '', 'border-top-width', '0px'] }, { css: ['.rail', '', 'border-top-width', '0px'] }, { css: ['.rail section', '', 'border-top-width', '0px'] },
+  { expect: '.review-comments .card-thread', count: 9 }, { css: ['.review-comments .card-thread', '', 'border-left-width', '0px'] }, { tallest: ['.review-comments .card-thread', 26] }, { inside: ['.review-comments .card-thread .where', '.review-comments .card-thread'] },
+  { expect: `${timelineComment} .reaction[aria-pressed]`, count: 2 }, { absent: '.timeline-item .reaction.add' }, { css: [`${timelineComment} .msg-tools`, '', 'opacity', '0'] },
+  { css: ['.desc .hover-tools', '', 'opacity', '0'] }, { expect: '#description-reactions .reaction', count: 1 }, { hover: '.desc #body' }, { css: ['.desc .hover-tools', '', 'opacity', '1'] }, { expect: '#description-react .add-reaction' },
+  { tallest: ['#reviewers li:nth-child(2)', 30] }, { inside: ['#reviewers li:nth-child(2) .muted', '#reviewers li:nth-child(2)'] },
+  { expect: '#details-box > summary #details-summary', text: 'octo, carol' }, { baseline: ['#details-label', '#details-summary'] }, { level: ['#details-label', '#details-summary'] }, { tallest: ['#details-box > summary', 24] },
+  ...width > 760 ? [{ after: ['.rail', '.main-col'] } as Step] : [{ below: ['.rail', '#conversation'] } as Step],
+  { noScroll: true }, { scroll: 0, shot: `conversation-${width}.png`, full: true },
+  { scrollTo: '.review-comments', shot: `conversation-review-${width}.png` },
+  { center: timelineComment }, { hover: `${timelineComment} .msg-main` }, { css: [`${timelineComment} .msg-tools`, '', 'opacity', '1'] }, { expect: `${timelineComment} .add-reaction` }, { tallest: [`${timelineComment} .add-reaction`, 26] }, { shot: `conversation-hover-${width}.png` },
+  { click: `${timelineComment} .add-reaction`, expect: `${timelineComment} .emoji-pop` }, { inside: [`${timelineComment} .emoji-pop`, 'body'] }, { tallest: [`${timelineComment} .emoji-pop`, 40] }, { shot: `conversation-emoji-${width}.png` },
+  { click: `${timelineComment} .add-reaction`, absent: `${timelineComment} .emoji-pop` },
+  { center: '#comment-k2' }, { focus: `#comment-k2 .msg-tools button` }, { css: ['#comment-k2 .msg-tools', '', 'opacity', '1'] }, { shot: `conversation-focus-${width}.png` },
+  { click: '#details-box > summary', expect: '#details-box[open]' }, { expect: '#details-box #labels .label', count: 2 }, { baseline: ['#details-label', '#details-summary'] }, { scrollTo: '.rail', shot: `conversation-details-${width}.png` },
+  { click: '#details-box > summary', absent: '#details-box[open]' }, { scrollTo: '#tabs-row', shot: `conversation-rail-${width}.png` },
+];
+const conversationScene = (width: number): Scene => scene(conversationState, conversationChecks(width), { width, height: 900, saved: { view: 'overview' } });
+const conversationScenes: Record<string, Scene> = Object.fromEntries(widths.map((width) => [`conversation-${width}`, conversationScene(width)]));
 
 /** The Files tab of a large PR: a long path, big counts, added, deleted and renamed files, a Markdown file, long thread titles, a GitHub thread and a resolved one. */
 const longPath = 'src/service/classification/hierarchical_taxonomy_classifier_with_fallback.py';
@@ -558,7 +629,7 @@ export const scenes: Readonly<Record<string, Scene>> = {
   ]),
   // The Guide tab draws its threads as the same cards and marks the cited lines.
   'files-tab-guide': guideScene(1280), 'files-tab-guide-1100': guideScene(1100), 'files-tab-guide-900': guideScene(900), 'files-tab-guide-760': guideScene(760),
-  ...mergeScenes, ...mergeCheckScenes,
+  ...mergeScenes, ...mergeCheckScenes, ...conversationScenes,
   'header-long-1280': headerFits(1280), 'header-long-1100': headerFits(1100), 'header-long-900': headerFits(900), 'header-long-760': headerFits(760),
   'header-actions': scene(pullRequest, [
     // Two rows: what the PR is and its actions, then the tabs with the viewed progress.
@@ -824,7 +895,7 @@ export const scenes: Readonly<Record<string, Scene>> = {
   ], { saved: { view: 'code', order: 'guide' } }),
   working: scene(working, [{ shot: 'working.png' }], { saved: { view: 'files' } }),
   // A long step shortens the chip, which stays beside Finish review.
-  'working-long-step': scene({ ...working, claude: { ...working.claude, text: 'Running sed -n 225,236p src/service/classification/classifier.py' } }, [{ next: ['#bar-review', '#claude-chip', 12], shot: 'working-long-step.png' }], { saved: { view: 'files' }, width: 1200 }),
+  'working-long-step': scene({ ...working, claude: { ...working.claude, text: 'Running sed -n 225,236p src/service/classification/classifier.py' } }, [{ next: ['#merge-head', '#claude-chip', 12] }, { next: ['#bar-review', '#merge-head', 12], shot: 'working-long-step.png' }], { saved: { view: 'files' }, width: 1200 }),
   // Claude sits in one chip in the header, which stays in view while you scroll; its menu holds the live steps, Review, Stop, Open in terminal and new answers.
   claude: scene(claudeIdle, [
     { expect: '#head #claude-chip .chip-text', text: 'Claude' }, { absent: '#claude-chip .chip-text:has-text("Idle")' }, { expect: '#claude', text: 'Idle' }, { absent: '#claude:has-text("Claude")' }, { level: ['#claude-chip', '#finish-review'] }, { absent: '#claude-menu:visible' }, { absent: '#column-toggle' }, { absent: '#claude-col' },
@@ -952,7 +1023,7 @@ export const scenes: Readonly<Record<string, Scene>> = {
   ], { saved: { view: 'overview' } }),
   // The page shows before GitHub sends the details and threads; pulsing bars hold their places and review and merge wait.
   detailsLoading: scene(withoutDetails, [
-    { expect: '#body .skeleton' }, { expect: '#reviewers .skeleton' }, { expect: '#merge-status .skeleton' }, { expect: '#threads .skeleton' },
+    { expect: '#body .skeleton' }, { expect: '#reviewers .skeleton' }, { expect: '#merge-status .skeleton' },
     { expect: '#merge[disabled]' }, { expect: 'textarea#review[disabled]' }, { absent: '#finish-review:visible', shot: 'details-loading.png' },
     { send: { state: pullRequest }, absent: '.skeleton' }, { absent: 'textarea#review[disabled]' },
   ], { saved: { view: 'overview' } }),
@@ -1002,7 +1073,7 @@ export const scenes: Readonly<Record<string, Scene>> = {
     { scrollTo: '#files', hover: '.nav-thread', wait: 600, shot: 'hover-nav.png' },
     { hover: '#files', wait: 100, shot: 'hover-gone.png' },
   ], { saved: { view: 'files' } }),
-  hoverCard: scene(pullRequest, [{ hover: '.card-thread', wait: 600, shot: 'hover-card.png' }], { saved: { view: 'overview' } }),
+  hoverCard: scene(pullRequest, [{ hover: '#nav-threads .nav-thread', wait: 600, expect: '.thread-hover:popover-open', shot: 'hover-card.png' }], { saved: { view: 'files' } }),
   // An open thread folds when resolved.
   resolveFold: scene(pullRequest, [
     { expect: '#thread-11111111-1111-1111-1111-111111111111[open]' },

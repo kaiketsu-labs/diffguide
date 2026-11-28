@@ -4,7 +4,7 @@ import { renderFiles } from '../files/render.js';
 import { prefs, received, replies, save } from '../state.js';
 import { post } from '../transport.js';
 import type { Thread } from '../types.js';
-import { renderThreadList } from './list.js';
+import { renderNavThreads } from './list.js';
 
 /** Archive toggles the page shows before the extension's next state confirms them, by thread id. */
 export const archiving = new Map<string, boolean>();
@@ -50,7 +50,7 @@ export function setArchived(thread: Thread, archived: boolean): void {
   save();
   post({ action: 'archive', id: thread.id, archived });
   redrawThread(thread);
-  renderThreadList();
+  renderNavThreads();
 }
 
 export function started(thread: Thread): number {

@@ -187,7 +187,7 @@ document.addEventListener('pointerdown', (event) => {
   if (event.target instanceof Node && !$('bar-review').contains(event.target)) closeReviewForm();
   if (event.target instanceof Node && !$('status-anchor').contains(event.target) && !$('merge-head').contains(event.target)) closeMergeMenu();
   if (ui.toolbarMenu && event.target instanceof Node && !ui.toolbarMenu.node.contains(event.target) && !(document.getElementById(ui.toolbarMenu.anchor)?.contains(event.target) ?? false)) closeToolbarMenu();
-  if (ui.emojiFor !== undefined && event.target instanceof Element && !event.target.closest('.reactions')) {
+  if (ui.emojiFor !== undefined && event.target instanceof Element && !event.target.closest('.reactions, .add-reaction')) {
     ui.emojiFor = undefined;
     renderFiles();
     if (received.current) renderConversation(received.current, true);

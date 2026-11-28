@@ -178,6 +178,28 @@ async function renderScene(name) {
       const [a, b] = await page.evaluate((selectors) => selectors.map((s) => { const r = document.querySelector(s)?.getBoundingClientRect(); return r && r.top + r.height / 2; }), step.level);
       if (a === undefined || b === undefined || Math.abs(a - b) > 4) errors.push(`expected ${step.level[0]} (middle ${a}) level with ${step.level[1]} (middle ${b})`);
     }
+    if (step.onScreen) {
+      const box = await page.evaluate((selector) => { const r = document.querySelector(selector)?.getBoundingClientRect(); return r && { top: r.top, bottom: r.bottom, left: r.left, right: r.right, height: window.innerHeight, width: window.innerWidth }; }, step.onScreen);
+      if (!box || box.top < 0 || box.left < 0 || box.bottom > box.height + 0.5 || box.right > box.width + 0.5) errors.push(`expected ${step.onScreen} on screen, got ${JSON.stringify(box)}`);
+    }
+    if (step.noScroll) {
+      const [wide, shown] = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
+      if (wide > shown) errors.push(`expected no sideways scroll, but the page is ${wide} px wide in a ${shown} px window`);
+    }
+    if (step.baseline) {
+      // A zero-size inline-block sits on the text baseline, so its bottom edge is where the text's letters rest.
+      const [a, b] = await page.evaluate((selectors) => selectors.map((s) => {
+        const node = document.querySelector(s);
+        if (!node) return undefined;
+        const probe = document.createElement('span');
+        probe.style.cssText = 'display:inline-block;width:0;height:0';
+        node.append(probe);
+        const bottom = probe.getBoundingClientRect().bottom;
+        probe.remove();
+        return bottom;
+      }), step.baseline);
+      if (a === undefined || b === undefined || Math.abs(a - b) > 1) errors.push(`expected ${step.baseline[0]} (baseline ${a}) on one baseline with ${step.baseline[1]} (baseline ${b})`);
+    }
     if (step.highlight) {
       const text = await page.evaluate((name) => [...(CSS.highlights.get(name) ?? [])].filter((range) => range.startContainer.isConnected).map((range) => range.toString()).join('|'), step.highlight[0]);
       if (text !== step.highlight[1]) errors.push(`expected highlight ${step.highlight[0]} to mark "${step.highlight[1]}", got "${text}"`);

@@ -1,52 +1,13 @@
 /** Thread lists and the thread hover card. */
-import { $, chevronMark, el, placeholders, timeLabel } from '../dom.js';
+import { $, chevronMark, el, timeLabel } from '../dom.js';
 import { filteredFiles, filtersOn } from '../files/filters.js';
 import { jump } from '../files/table.js';
 import { threadKind } from '../review/review.js';
-import { collapsed, guided, prefs, received, save, ui } from '../state.js';
+import { guided, prefs, received, ui } from '../state.js';
 import { post } from '../transport.js';
 import type { Thread, ThreadKind } from '../types.js';
-import { allThreads, inFiles, nestedIn, standalone } from './model.js';
+import { allThreads, inFiles, standalone } from './model.js';
 import { avatar, kindLabel, kindLabels } from './threadBox.js';
-
-const threadKinds: readonly ThreadKind[] = ['github', 'local', 'review', 'analysis'];
-
-/** The Threads card: one foldable group per kind, one line per thread. Guide starts folded because its notes already sit in the diff. */
-export function renderThreadList(): void {
-  const threads = allThreads();
-  $('threads-title').textContent = 'Threads (' + threads.length + ')';
-  const list = $('threads');
-  list.replaceChildren();
-  const githubLoading = !received.current?.localMode && !received.current?.github && !received.current?.githubError;
-  if (threads.length === 0) list.append(el('li', 'muted', githubLoading ? 'No local comments yet.' : 'No comments yet.'));
-  if (received.current?.githubError) list.append(el('li', 'bad', 'Could not load GitHub comments: ' + received.current.githubError));
-  for (const kind of threadKinds) {
-    const members = threads.filter((thread) => threadKind(thread) === kind && standalone(thread));
-    if (!members.length) continue;
-    const key = 'threads:' + kind;
-    const isCollapsed = collapsed.get(key) ?? kind === 'analysis';
-    const group = el('li', 'thread-group ' + kind);
-    const head = el('div', 'thread-group-head');
-    head.append(chevronMark(isCollapsed), kindLabel(kind), el('span', 'muted', String(members.length)));
-    head.addEventListener('click', () => { collapsed.set(key, !isCollapsed); save(); renderThreadList(); });
-    group.append(head);
-    if (!isCollapsed) {
-      const rows = el('ul');
-      for (const thread of members) {
-        rows.append(threadRow(thread, kind));
-        if (thread.source === 'github') for (const local of nestedIn(thread.id)) rows.append(threadRow(local, threadKind(local), true));
-      }
-      group.append(rows);
-    }
-    list.append(group);
-  }
-  if (githubLoading) {
-    const row = el('li');
-    row.append(...placeholders(45));
-    list.append(row);
-  }
-  renderNavThreads();
-}
 
 /** Whether Claude wrote the thread's last message, which the dot before a thread in the file list shows. */
 function answeredByAgent(thread: Thread): boolean {
@@ -63,8 +24,10 @@ export function renderNavThreads(): void {
     .sort((left, right) => Number(left.resolved) - Number(right.resolved) || (order.get(left.path) ?? Infinity) - (order.get(right.path) ?? Infinity)
       || left.path.localeCompare(right.path) || left.startLine - right.startLine);
   const panel = $('nav-threads');
-  panel.hidden = threads.length === 0;
+  const loadError = received.current?.githubError;
+  panel.hidden = threads.length === 0 && loadError === undefined;
   const list = el('ul', 'nav-list');
+  if (loadError !== undefined) list.append(el('li', 'bad', 'Could not load GitHub comments: ' + loadError));
   for (const thread of threads) {
     const kind = threadKind(thread);
     const row = el('button', 'nav-file nav-thread ' + kind + (thread.resolved ? ' resolved' : ''));

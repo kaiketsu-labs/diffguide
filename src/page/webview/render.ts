@@ -3,7 +3,7 @@ import { icons } from '../icons.js';
 import type { OverviewState } from '../protocol.js';
 import { renderAnswers } from './answers.js';
 import { renderClaude } from './claude/panel.js';
-import { isWriter, reactionsRow, toolButton } from './conversation/comment.js';
+import { addReactionButton, isWriter, reactionsRow, toolButton } from './conversation/comment.js';
 import { renderConversation } from './conversation/timeline.js';
 import { $, detailsLoading, el, placeholders, stateIcon } from './dom.js';
 import { openSearch, showListToggle } from './files/filters.js';
@@ -20,7 +20,7 @@ import { showReview } from './review/review.js';
 import { collapsed, guided, prefs, received, save, ui } from './state.js';
 import { changePullRequest, noteWorking, setBusy, showNotice, status } from './status.js';
 import { closeReviewForm, pendingCount, showReviewForm } from './review/finish.js';
-import { renderNavThreads, renderPendingList, renderThreadList } from './threads/list.js';
+import { renderNavThreads, renderPendingList } from './threads/list.js';
 import { archiving } from './threads/model.js';
 import { renderBatch } from './threads/suggestions.js';
 import type { Order, View } from './types.js';
@@ -131,8 +131,8 @@ export function render(state: OverviewState): void {
   const descriptionReactions = $('description-reactions');
   const description = state.conversation?.description;
   const drawReactions = (): void => {
-    if (description) descriptionReactions.replaceChildren(reactionsRow(description.id, description.reactions, description.canReact, drawReactions));
-    else descriptionReactions.replaceChildren();
+    descriptionReactions.replaceChildren(...description ? [reactionsRow(description.id, description.reactions, description.canReact)] : []);
+    $('description-react').replaceChildren(...description?.canReact ? [addReactionButton(description.id, drawReactions)] : []);
   };
   drawReactions();
   renderConversation(state);
@@ -151,6 +151,7 @@ export function render(state: OverviewState): void {
     return chip;
   }) : details ? [el('span', 'muted', 'No labels.')] : loading ? placeholders(45) : []);
   $('details-summary').textContent = details ? [details.assignees.join(', ') || 'Unassigned', details.labels.map((label) => label.name).join(', ') || 'No labels', details.milestone?.title ?? 'No milestone', ...linked.map((issue) => '#' + issue.number)].join(' · ') : '';
+  $('details-summary').title = $('details-summary').textContent;
   const reviewed = $('reviewed');
   reviewed.replaceChildren();
   if (state.reviewed) {
@@ -168,7 +169,7 @@ export function render(state: OverviewState): void {
   const unpushed = state.unpushed?.length ?? 0;
   if (!unpushed && ui.toolbarMenu?.anchor === 'push-menu') closeToolbarMenu();
   renderPush();
-  renderThreadList();
+  renderNavThreads();
   renderLinked(state);
   ui.author = !details || details.viewerIsAuthor;
   setBusy(ui.busy);

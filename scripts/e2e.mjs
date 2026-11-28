@@ -422,6 +422,8 @@ const scenarios = [
   {
     name: 'merge from the header',
     async run(workbench, step) {
+      // The terminal of the earlier scenario would cover the merge menu's lower half.
+      await palette(workbench, 'View: Close Panel');
       await palette(workbench, 'Focus on Pull Requests View');
       await workbench.locator('.monaco-list-row[aria-label*="feat(export): stream notes"]').first().click();
       const page = await reviewPage(workbench, 'text=stream notes as newline-delimited JSON');
