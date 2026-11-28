@@ -180,6 +180,7 @@ export interface Ui {
   stoppingClaude: boolean;
   /** Whether the navigator is folded to its heading in a narrow window. */
   navFolded: boolean;
+  threadsFolded: boolean;
   /** Reviewers picked for the next review; the page updates them before the extension confirms. */
   reviewPicks: readonly Reviewer[] | undefined;
   /** What the next review should look at first; sent with it, then cleared. */
@@ -214,6 +215,7 @@ export const ui: Ui = {
   baseBranches: undefined,
   stoppingClaude: false,
   navFolded: true,
+  threadsFolded: true,
   reviewPicks: undefined,
   reviewFocus: '',
   draftStartedAt: new Map(),

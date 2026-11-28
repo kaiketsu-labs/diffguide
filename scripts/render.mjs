@@ -103,6 +103,7 @@ for (const name of names) {
     if (step.fill) await page.fill(...step.fill);
     if (step.press) await page.keyboard.press(step.press);
     if (step.scroll !== undefined) await page.evaluate((y) => window.scrollTo(0, y), step.scroll);
+    if (step.center) await page.evaluate((selector) => document.querySelector(selector)?.scrollIntoView({ block: 'center' }), step.center);
     if (step.scrollTo) await page.evaluate((selector) => document.querySelector(selector)?.scrollIntoView({ block: 'start' }), step.scrollTo);
     if (step.focus) await page.focus(step.focus);
     if (step.hover) await page.hover(step.hover);
@@ -140,6 +141,14 @@ for (const name of names) {
         return [node ? box(range.getBoundingClientRect()) : undefined, box(document.querySelector(b)?.getBoundingClientRect())];
       }, step.inside);
       if (!inner || !outer || inner.left < outer.left - 1 || inner.right > outer.right + 1) errors.push(`expected ${step.inside[0]} (${inner?.left}-${inner?.right}) inside ${step.inside[1]} (${outer?.left}-${outer?.right})`);
+    }
+    if (step.flush) {
+      const [a, b] = await page.evaluate((selectors) => selectors.slice(0, 2).map((s) => document.querySelector(s)?.getBoundingClientRect().right), step.flush);
+      if (a === undefined || b === undefined || Math.abs(a - b) > step.flush[2]) errors.push(`expected ${step.flush[0]} (right ${a}) to end within ${step.flush[2]} px of ${step.flush[1]} (right ${b})`);
+    }
+    if (step.same) {
+      const [a, b] = await page.evaluate(([x, y, property]) => [x, y].map((s) => { const found = document.querySelector(s); return found ? getComputedStyle(found).getPropertyValue(property) : undefined; }), step.same);
+      if (a === undefined || a !== b) errors.push(`expected ${step.same[0]} and ${step.same[1]} to share ${step.same[2]}, got ${a} and ${b}`);
     }
     if (step.tallest) {
       const height = await page.evaluate((s) => document.querySelector(s)?.getBoundingClientRect().height, step.tallest[0]);

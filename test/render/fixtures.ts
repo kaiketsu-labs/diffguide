@@ -34,6 +34,8 @@ export interface Step {
   readonly focus?: string;
   readonly scroll?: number;
   readonly scrollTo?: string;
+  /** A selector to scroll to the middle of the view. */
+  readonly center?: string;
   readonly wait?: number;
   readonly shot?: string;
   readonly full?: boolean;
@@ -55,6 +57,10 @@ export interface Step {
   readonly after?: readonly [string, string];
   /** Two selectors and a gap in pixels: the first must start right of the second's end, at most that far from it. */
   readonly next?: readonly [string, string, number];
+  /** Two selectors and a CSS property: both elements must compute the same value, such as two thread lines of one color. */
+  readonly same?: readonly [string, string, string];
+  /** Two selectors and a tolerance in pixels: their right edges must line up, as a card's does with the header above it. */
+  readonly flush?: readonly [string, string, number];
   /** A selector and the most pixels tall it may be, such as a row that must not wrap. */
   readonly tallest?: readonly [string, number];
   /** A selector, pseudo-element, CSS property and expected computed value. */
@@ -357,8 +363,14 @@ const filesTabScene = (width: number, extra: readonly Step[] = [], tail: readonl
 const userThread = '#thread-11111111-1111-1111-1111-111111111111';
 const resolvedThread = '#thread-22222222-2222-2222-2222-222222222222';
 const longTitled = '#thread-aaaaaaaa-1111-1111-1111-111111111111';
+const githubThread = '#thread-g-files-1';
 const userHead = '.file[data-path="src/auth/user.ts"] > .file-head';
 const longHead = `.file[data-path="${longPath}"] > .file-head`;
+/** Beside the diffs the Threads section is a heading over the list; on a narrow page it folds into an "N threads" row, like the file list. */
+const threadsFoldChecks = (width: number): Step[] => width > 1000
+  ? [{ css: ['#nav-threads .nav-list', '', 'display', 'block'] }, { css: ['#nav-threads .nav-section .chevron', '', 'display', 'none'] }, { css: ['#nav-threads .nav-section .narrow', '', 'display', 'none'] }]
+  : [{ css: ['#nav-threads .nav-list', '', 'display', 'none'] }, { expect: '#nav-threads .nav-section[aria-expanded=false]' }, { css: ['#nav-threads .nav-section .narrow', '', 'display', 'block'] }, { css: ['#nav-threads .nav-section .chevron', '', 'display', 'block'] }, { css: ['#nav-threads .nav-section .wide', '', 'display', 'none'] },
+    { tallest: ['#nav-threads', 40] }, { shot: `files-tab-threads-folded-${width}.png` }, { click: '#nav-threads .nav-section' }, { css: ['#nav-threads .nav-list', '', 'display', 'block'] }, { expect: '#nav-threads .nav-section[aria-expanded=true]' }, { shot: `files-tab-threads-open-${width}.png` }, { click: '#nav-threads .nav-section' }, { css: ['#nav-threads .nav-list', '', 'display', 'none'] }];
 /** The plain tree panel with its Threads section; no card, no "M", no old icons. */
 const treeChecks = (width: number): Step[] => [
   { expect: '#file-filter:visible' }, { tallest: ['#file-filter', 30] }, { inside: ['#filter-menu', '#filter-box'] }, { absent: '#search-toggle' }, { absent: '#nav-toggle' }, { absent: '#fold-all' }, { absent: '#nav-split' },
@@ -367,6 +379,7 @@ const treeChecks = (width: number): Step[] => [
   { expect: '#nav-threads .nav-who.agent' }, { expect: '#nav-threads .nav-who:not(.agent):not(.resolved)' }, { expect: '#nav-threads .nav-who.resolved', count: 2 }, { absent: '#nav-threads .nav-kind' },
   { tallest: ['#nav-threads .nav-thread', 26] }, { css: ['#nav-threads .nav-thread .nav-name', '', 'text-overflow', 'ellipsis'] }, { css: ['#nav-threads .nav-thread .nav-name', '', 'white-space', 'nowrap'] }, { tallest: ['#file-nav .nav-file', 26] },
   { absent: '.nav-file .badge:text-is("M")' }, { absent: '.badge.modified' }, { expect: '#file-nav .badge.added', text: 'A' }, { expect: '#file-nav .badge.deleted', text: 'D' }, { expect: '#file-nav .badge.renamed', text: 'R' },
+  ...threadsFoldChecks(width),
   { shot: `files-tab-${width}.png` },
 ];
 /** At rest the header shows the path, counts and Viewed only; its actions take no room and never cover them. */
@@ -383,7 +396,7 @@ const headChecks = (width: number): Step[] => [
 ];
 /** A thread is a line, a title and text; its Reply and Resolve show, Publish and Archive wait in ···. */
 const threadChecks = (width: number): Step[] => [
-  { scrollTo: userThread }, { css: [userThread, '', 'border-left-width', '2px'] }, { css: [userThread, '', 'border-top-width', '0px'] }, { css: [userThread, '', 'border-top-left-radius', '0px'] }, { css: [userThread, '', 'background-color', 'rgba(0, 0, 0, 0)'] },
+  { center: userThread }, { flush: [userThread, `${userHead} label.viewed`, 3] }, { flush: [`${userThread} .msg-meta`, `${userHead} label.viewed`, 3] }, { css: [`${userThread} .msg-text`, '', 'max-width', '760px'] }, { css: [userThread, '', 'border-left-width', '2px'] }, { css: [userThread, '', 'border-top-width', '0px'] }, { css: [userThread, '', 'border-top-left-radius', '0px'] }, { css: [userThread, '', 'background-color', 'rgba(0, 0, 0, 0)'] },
   { expect: `${userThread} > summary .title`, text: 'Null check in parseUser' }, { expect: `${userThread} > summary .source`, text: 'Local · answered' }, { absent: `${userThread} > summary svg` }, { absent: `${userThread} .pill` },
   { css: [`${userThread} > summary .at`, '', 'display', 'none'] }, { tallest: [`${userThread} > summary`, 26] }, { next: [`${userThread} > summary .source`, `${userThread} > summary .title`, 14] },
   { css: [`${userThread} .msg`, '', 'border-top-width', '0px'] }, { css: [`${userThread} .msg`, '', 'background-color', 'rgba(0, 0, 0, 0)'] }, { expect: `${userThread} .msg .who`, text: 'You' }, { expect: `${userThread} .msg .orb-avatar` },
@@ -396,9 +409,13 @@ const threadChecks = (width: number): Step[] => [
   { click: `${userThread} .actions .more`, expect: '.thread-menu .picker-row:has-text("Archive")' }, { expect: '.thread-menu .picker-row:has-text("Publish to GitHub")' }, { inside: ['.thread-menu', 'body'] }, { below: ['.thread-menu', '#tabs-row'] }, { tallest: ['.thread-menu .picker-row', 30] },
   { shot: `files-tab-thread-menu-${width}.png` },
   { press: 'Escape', absent: '.thread-menu' },
-  { scrollTo: resolvedThread }, { absent: `${resolvedThread}[open]` }, { expect: `${resolvedThread} > summary .source`, text: 'Local · resolved' }, { tallest: [resolvedThread, 34] }, { css: [resolvedThread, '', 'border-left-color', 'rgba(0, 0, 0, 0)'] }, { absent: `${resolvedThread} .actions:visible` },
+  { center: githubThread }, { same: [githubThread, userThread, 'border-left-color'] }, { flush: [githubThread, `${userHead} label.viewed`, 3] },
+  { expect: `${githubThread} > summary .title`, text: 'Could this return early?' }, { expect: `${githubThread} > summary .source`, text: 'GitHub · open' }, { absent: `${githubThread} > summary svg` }, { absent: `${githubThread} > summary button` },
+  { hover: '#nav-col' }, { css: [`${githubThread} .msg-tools`, '', 'opacity', '0'] }, { shot: `files-tab-thread-github-${width}.png` }, { hover: `${githubThread} .msg` }, { css: [`${githubThread} .msg-tools`, '', 'opacity', '1'] }, { shot: `files-tab-thread-github-hover-${width}.png` },
+  { click: `${githubThread} .actions .more`, expect: '.thread-menu .picker-row:has-text("Open on GitHub")' }, { press: 'Escape', absent: '.thread-menu' },
+  { center: resolvedThread }, { absent: `${resolvedThread}[open]` }, { expect: `${resolvedThread} > summary .source`, text: 'Local · resolved' }, { tallest: [resolvedThread, 34] }, { css: [resolvedThread, '', 'border-left-color', 'rgba(0, 0, 0, 0)'] }, { absent: `${resolvedThread} .actions:visible` },
   { shot: `files-tab-thread-resolved-${width}.png` },
-  { scrollTo: longTitled }, { tallest: [`${longTitled} > summary`, 26] }, { css: [`${longTitled} > summary .title`, '', 'text-overflow', 'ellipsis'] }, { css: [`${longTitled} > summary .title`, '', 'white-space', 'nowrap'] }, { next: [`${longTitled} > summary .source`, `${longTitled} > summary .title`, 14] }, { shot: `files-tab-thread-long-${width}.png` },
+  { center: longTitled }, { tallest: [`${longTitled} > summary`, 26] }, { css: [`${longTitled} > summary .title`, '', 'text-overflow', 'ellipsis'] }, { css: [`${longTitled} > summary .title`, '', 'white-space', 'nowrap'] }, { next: [`${longTitled} > summary .source`, `${longTitled} > summary .title`, 14] }, { shot: `files-tab-thread-long-${width}.png` },
   { expect: '#thread-more-11111111-1111-1111-1111-111111111111' },
 ];
 /** Lines a guide chapter's linked phrases cite carry a dot in the gutter. */
