@@ -1,5 +1,5 @@
 /** Thread lists and the thread hover card. */
-import { $, chevronMark, el, icon, placeholders, timeLabel, titled } from '../dom.js';
+import { $, chevronMark, el, placeholders, timeLabel } from '../dom.js';
 import { filteredFiles, filtersOn } from '../files/filters.js';
 import { jump } from '../files/table.js';
 import { threadKind } from '../review/review.js';
@@ -7,7 +7,7 @@ import { collapsed, guided, prefs, received, save, ui } from '../state.js';
 import { post } from '../transport.js';
 import type { Thread, ThreadKind } from '../types.js';
 import { allThreads, inFiles, nestedIn, standalone } from './model.js';
-import { avatar, kindLabel, kindLabels, kindMarks } from './threadBox.js';
+import { avatar, kindLabel, kindLabels } from './threadBox.js';
 
 const threadKinds: readonly ThreadKind[] = ['github', 'local', 'review', 'analysis'];
 
@@ -48,7 +48,13 @@ export function renderThreadList(): void {
   renderNavThreads();
 }
 
-/** The Threads panel under the file list: threads on files the filters leave by title, open ones first, each in page order; a click jumps to the thread. */
+/** Whether Claude wrote the thread's last message, which the dot before a thread in the file list shows. */
+function answeredByAgent(thread: Thread): boolean {
+  const last = thread.messages.at(-1);
+  return last !== undefined && !('avatarUrl' in last) && last.author === 'claude';
+}
+
+/** The Threads section of the file list: threads on files the filters leave by title, open ones first, each in page order; a click jumps to the thread. A dot says who answered last: the agent, someone else, or nobody once resolved. */
 export function renderNavThreads(): void {
   const pageFiles = received.files ?? [];
   const order = new Map(pageFiles.map((file, index) => [file.path, index]));
@@ -58,24 +64,19 @@ export function renderNavThreads(): void {
       || left.path.localeCompare(right.path) || left.startLine - right.startLine);
   const panel = $('nav-threads');
   panel.hidden = threads.length === 0;
-  $('nav-split').hidden = panel.hidden;
-  const head = el('div', 'nav-head');
-  head.append('Threads', el('span', 'muted', String(threads.length)));
   const list = el('ul', 'nav-list');
   for (const thread of threads) {
     const kind = threadKind(thread);
     const row = el('button', 'nav-file nav-thread ' + kind + (thread.resolved ? ' resolved' : ''));
     hoverPreview(row, thread);
-    const mark = titled(el('span', 'nav-kind'), kindLabels[kind]);
-    mark.append(icon(kindMarks[kind]));
-    row.append(mark, el('span', 'nav-name', threadTitle(thread)), ...thread.resolved ? [el('span', 'muted', 'resolved')] : []);
-    row.title = thread.location;
+    row.append(el('span', 'nav-who' + (thread.resolved ? ' resolved' : answeredByAgent(thread) ? ' agent' : '')), el('span', 'nav-name', threadTitle(thread)));
+    row.title = kindLabels[kind] + ' · ' + thread.location;
     row.addEventListener('click', () => { jump(thread); });
     const item = el('li');
     item.append(row);
     list.append(item);
   }
-  panel.replaceChildren(head, list);
+  panel.replaceChildren(el('h3', 'nav-section', 'Threads'), list);
 }
 
 /** A thread's name in lists: its title, or the first line of its first message. */

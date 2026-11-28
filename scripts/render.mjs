@@ -108,6 +108,7 @@ async function renderScene(name) {
     if (step.press) await page.keyboard.press(step.press);
     if (step.scroll !== undefined) await page.evaluate((y) => window.scrollTo(0, y), step.scroll);
     if (step.scrollTo) await page.evaluate((selector) => document.querySelector(selector)?.scrollIntoView({ block: 'start' }), step.scrollTo);
+    if (step.focus) await page.focus(step.focus);
     if (step.hover) await page.hover(step.hover);
     await page.waitForTimeout(step.wait ?? 200);
     if (step.expect) {

@@ -17,6 +17,7 @@ import { annotationBox, annotationsOf, loadContext, unmarkRead } from './marks.j
 import { folderOf, openFolders } from './nav.js';
 import { drawPendingDiffs, renderFiles } from './render.js';
 import { code, markSpans, num } from './selection.js';
+import { citedLines } from '../guide/model.js';
 
 /** Unchanged new-side lines between hunks; `offset` maps them to old-side lines. */
 interface Gap { readonly from: number; readonly to: number; readonly offset: number; readonly last?: true }
@@ -140,6 +141,13 @@ export function table(file: FileDiff, threads: readonly Thread[], placed: Set<st
   const widths = split ? ['num', '', 'num', ''] : single ? ['num', ''] : ['num', 'num', ''];
   for (const name of widths) columns.append(el('col', name));
   node.append(columns);
+  const cited = citedLines(file.path);
+  // A dot in the gutter marks the lines that Claude's guide points to.
+  const lineNumber = (value: number | undefined, side: DiffSide): HTMLTableCellElement => {
+    const cell = num(value, file.path, side);
+    if (side === 'new' && value !== undefined && cited.has(value)) cell.classList.add('cited');
+    return cell;
+  };
   const notes = annotationsOf(file.path);
   const shownNotes = new Set<Annotation>();
   const add = (row: HTMLTableRowElement, covers: readonly (readonly [DiffSide, number | undefined])[], hidden = false): void => {
@@ -170,15 +178,15 @@ export function table(file: FileDiff, threads: readonly Thread[], placed: Set<st
   };
   const lineRow = (line: DiffLine, hidden = false): void => {
     const row = el('tr', line.kind);
-    row.append(...single ? [] : [num(line.oldLine, file.path, 'old')], num(line.newLine, file.path, 'new'), code(line, ''));
+    row.append(...single ? [] : [lineNumber(line.oldLine, 'old')], lineNumber(line.newLine, 'new'), code(line, ''));
     add(row, [['old', line.oldLine], ['new', line.newLine]], hidden);
   };
   const pairRow = (left: DiffLine | undefined, right: DiffLine | undefined, hidden = false): void => {
     const row = el('tr');
     const same = left === right;
-    if (left) row.append(num(left.oldLine, file.path, 'old'), code(left, same ? '' : 'del'));
+    if (left) row.append(lineNumber(left.oldLine, 'old'), code(left, same ? '' : 'del'));
     else row.append(el('td', 'num empty'), el('td', 'code empty'));
-    if (right) row.append(num(right.newLine, file.path, 'new'), code(right, same ? '' : 'add'));
+    if (right) row.append(lineNumber(right.newLine, 'new'), code(right, same ? '' : 'add'));
     else row.append(el('td', 'num empty'), el('td', 'code empty'));
     add(row, [['old', left?.oldLine], ['new', right?.newLine]], hidden);
   };

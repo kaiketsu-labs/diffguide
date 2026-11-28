@@ -20,6 +20,11 @@ export function el<K extends keyof HTMLElementTagNameMap>(tag: K, className?: st
   return node;
 }
 
+/** A path as text with a line break allowed after each folder, so a long path wraps between folders before it breaks inside a name. */
+export function pathParts(path: string): (string | HTMLElement)[] {
+  return path.split(/(?<=\/)/u).flatMap((part, index) => index === 0 ? [part] : [document.createElement('wbr'), part]);
+}
+
 /** Pulsing bars that hold a slot's place until GitHub sends its content, one per width in percent. */
 export function placeholders(...widths: number[]): HTMLElement[] {
   return widths.map((width) => {

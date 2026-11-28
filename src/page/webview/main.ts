@@ -8,15 +8,14 @@ import { attachMentions } from './conversation/mentions.js';
 import { renderConversation } from './conversation/timeline.js';
 import { setupCodeCopy } from './codeCopy.js';
 import { $, closestTo, relativeTime } from './dom.js';
-import { allFolded, applyFilters, closeSearch, filtersOn, openFilterMenu, openSearch, openViewMenu, showListToggle } from './files/filters.js';
-import { markCurrentNavFile, markEndingFiles, openFolders, showNavThreadsHeight, showNavWidth } from './files/nav.js';
+import { applyFilters, filtersOn, openFilterMenu, openViewMenu, showListToggle } from './files/filters.js';
+import { markCurrentNavFile, markEndingFiles, showNavWidth } from './files/nav.js';
 import { frameMessage } from './files/preview.js';
 import { setupCodeRefs } from './files/refs.js';
 import { setupChapterLinks } from './guide/links.js';
 import { setupFind } from './find.js';
 import { frameParking, renderFiles } from './files/render.js';
 import { paintDrag, pick, setupSelectionComment } from './files/selection.js';
-import { guideState } from './guide/model.js';
 import { openConnectMenu, openContextMenu } from './header/connect.js';
 import { clickMerge, closeMergeForm, openMethodMenu, openUpdateMenu } from './header/merge.js';
 import { fitPush, openPageMenu, openUnpushedMenu, pushCommits } from './header/actions.js';
@@ -28,7 +27,7 @@ import { openRangeMenu } from './range.js';
 import { onShortcut, render, setView } from './render.js';
 import { closeReviewForm, pickVerdict, toggleReviewForm } from './review/finish.js';
 import { openReviewMenu } from './review/review.js';
-import { collapsed, guided, initial, prefs, received, save, ui } from './state.js';
+import { initial, prefs, received, save, ui } from './state.js';
 import { changePullRequest, clearNotice, elapsed } from './status.js';
 import { sendThemeColors } from './theme.js';
 import { hideThreadHover, threadHover } from './threads/list.js';
@@ -153,11 +152,7 @@ $('file-filter').addEventListener('input', () => { prefs.fileFilter = $<HTMLInpu
 $('file-filter').addEventListener('keydown', (event) => { if (event.key === 'Escape') { $<HTMLInputElement>('file-filter').value = ''; prefs.fileFilter = ''; applyFilters(); $('file-filter').blur(); } });
 $('filter-clear').addEventListener('click', () => { $<HTMLInputElement>('file-filter').value = ''; prefs.fileFilter = ''; applyFilters(); $('file-filter').focus(); });
 $('filter-clear').hidden = prefs.fileFilter === '';
-$('search-toggle').addEventListener('click', openSearch);
-$('filter-box').addEventListener('focusout', (event) => { if (!$('filter-box').contains(event.relatedTarget instanceof Node ? event.relatedTarget : null)) closeSearch(); });
-closeSearch();
 $('filter-menu').addEventListener('click', openFilterMenu);
-$('nav-toggle').addEventListener('click', () => { prefs.listHidden = !prefs.listHidden; save(); showListToggle(); });
 showNavWidth();
 $('nav-resize').addEventListener('pointerdown', (event) => {
   if (event.button !== 0) return;
@@ -182,37 +177,13 @@ $('nav-resize').addEventListener('pointerdown', (event) => {
   handle.addEventListener('pointercancel', stop, { once: true });
 });
 $('nav-resize').addEventListener('dblclick', () => { prefs.navWidth = undefined; showNavWidth(); save(); });
-showNavThreadsHeight();
-$('nav-split').addEventListener('pointerdown', (event) => {
-  if (event.button !== 0) return;
-  event.preventDefault();
-  const handle = $('nav-split');
-  const column = $('nav-col').getBoundingClientRect();
-  handle.setPointerCapture(event.pointerId);
-  handle.classList.add('dragging');
-  document.body.classList.add('resizing-rows');
-  const move = (moved: PointerEvent): void => {
-    prefs.navThreadsHeight = Math.round(Math.min(column.height - 80, Math.max(48, column.bottom - moved.clientY)));
-    showNavThreadsHeight();
-  };
-  const stop = (): void => {
-    handle.removeEventListener('pointermove', move);
-    handle.classList.remove('dragging');
-    document.body.classList.remove('resizing-rows');
-    save();
-  };
-  handle.addEventListener('pointermove', move);
-  handle.addEventListener('pointerup', stop, { once: true });
-  handle.addEventListener('pointercancel', stop, { once: true });
-});
-$('nav-split').addEventListener('dblclick', () => { prefs.navThreadsHeight = undefined; showNavThreadsHeight(); save(); });
 showListToggle();
 $('fold-conversation').addEventListener('click', () => { prefs.conversationFolded = !prefs.conversationFolded; save(); if (received.current) renderConversation(received.current, true); });
 $('filter-menu').setAttribute('aria-pressed', String(filtersOn()));
 document.addEventListener('pointerdown', (event) => {
   if (event.target instanceof Node && !$('claude-anchor').contains(event.target)) closeClaudeMenu();
   if (event.target instanceof Node && !$('bar-review').contains(event.target)) closeReviewForm();
-  if (ui.toolbarMenu && event.target instanceof Node && !ui.toolbarMenu.node.contains(event.target) && !$(ui.toolbarMenu.anchor).contains(event.target)) closeToolbarMenu();
+  if (ui.toolbarMenu && event.target instanceof Node && !ui.toolbarMenu.node.contains(event.target) && !(document.getElementById(ui.toolbarMenu.anchor)?.contains(event.target) ?? false)) closeToolbarMenu();
   if (ui.emojiFor !== undefined && event.target instanceof Element && !event.target.closest('.reactions')) {
     ui.emojiFor = undefined;
     renderFiles();
@@ -246,22 +217,6 @@ $('agent-review').addEventListener('click', () => {
   }
 });
 $('review-pick').addEventListener('click', openReviewMenu);
-$('fold-all').addEventListener('click', () => {
-  const value = !allFolded();
-  if (guided()) {
-    for (const group of received.guide ?? []) {
-      if (!value) collapsed.set(guideState('group', group.key), false);
-      for (const step of group.steps) collapsed.set(guideState('step', step.key), value);
-    }
-  } else {
-    for (const file of received.files ?? []) {
-      collapsed.set(file.path, value);
-      if (!value) openFolders(file.path);
-    }
-  }
-  save();
-  renderFiles();
-});
 $('conflict-send').addEventListener('click', () => {
   const answer = $<HTMLTextAreaElement>('conflict-answer');
   if (!answer.value.trim()) { answer.focus(); return; }

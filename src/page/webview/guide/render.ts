@@ -4,12 +4,11 @@ import { fullyRead, rangeReadIds } from '../../../core/readLines.js';
 import type { FileDiff } from '../../../core/unifiedDiff.js';
 import type { DiffSide } from '../../protocol.js';
 import { icons } from '../../icons.js';
-import { toolButton } from '../conversation/comment.js';
-import { $, button, chevronMark, el, icon } from '../dom.js';
+import { $, button, chevronMark, el, icon, pathParts } from '../dom.js';
 import { markViewed, selectedReadIds, unmarkRead } from '../files/marks.js';
-import { changeLetters, iconNode, localMark } from '../files/nav.js';
+import { changeBadge, iconNode, localMark } from '../files/nav.js';
 import { mediaNode, previewKind, previewNode, previewOnly } from '../files/preview.js';
-import { headTools, previewSwitch, renderFiles, wholeFileBlock } from '../files/render.js';
+import { headActions, previewSwitch, renderFiles, textAction, wholeFileBlock } from '../files/render.js';
 import { table } from '../files/table.js';
 import { collapsed, prefs, previewing, received, save, ui } from '../state.js';
 import { chapterThread } from '../threads/threadBox.js';
@@ -221,13 +220,11 @@ function stepBox(step: GuideStep, where: { number: number; total: number } | und
   const head = el('div', 'file-head');
   const chevron = chevronMark(isCollapsed);
   const name = el('span', 'name');
-  name.append(file.oldPath ? file.oldPath + ' → ' + file.path : file.path);
+  name.append(...pathParts(file.oldPath ? file.oldPath + ' → ' + file.path : file.path));
   name.title = file.path;
   const toggle = (): void => { collapsed.set(guideState('step', step.key), !isCollapsed); save(); renderFiles([step.path]); };
   chevron.addEventListener('click', toggle);
   name.addEventListener('click', toggle);
-  const badge = el('span', 'badge ' + file.change, changeLetters[file.change]);
-  badge.title = file.change;
   const lines = step.blocks.flatMap((block) => file.hunks[block.hunk]?.lines.slice(block.first, block.last + 1) ?? []);
   const stats = el('span', 'stats');
   stats.append(el('span', 'stat-add', '+' + lines.filter((line) => line.kind === 'add').length), ' ', el('span', 'stat-del', '−' + lines.filter((line) => line.kind === 'del').length));
@@ -258,10 +255,10 @@ function stepBox(step: GuideStep, where: { number: number; total: number } | und
   const kind = previewKind(file);
   const showPreview = kind !== undefined && (previewing.has(file.path) || previewOnly(file));
   const themeIcon = received.fileIcons?.byPath[file.path];
-  const commentFile = toolButton(icons.comment, 'Comment on the whole file', () => openFileComposer(file.path));
+  const commentFile = textAction('Comment', 'Comment on the whole file', () => openFileComposer(file.path));
   commentFile.hidden = !received.atHead || file.change === 'deleted';
-  head.append(chevron, ...themeIcon ? [iconNode(themeIcon)] : [], name, badge, ...localMark(step.path), stats, previewSwitch(file, showPreview),
-    headTools(commentFile, toolButton(icons.openExternal, 'Open in editor', () => post({ action: 'editor', path: step.path }))), label);
+  head.append(chevron, ...themeIcon ? [iconNode(themeIcon)] : [], name, ...changeBadge(file), ...localMark(step.path), stats,
+    headActions(toggle, previewSwitch(file, showPreview), commentFile, textAction('Open file', 'Open in the editor', () => post({ action: 'editor', path: step.path }))), label);
   box.append(head);
   const diff = el('div', 'diff');
   if (step.fileNote && !(step.note ?? '').includes(step.fileNote)) diff.append(el('div', 'file-note', step.fileNote));

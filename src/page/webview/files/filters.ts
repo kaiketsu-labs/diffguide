@@ -2,7 +2,7 @@
 import type { FileDiff } from '../../../core/unifiedDiff.js';
 import { icons } from '../../icons.js';
 import type { DiffSide } from '../../protocol.js';
-import { $, button, el, setTip } from '../dom.js';
+import { $, button, el } from '../dom.js';
 import { guideState } from '../guide/model.js';
 import { closeToolbarMenu, menuRow, openToolbarMenu } from '../menus.js';
 import { requestFiles } from '../range.js';
@@ -10,6 +10,7 @@ import { collapsed, guided, hiddenTypes, prefs, received, save } from '../state.
 import { renderNavThreads, renderThreadList } from '../threads/list.js';
 import { allThreads, isArchived } from '../threads/model.js';
 import { threadOpen } from '../threads/threadBox.js';
+import { openFolders } from './nav.js';
 import { drawPendingDiffs, renderFiles } from './render.js';
 
 /** Whether lines on `side` can take comments, read marks and threads in the shown range. */
@@ -43,27 +44,20 @@ export function applyFilters(): void {
   showListToggle();
 }
 
-/** Expand the file filter over the order switch and focus it. */
+/** Focus the file filter. */
 export function openSearch(): void {
-  $('nav-order').classList.add('searching');
   $('file-filter').focus();
 }
 
-/** Shrink the file filter back to its icon, which shows a dot while the filter text still narrows the list. */
-export function closeSearch(): void {
-  $('nav-order').classList.remove('searching');
-  $('search-toggle').classList.toggle('filtered', prefs.fileFilter.trim() !== '');
+/** Whether the guide's chapters stand in for the file list. */
+function chaptersShown(): boolean {
+  return guided() && received.current?.analysis.result !== undefined;
 }
 
-/** The file list's collapse icon, with a dot while a hidden list still filters the files. */
+/** Show or hide the file list; the View button shows a dot while a hidden list still filters the files. */
 export function showListToggle(): void {
-  const chapters = guided() && received.current?.analysis.result !== undefined;
-  $('files-layout').classList.toggle('list-hidden', prefs.listHidden || chapters);
-  const toggle = $('nav-toggle');
-  toggle.hidden = chapters;
-  setTip(toggle, prefs.listHidden ? 'Expand file list' : 'Collapse file list');
-  toggle.setAttribute('aria-expanded', String(!prefs.listHidden));
-  toggle.classList.toggle('filtered', prefs.listHidden && prefs.view === 'code' && !guided() && filtersOn());
+  $('files-layout').classList.toggle('list-hidden', prefs.listHidden || chaptersShown());
+  $('view-menu').classList.toggle('filtered', prefs.listHidden && prefs.view === 'code' && !guided() && filtersOn());
 }
 
 export function openFilterMenu(): void {
@@ -86,6 +80,24 @@ export function allFolded(): boolean {
   return keys.length > 0 && keys.every((key) => collapsed.get(key) === true);
 }
 
+/** Fold every file, or every guide step; expand them all when they already are. */
+function foldAll(): void {
+  const value = !allFolded();
+  if (guided()) {
+    for (const group of received.guide ?? []) {
+      if (!value) collapsed.set(guideState('group', group.key), false);
+      for (const step of group.steps) collapsed.set(guideState('step', step.key), value);
+    }
+  } else {
+    for (const file of received.files ?? []) {
+      collapsed.set(file.path, value);
+      if (!value) openFolders(file.path);
+    }
+  }
+  save();
+  renderFiles();
+}
+
 /** Display settings you set once: whitespace, folders and where comments show. */
 export function openViewMenu(): void {
   drawPendingDiffs();
@@ -96,6 +108,8 @@ export function openViewMenu(): void {
     ...!guided() ? [menuRow(['Group files by folder'], prefs.folders, (on) => { prefs.folders = on; save(); renderFiles(); }, false, icons.tree)] : [],
     ...!guided() ? [menuRow(['All files', el('span', 'muted', 'Show unchanged files too')], prefs.allFiles, (on) => { prefs.allFiles = on; save(); renderFiles(); }, false, icons.file)] : [],
     ...!guided() ? [menuRow(['Show guide comments', el('span', 'muted', String(notes))], prefs.guideInFiles, (on) => { prefs.guideInFiles = on; save(); renderFiles(); renderNavThreads(); }, false, icons.agentGuide)] : [],
+    ...!chaptersShown() ? [menuRow(['File list'], !prefs.listHidden, (on) => { prefs.listHidden = !on; save(); showListToggle(); }, false, icons.fileList)] : [],
+    menuRow([guided() ? 'Collapse all steps' : 'Collapse all files'], allFolded(), foldAll, false, icons.collapseAll),
     menuRow(['Collapse all comments'], !commentsOpen, (on) => { for (const thread of allThreads()) threadOpen.set(thread.id, !on); renderFiles(); }, false, icons.comment),
   ];
   openToolbarMenu('view-menu', rows);

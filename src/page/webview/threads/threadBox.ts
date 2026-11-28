@@ -7,6 +7,7 @@ import { watchAnswer } from '../answers.js';
 import { commentBody, commentTools } from '../conversation/comment.js';
 import { githubField } from '../conversation/mentions.js';
 import { $, agentButton, button, chevronMark, el, icon, iconButton, keepInView, personAvatar, setTip, timeLabel, titled } from '../dom.js';
+import { closeToolbarMenu, menuRow, openToolbarMenu } from '../menus.js';
 import { renderFiles } from '../files/render.js';
 import { linkCodeRefs } from '../files/refs.js';
 import { hoverSpan, range } from '../files/selection.js';
@@ -57,7 +58,8 @@ function message(entry: Message, thread?: Thread): HTMLElement {
   const author = 'avatarUrl' in entry ? entry.author : entry.author === 'claude' ? 'Claude' : 'You';
   const item = el('div', author === 'Claude' ? 'msg from-agent' : 'msg');
   const main = el('div', 'msg-main');
-  item.append(avatar(entry, author), main);
+  // You are named in words; Claude keeps its Diff pair, which flies in when an answer arrives, and a GitHub author keeps a picture.
+  item.append('avatarUrl' in entry || author === 'Claude' ? avatar(entry, author) : el('span', 'who', author), main);
   if ('avatarUrl' in entry && thread?.source === 'github') {
     const place: CommentPlace = {
       kind: 'reviewComment',
@@ -125,6 +127,15 @@ export function strip<K extends keyof HTMLElementTagNameMap>(tag: K, kind: Threa
   return node;
 }
 
+/** A thread's one-line head: its title, then who can see it and its status as text, such as "Local · answered". Only a thread about a whole file or PR, or one outside the diff's lines, names its place. */
+function threadHead(thread: Thread, note: string, status: readonly string[], place: string, title?: string): HTMLElement {
+  const node = el('summary', 'strip');
+  const source = el('span', 'source', [kindLabels[threadKind(thread)], ...status.map((part) => part.toLowerCase())].join(' · '));
+  source.title = note;
+  node.append(...title === undefined ? [] : [el('span', 'title', title)], source, el('span', 'gap'), el('span', 'muted at' + (thread.scope === undefined ? ' line' : ''), place));
+  return node;
+}
+
 export function threadBox(thread: Thread): HTMLElement {
   return drawThread(thread, false);
 }
@@ -147,7 +158,7 @@ function drawThread(thread: Thread, chapter: boolean): HTMLElement {
   });
   const status = github ? thread.status.split(' · ').filter((part) => part !== 'Open' && part !== 'Pending')
     : thread.status.split(' · ').filter((part) => !fromClaude || part !== 'Answered');
-  const summary = strip('summary', threadKind(thread),
+  const summary = threadHead(thread,
     github ? (thread.pending ? 'Only you see it until you submit your review.' : 'Everyone on the PR sees it.') : fromAnalysis ? 'From Claude\'s guide. Reply to ask about it.' : fromClaude ? 'From Claude\'s code review. Reply to ask about it.' : 'Only you and Claude see it.',
     status, thread.scope === 'pullRequest' ? 'Whole PR' : thread.scope === 'file' ? 'Whole file' : (thread.side === 'old' ? 'Base · ' : '') + range(thread.startLine, thread.endLine, thread.source === 'local' && thread.marked !== undefined ? thread.columns : undefined), thread.source === 'local' ? thread.title : undefined);
   box.addEventListener('mouseenter', () => { hoverSpan(thread.id); });
@@ -283,7 +294,8 @@ function drawThread(thread: Thread, chapter: boolean): HTMLElement {
     return box;
   }
   if (thread.source === 'local' && isArchived(thread)) {
-    actions.append(el('span', 'gap'), iconButton(icons.unarchive, 'Unarchive', () => setArchived(thread, false)));
+    actions.classList.add('rest');
+    actions.append(iconButton(icons.unarchive, 'Unarchive', () => setArchived(thread, false), 'quiet'));
     box.append(actions);
     return box;
   }
@@ -292,20 +304,43 @@ function drawThread(thread: Thread, chapter: boolean): HTMLElement {
     box.append(publishBox(thread, draft));
     return box;
   }
-  actions.append(el('span', 'gap'), ...thread.url || received.current?.localMode ? [] : [thread.source === 'local' ? toGitHubButton(thread) : titled(iconButton(icons.github, 'Publish', () => post({ action: 'publish', id: thread.id }), 'quiet'), 'Publish to GitHub')]);
-  if (thread.source === 'local') {
-    const archive = iconButton(icons.archive, 'Archive', () => setArchived(thread, true), 'quiet');
-    archive.title = 'Hide this thread. Show archived threads in the filter menu brings it back';
-    actions.append(archive);
-  }
-  actions.append(iconButton(thread.resolved ? icons.reopen : icons.check, thread.resolved ? 'Reopen' : 'Resolve', () => {
+  actions.classList.add('rest');
+  if (!thread.resolved) actions.append(button('Reply', () => { replies.set(thread.id, ''); ui.focusNext = key; save(); redrawThread(thread); }, 'quiet main reply'));
+  actions.append(button(thread.resolved ? 'Reopen' : 'Resolve', () => {
     // A jump to the thread pins it open; resolving should still fold it.
     if (!thread.resolved) threadOpen.delete(thread.id);
     post({ action: github ? 'github-resolve' : 'resolve', id: thread.id, resolved: !thread.resolved });
-  }));
-  if (!thread.resolved) actions.append(iconButton(icons.reply, 'Reply', () => { replies.set(thread.id, ''); ui.focusNext = key; save(); redrawThread(thread); }));
+  }, 'quiet resolve'));
+  const more = threadMenu(thread);
+  if (more) actions.append(more);
   box.append(actions);
   return box;
+}
+
+/** The ··· menu of a thread's less common actions: Publish or Reply on GitHub, and Archive. Nothing when it has none. */
+function threadMenu(thread: Thread): HTMLElement | undefined {
+  const rows: { readonly label: string; readonly svg: string; readonly run: () => void }[] = [];
+  if (thread.source === 'local' && !thread.url && !received.current?.localMode) rows.push(publishRow(thread));
+  else if (thread.source !== 'local' && !thread.url && !received.current?.localMode) rows.push({ label: 'Publish to GitHub', svg: icons.github, run: () => post({ action: 'publish', id: thread.id }) });
+  if (thread.source === 'local') rows.push({ label: 'Archive', svg: icons.archive, run: () => setArchived(thread, true) });
+  if (rows.length === 0) return undefined;
+  const id = 'thread-more-' + thread.id;
+  const more = button('', () => {
+    openToolbarMenu(id, rows.map((row) => menuRow([row.label], false, () => { closeToolbarMenu(); row.run(); }, true, row.svg)), 'thread-menu');
+    // The diff clips what leaves its box, so a menu near the diff's end opens upward.
+    const menu = ui.toolbarMenu?.node;
+    const diff = menu?.closest('.diff');
+    if (menu && diff && menu.getBoundingClientRect().bottom > diff.getBoundingClientRect().bottom) menu.classList.add('up');
+  }, 'quiet more');
+  more.id = id;
+  more.append(icon(icons.more));
+  more.title = 'More';
+  more.setAttribute('aria-label', 'More about this thread');
+  more.setAttribute('aria-haspopup', 'true');
+  more.setAttribute('aria-expanded', 'false');
+  const anchor = el('span', 'menu-anchor');
+  anchor.append(more);
+  return anchor;
 }
 
 /** Stop Claude's run on this PR; every Stop button on the page turns disabled until it ends. */
@@ -367,11 +402,11 @@ export function restoreComment(restored: NonNullable<ExtensionMessage['restored'
   renderFiles([before, restored.path]);
 }
 
-/** Reply in the GitHub thread this local thread sits in, else open the box that posts it on the diff. */
-function toGitHubButton(thread: Thread & { readonly source: 'local' }): HTMLButtonElement {
+/** The menu row that replies in the GitHub thread this local thread sits in, else opens the box that posts it on the diff. */
+function publishRow(thread: Thread & { readonly source: 'local' }): { readonly label: string; readonly svg: string; readonly run: () => void } {
   const parent = received.current?.github?.find((github) => github.id === thread.linkedTo);
   if (thread.linkedTo !== undefined && thread.scope !== 'pullRequest') {
-    return titled(iconButton(icons.github, 'Reply', () => {
+    return { label: 'Reply on GitHub', svg: icons.github, run: () => {
       if (parent === undefined || parent.resolved) {
         if (parent) threadOpen.set(parent.id, true);
         post({ action: 'publish', id: thread.id });
@@ -381,9 +416,9 @@ function toGitHubButton(thread: Thread & { readonly source: 'local' }): HTMLButt
       ui.focusNext = 'reply:' + parent.id;
       save();
       renderFiles([parent.path]);
-    }, 'quiet'), 'Reply on GitHub');
+    } };
   }
-  return titled(iconButton(icons.github, 'Publish', () => { publishing.set(thread.id, thread.draft ?? ''); ui.focusNext = 'publish:' + thread.id; save(); redrawThread(thread); }, 'quiet'), 'Publish to GitHub');
+  return { label: 'Publish to GitHub', svg: icons.github, run: () => { publishing.set(thread.id, thread.draft ?? ''); ui.focusNext = 'publish:' + thread.id; save(); redrawThread(thread); } };
 }
 
 /**
