@@ -1,5 +1,5 @@
 /** Draws file boxes and keeps the scroll position across redraws. */
-import { type FileFolder, fileTree } from '../../../core/fileTree.js';
+import { type FileFolder, fileTree, treeOrder } from '../../../core/fileTree.js';
 import type { FileDiff } from '../../../core/unifiedDiff.js';
 import { icons } from '../../icons.js';
 import { toolButton } from '../conversation/comment.js';
@@ -89,7 +89,7 @@ export function renderFiles(only?: readonly (string | undefined)[] | 'state'): v
   const changes = received.files.filter((file) => file.change !== 'unchanged');
   const shownChanges = filteredFiles(changes);
   const shownFiles = [...shownChanges, ...opened];
-  const container = $('files');
+    const container = $('files');
   const threadsByFile = new Map<string, Thread[]>();
   for (const thread of allThreads().filter(inFiles)) {
     const list = threadsByFile.get(thread.path) ?? [];
@@ -135,7 +135,7 @@ export function renderFiles(only?: readonly (string | undefined)[] | 'state'): v
       };
       const put = (parent: HTMLElement, depth: number, child: HTMLElement): void => { parent.append(depth === 0 ? child : railItem(child)); };
       if (prefs.folders) append(container, tree, 0);
-      else for (const file of shownChanges) container.append(draw(file, true));
+      else for (const file of treeOrder(tree)) container.append(draw(file, true));
       for (const file of opened) container.append(draw(file, true));
     }
     if (prefs.folders) updateFolderProgress(tree);

@@ -544,6 +544,7 @@ const threadsFoldChecks = (width: number): Step[] => width > 1000
     { tallest: ['#nav-threads', 40] }, { shot: `files-tab-threads-folded-${width}.png` }, { click: '#nav-threads .nav-section' }, { css: ['#nav-threads .nav-list', '', 'display', 'block'] }, { expect: '#nav-threads .nav-section[aria-expanded=true]' }, { shot: `files-tab-threads-open-${width}.png` }, { click: '#nav-threads .nav-section' }, { css: ['#nav-threads .nav-list', '', 'display', 'none'] }];
 /** The plain tree panel with its Threads section; no card, no "M", no old icons. */
 const treeChecks = (width: number): Step[] => [
+  { expect: '#files > .file:first-child[data-path="docs/README.md"]' }, { expect: '#files > .file:last-child[data-path="src/service/classification/hierarchical_taxonomy_classifier_with_fallback.py"]' },
   { expect: '#file-filter:visible' }, { tallest: ['#file-filter', 30] }, { inside: ['#filter-menu', '#filter-box'] }, { absent: '#search-toggle' }, { absent: '#nav-toggle' }, { absent: '#fold-all' }, { absent: '#nav-split' },
   { css: ['#file-nav', '', 'border-top-style', 'none'] }, { css: ['#nav-threads', '', 'border-top-style', 'none'] }, { css: ['#nav-threads', '', 'border-top-left-radius', '0px'] },
   { expect: '#nav-threads .nav-section', text: 'Threads' }, { absent: '#nav-threads .nav-head' }, { expect: '#nav-threads .nav-thread', count: 8 },
@@ -764,7 +765,7 @@ export const scenes: Readonly<Record<string, Scene>> = {
   // A page saved before the Code tab remembers 'files' or 'guide' as its view; both open Code in that order.
   'code-files': scene(pullRequest, [
     { expect: '#tab-files[aria-selected=true]' }, { absent: '#tab-guide[aria-selected=true]' }, { expect: '#nav-threads .nav-section', text: 'Threads' },
-    { expect: '#nav-threads .nav-thread .nav-name', text: 'Null check in parseUser' },
+    { expect: '#nav-threads .nav-thread .nav-name', text: 'Retry on timeout' },
     // Every line of the three unviewed files; README.md is Viewed and folded in both orders.
     { expect: '#files tr:is(.context,.add,.del)', count: 78 },
     { scrollTo: '#files', shot: 'code-files.png' },
@@ -909,9 +910,9 @@ export const scenes: Readonly<Record<string, Scene>> = {
   claude: scene(claudeIdle, [
     { expect: '#head #claude-chip .chip-text', text: 'Claude' }, { absent: '#claude-chip .chip-text:has-text("Idle")' }, { expect: '#claude', text: 'Idle' }, { absent: '#claude:has-text("Claude")' }, { level: ['#claude-chip', '#finish-review'] }, { absent: '#claude-menu:visible' }, { absent: '#column-toggle' }, { absent: '#claude-col' },
     { expect: '#files tr.inline #thread-11111111-1111-1111-1111-111111111111' }, { absent: '.margin-mark' },
-    // The answer on screen counts as seen; the one in client.ts, below, stays new.
+    // The answer on screen counts as seen; the one in user.ts, below client.ts in the tree's order, stays new.
     { expect: '#claude-chip .chip-new', text: '1 new' },
-    { click: '#claude-chip', expect: '#claude-menu:visible #claude-body #claude-answers .answer-row', text: 'Retry on timeout' }, { expect: '#claude-menu #agent-review:visible', text: 'Review' },
+    { click: '#claude-chip', expect: '#claude-menu:visible #claude-body #claude-answers .answer-row', text: 'Null check in parseUser' }, { expect: '#claude-menu #agent-review:visible', text: 'Review' },
     // Claude starting, working, reviewing and stopping moves neither the code nor the tab row.
     { send: { state: claudeWorking }, stay: '.file[data-path="src/auth/user.ts"] tr.add', expect: '#claude-chip.working', text: 'Reading src/api/client.ts' }, { absent: '#claude-chip .chip-text:has-text("Claude")' },
     { expect: '#claude-menu .step-log' }, { expect: '#claude-menu #stop-claude:visible', shot: 'claude-working.png' },
@@ -1001,14 +1002,14 @@ export const scenes: Readonly<Record<string, Scene>> = {
   // Hovering a code block in an answer shows Copy at its top right; it copies the code only.
   'code-copy': scene({ ...local, threads: local.threads.map((each) => ({ ...each, messages: [...each.messages, { author: 'claude' as const, createdAt: ago(1),
     html: '<p>Guard it:</p><pre><code><span class="hljs-keyword">if</span> (!input) <span class="hljs-keyword">return</span> undefined;\nreturn parse(input);</code></pre>' }] })) }, [
-    { scroll: 200 }, { hover: '.msg-text pre', expect: '.code-copy:visible' }, { inside: ['.code-copy', '.msg-text pre'], shot: 'code-copy.png' },
+    { center: '.msg-text pre' }, { hover: '.msg-text pre', expect: '.code-copy:visible' }, { inside: ['.code-copy', '.msg-text pre'], shot: 'code-copy.png' },
     { click: '.code-copy', expect: '.code-copy.copied' }, { expect: 'body[data-copied="if (!input) return undefined;\\a return parse(input);"]' },
     { hover: '.file-head', absent: '.code-copy:visible' },
   ], { width: 1000 }),
   // Claude's file references link to files on the page: hover previews the lines, a click jumps there; other files stay plain code.
   'code-refs': scene({ ...local, threads: local.threads.map((each) => ({ ...each, messages: [...each.messages, { author: 'claude' as const, createdAt: ago(1),
     html: '<p>See <code class="code-ref" data-ref="src/api/client.ts:6">src/api/client.ts:6</code>, <code class="code-ref" data-ref="token.ts:5-6">token.ts:5-6</code> and <code class="code-ref" data-ref="src/other.ts:3">src/other.ts:3</code>.</p>' }] })) }, [
-    { scroll: 200 }, { expect: '.msg-text code.code-ref.linked', count: 2 }, { absent: '.msg-text code.code-ref.linked[data-ref="src/other.ts:3"]' },
+    { center: '.msg-text code.code-ref' }, { expect: '.msg-text code.code-ref.linked', count: 2 }, { absent: '.msg-text code.code-ref.linked[data-ref="src/other.ts:3"]' },
     { hover: '.msg-text code[data-ref="token.ts:5-6"]', expect: '.ref-preview:popover-open', text: 'src/auth/token.ts:5-6' },
     { expect: '.ref-preview tr.picked', count: 2 }, { tallest: ['.ref-preview td.ref-num', 20], shot: 'code-refs.png' },
     { click: '.msg-text code[data-ref="src/api/client.ts:6"]', absent: '.ref-preview:popover-open' },

@@ -1,3 +1,4 @@
+import { fileTree, treeOrder } from './fileTree.js';
 import { fullyRead, type MarkedRange, rangeReadIds } from './readLines.js';
 import type { LineRange } from './reviewedFiles.js';
 import type { DiffLine, FileDiff } from './unifiedDiff.js';
@@ -346,7 +347,7 @@ export function buildGuide(analysis: Analysis, files: readonly FileDiff[]): Guid
       }];
     }),
   })).filter((group) => group.steps.length > 0);
-  const rest = files.flatMap((file): GuideStep[] => {
+  const rest = treeOrder(fileTree(files)).flatMap((file): GuideStep[] => {
     const own = blocks.filter((block) => block.path === file.path && !placed.has(block));
     const hasBlocks = blocks.some((block) => block.path === file.path);
     return own.length > 0 || !hasBlocks ? [{ key: 'u:' + file.path, path: file.path, blocks: own }] : [];

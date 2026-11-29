@@ -1,4 +1,5 @@
 /** Thread lists and the thread hover card. */
+import { fileTree, treeOrder } from '../../../core/fileTree.js';
 import { $, chevronMark, el, timeLabel } from '../dom.js';
 import { filteredFiles, filtersOn } from '../files/filters.js';
 import { jump } from '../files/table.js';
@@ -18,7 +19,7 @@ function answeredByAgent(thread: Thread): boolean {
 /** The Threads section of the file list: threads on files the filters leave by title, open ones first, each in page order; a click jumps to the thread. A dot says who answered last: the agent, someone else, or nobody once resolved. */
 export function renderNavThreads(): void {
   const pageFiles = received.files ?? [];
-  const order = new Map(pageFiles.map((file, index) => [file.path, index]));
+  const order = new Map(treeOrder(fileTree(pageFiles)).map((file, index) => [file.path, index]));
   const shown = new Set(filteredFiles(pageFiles).map((file) => file.path));
   const threads = allThreads().filter((thread) => standalone(thread) && (prefs.view !== 'code' || guided() || inFiles(thread)) && (shown.has(thread.path) || (!order.has(thread.path) && !filtersOn())))
     .sort((left, right) => Number(left.resolved) - Number(right.resolved) || (order.get(left.path) ?? Infinity) - (order.get(right.path) ?? Infinity)
