@@ -460,15 +460,32 @@ const conversationState: OverviewState = {
         canEdit: false, canDelete: false, canHide: false, canReact: true, edited: false, reactions: [] },
       { kind: 'event', id: 'e1', actor: 'octo', avatarUrl: '', createdAt: ago(60), text: 'force-pushed the feature/streaming-export branch' },
       talk('k2', 'octo', 30, '<p>Thanks, fixed all of them except the threshold name, see the new commit.</p>'),
+      { kind: 'event', id: 'e2', actor: 'octo', avatarUrl: '', createdAt: ago(20), text: 'added the docs label' },
+      { kind: 'review', id: 'r2', author: 'alice', avatarUrl: '', createdAt: ago(10), bodyHtml: '<p>Approved. The rename and the docs read well.</p>', body: 'Approved. The rename and the docs read well.', state: 'approved', comments: [],
+        canEdit: false, canDelete: false, canHide: false, canReact: true, edited: false, reactions: [] },
     ],
   },
 };
 const timelineComment = '#comment-k1';
+/** One card per comment, no card for an event, and one size per level: name line, text, nested 12 px. */
+const timelineChecks: Step[] = [
+  { expect: '#timeline .timeline-item.comment', count: 4 }, { expect: '#timeline .timeline-item.event', count: 2 }, { expect: '#timeline .timeline-item.commits', count: 1 },
+  { css: ['#timeline .timeline-item.comment', '', 'border-top-style', 'solid'] }, { css: ['#timeline .timeline-item.comment', '', 'border-top-width', '1px'] }, { differs: ['#timeline .timeline-item.comment', '#timeline .timeline-item.event', 'background-color'] },
+  { css: ['#timeline .timeline-item.event', '', 'border-top-style', 'none'] }, { css: ['#timeline .timeline-item.event', '', 'background-color', 'rgba(0, 0, 0, 0)'] }, { css: ['#timeline .timeline-item.commits', '', 'border-top-style', 'none'] }, { css: ['#timeline .timeline-item.commits', '', 'background-color', 'rgba(0, 0, 0, 0)'] },
+  { expect: '#timeline .timeline-item.comment > .msg', count: 4 }, { absent: '#timeline .timeline-item.comment .timeline-item' }, { absent: '#timeline .timeline-item.event .msg-text' },
+  { expect: '#timeline .timeline-item.event .msg-head > .avatar' }, { expect: '#timeline .timeline-item.commits .msg-head > .avatar' }, { expect: '#timeline .timeline-item.event .msg-meta', text: ' · ' }, { expect: '#timeline .timeline-item.commits .msg-meta', text: 'added 2 commits · ' },
+  { same: ['#timeline .timeline-item.event .msg-name', '#timeline .timeline-item.comment .msg-name', 'font-size'] }, { same: ['#timeline .timeline-item.event .msg-meta', '#timeline .timeline-item.comment .msg-meta', 'font-size'] }, { same: ['#timeline .timeline-item.event .msg-meta', '#timeline .timeline-item.comment .msg-meta', 'color'] }, { same: ['#timeline .timeline-item.commits .msg-name', '#timeline .timeline-item.comment .msg-name', 'font-weight'] },
+  { differs: ['#timeline .timeline-item.comment .msg-meta', '#timeline .timeline-item.comment .msg-text', 'font-size'] }, { differs: ['#timeline .timeline-item.comment .msg-meta', '#timeline .timeline-item.comment .msg-text', 'color'] },
+  { same: ['#timeline .commit-row', '#timeline .review-comments .card-thread', 'font-size'] }, { css: ['#timeline .commit-row', '', 'font-size', '12px'] }, { css: ['#timeline .commit-row .ref', '', 'background-color', 'rgba(0, 0, 0, 0)'] }, { css: ['#timeline .commit-row .ref', '', 'font-family', '"SF Mono", SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace'] },
+  { expect: '#timeline .timeline-item.comment > .review-comments .card-thread', count: 9 }, { css: ['#timeline .review-comments', '', 'border-top-style', 'solid'] }, { css: ['#timeline .review-comments .card-thread', '', 'font-size', '12px'] }, { css: ['#timeline .review-comments .card-thread', '', 'background-color', 'rgba(0, 0, 0, 0)'] },
+  { after: ['#timeline .review-comments .card-thread .where', '#timeline .timeline-item.comment .avatar'] },
+];
 const conversationChecks = (width: number): Step[] => [
   { expect: '#tab-conversation[aria-selected=true]' }, { expect: '#panel-overview .main-col > section#conversation #timeline' },
   { absent: '#panel-overview .card' }, { absent: '#threads' }, { absent: '#threads-title' }, { absent: '.rail #merge-box' }, { absent: '.rail #merge' },
   { css: ['#conversation', '', 'border-top-width', '0px'] }, { css: ['.desc', '', 'border-top-width', '0px'] }, { css: ['.rail', '', 'border-top-width', '0px'] }, { css: ['.rail section', '', 'border-top-width', '0px'] },
   { expect: '.review-comments .card-thread', count: 9 }, { css: ['.review-comments .card-thread', '', 'border-left-width', '0px'] }, { tallest: ['.review-comments .card-thread', 26] }, { inside: ['.review-comments .card-thread .where', '.review-comments .card-thread'] },
+  ...timelineChecks,
   { expect: `${timelineComment} .reaction[aria-pressed]`, count: 2 }, { absent: '.timeline-item .reaction.add' }, { css: [`${timelineComment} .msg-tools`, '', 'opacity', '0'] },
   { css: ['.desc .hover-tools', '', 'opacity', '0'] }, { expect: '#description-reactions .reaction', count: 1 }, { hover: '.desc #body' }, { css: ['.desc .hover-tools', '', 'opacity', '1'] }, { expect: '#description-react .add-reaction' }, { hover: '#tabs-row .gap' }, { css: ['.desc .hover-tools', '', 'opacity', '0'] }, { focus: '#edit-body' }, { css: ['.desc .hover-tools', '', 'opacity', '1'] }, { focus: '#tab-conversation' }, { css: ['.desc .hover-tools', '', 'opacity', '0'] },
   { tallest: ['#reviewers li:nth-child(2)', 30] }, { inside: ['#reviewers li:nth-child(2) .muted', '#reviewers li:nth-child(2)'] },
@@ -528,7 +545,7 @@ const formsScene = (width: number): Scene => ({
 const guideScene = (width: number): Scene => ({ ...filesTabScene(width), saved: { view: 'code', order: 'guide' }, steps: [
   { expect: '.chapter-code .file[data-path="src/auth/user.ts"] td.num.cited', count: 3 }, { scrollTo: '.step-wrap[data-key="g0.0"]', scroll: 0, shot: width === 1280 ? 'files-tab-guide.png' : `files-tab-guide-${width}.png` },
   { scrollTo: `.chapter-code ${userThread}` }, { differs: [userThread, '.chapter-code .diff', 'background-color'] }, { css: [userThread, '', 'border-top-style', 'solid'] }, { css: [userThread, '', 'border-top-width', '1px'] },
-  { expect: `${userThread} > summary .source`, text: 'Local · answered' }, { absent: `${userThread} .pill` }, { apart: [`${userThread} .msg`, 4] }, { differs: [`${userThread} .msg`, userThread, 'background-color'] }, { absent: `${userThread} .actions button:visible:text-is("Publish")` },
+  { expect: `${userThread} > summary .source`, text: 'Local · answered' }, { absent: `${userThread} .pill` }, { absent: `${userThread} .actions button:visible:text-is("Publish")` },
   { expect: `${userThread} .actions button.reply:not(.quiet)` }, { single: ['.actions, .composer-actions', 'button.primary, button.agent'] }, { center: userThread, shot: `files-tab-guide-thread-${width}.png` },
 ] });
 const userThread = '#thread-11111111-1111-1111-1111-111111111111';
@@ -567,7 +584,20 @@ const headChecks = (width: number): Step[] => [
   { press: 'Shift' }, { css: [`${userHead} .head-actions button:focus`, '', 'outline-offset', '-2px'] }, { css: [`${userHead} .head-actions > span`, '', 'opacity', '1'] }, { after: [`${userHead} .comments`, `${userHead} .head-actions > span`] }, { shot: `files-tab-head-focus-${width}.png` },
  
 ];
-/** A thread is a raised card with its own header, one tinted row per message and its actions at the foot; Reply and Resolve show, Publish and Archive wait in ···. */
+/** A message is a name line (avatar, name, mode and time) over its text; messages in a thread split by a hairline, and Files and Conversation draw them alike. */
+const messageChecks: Step[] = [
+  { expect: `${userThread} > .msg`, count: 2 }, { expect: `${userThread} .msg > .msg-head > .avatar`, count: 2 }, { expect: `${userThread} .msg .orb-avatar` }, { absent: `${userThread} .msg .chip.intent` },
+  { expect: `${userThread} .msg:not(.from-agent) .msg-meta`, text: 'Ask · ' }, { expect: `${userThread} .msg .msg-meta .when`, count: 2 }, { css: [`${userThread} .msg:not(.from-agent)`, '', 'background-color', 'rgba(0, 0, 0, 0)'] }, { css: [`${userThread} .msg:not(.from-agent)`, '', 'border-top-style', 'none'] },
+  // The name line and the text differ, so the eye finds who spoke before what was said.
+  { differs: [`${userThread} .msg-meta`, `${userThread} .msg-text`, 'font-size'] }, { differs: [`${userThread} .msg-meta`, `${userThread} .msg-text`, 'color'] }, { differs: [`${userThread} .msg-name`, `${userThread} .msg-text`, 'font-weight'] }, { css: [`${userThread} .msg-name`, '', 'font-weight', '600'] },
+  { differs: [`${userThread} .msg.from-agent .msg-name`, `${userThread} .msg:not(.from-agent) .msg-name`, 'color'] },
+  { css: [`${userThread} > .msg ~ .msg`, '', 'border-top-style', 'solid'] }, { css: [`${userThread} > .msg ~ .msg`, '', 'border-top-width', '1px'] },
+  { level: [`${userThread} .msg:not(.from-agent) .msg-name`, `${userThread} .msg:not(.from-agent) .msg-meta`] }, { baseline: [`${userThread} .msg:not(.from-agent) .msg-name`, `${userThread} .msg:not(.from-agent) .msg-meta`] }, { after: [`${userThread} .msg:not(.from-agent) .msg-meta`, `${userThread} .msg:not(.from-agent) .msg-name`] },
+  { after: [`${userThread} .msg:not(.from-agent) .msg-text`, `${userThread} .msg:not(.from-agent) .avatar`] }, { below: [`${userThread} .msg:not(.from-agent) .msg-text`, `${userThread} .msg:not(.from-agent) .msg-head`] },
+  // Files and Conversation: the same size, weight and color for name, meta and text.
+  ...['name', 'meta', 'text'].flatMap((part): Step[] => ['font-size', 'font-weight', 'color'].map((property): Step => ({ same: [`${userThread} .msg:not(.from-agent) .msg-${part}`, `#timeline .timeline-item.comment .msg-${part}`, property] }))),
+];
+/** A thread is a raised card with its own header, its messages split by hairlines and its actions at the foot; Reply and Resolve show, Publish and Archive wait in ···. */
 const userDiff = '.file[data-path="src/auth/user.ts"] .diff';
 const threadChecks = (width: number): Step[] => [
   { center: userThread }, { flush: [userThread, `${userHead} label.viewed`, 3] },
@@ -575,9 +605,7 @@ const threadChecks = (width: number): Step[] => [
   { differs: [userThread, userDiff, 'background-color'] }, { css: [userThread, '', 'border-top-style', 'solid'] }, { css: [userThread, '', 'border-top-width', '1px'] }, { css: [userThread, '', 'border-left-width', '1px'] },
   { expect: `${userThread} > summary .title`, text: 'Null check in parseUser' }, { expect: `${userThread} > summary .source`, text: 'Local · answered' }, { absent: `${userThread} > summary svg` }, { absent: `${userThread} .pill` },
   { css: [`${userThread} > summary .at`, '', 'display', 'none'] }, { tallest: [`${userThread} > summary`, 32] }, { after: [`${userThread} > summary .source`, `${userThread} > summary .title`] }, { flush: [`${userThread} > summary .source`, userThread, 14] },
-  // Question and answer are separate rows with a gap, each with an avatar, its mode tag and time.
-  { expect: `${userThread} .msg`, count: 2 }, { differs: [`${userThread} .msg`, userThread, 'background-color'] }, { apart: [`${userThread} .msg`, 4] }, { expect: `${userThread} .msg > .avatar`, count: 2 }, { expect: `${userThread} .msg .orb-avatar` }, { absent: `${userThread} .msg .who` },
-  { expect: `${userThread} .msg .msg-meta .chip.intent`, text: 'Ask' }, { expect: `${userThread} .msg .msg-meta .when`, count: 2 },
+  ...messageChecks,
   { expect: `${userThread} .actions button:visible:text-is("Reply")` }, { expect: `${userThread} .actions button:visible:text-is("Resolve")` }, { expect: `${userThread} .actions button.reply:not(.quiet)` }, { expect: `${userThread} .actions button.resolve:not(.quiet)` },
   { absent: `${userThread} .actions button:visible:text-is("Publish")` }, { absent: `${userThread} .actions :visible:text-is("Archive")` }, { absent: `${userThread} .actions button:has-text("Publish")` }, { absent: '.thread-menu' },
   { tallest: [`${userThread} .actions`, 30] }, { after: [`${userThread} .actions .reply`, `${userThread} .actions .resolve`] }, { after: [`${userThread} .actions .resolve`, `${userThread} .actions .more`] }, { level: [`${userThread} .actions .reply`, `${userThread} .actions .resolve`] }, { level: [`${userThread} .actions .resolve`, `${userThread} .actions .more`] },
@@ -605,7 +633,7 @@ const formChecks = (width: number): Step[] => [
   { flush: ['.thread.draft', `${userHead} label.viewed`, 3] }, { shot: `files-tab-form-new-${width}.png` },
   { click: '.thread.draft > .strip .seg button:text-is("On GitHub")' }, { css: ['.thread.draft', '', 'border-top-style', 'solid'] }, { css: ['.thread.draft > .strip', '', 'background-color', 'rgba(0, 0, 0, 0)'] }, { single: ['.actions, .composer-actions', 'button.primary, button.agent'] }, { shot: `files-tab-form-github-${width}.png` },
   { click: '.thread.draft > .strip .seg button:text-is("Local")' }, { click: '.thread.draft .composer-actions button:text-is("Cancel")' }, { absent: '.thread.draft' },
-  { center: userThread }, { click: `${userThread} .actions .reply`, expect: `${userThread} textarea` }, { css: [userThread, '', 'border-top-style', 'solid'] }, { apart: [`${userThread} .msg`, 4] }, { expect: `${userThread} .composer-actions button.agent`, text: 'Ask' }, { expect: `${userThread} .composer-actions button.agent-outline`, text: 'Implement' }, { single: ['.actions, .composer-actions', 'button.primary, button.agent'] }, { shot: `files-tab-form-reply-${width}.png` },
+  { center: userThread }, { click: `${userThread} .actions .reply`, expect: `${userThread} textarea` }, { css: [userThread, '', 'border-top-style', 'solid'] }, { expect: `${userThread} > .msg`, count: 2 }, { expect: `${userThread} .composer-actions button.agent`, text: 'Ask' }, { expect: `${userThread} .composer-actions button.agent-outline`, text: 'Implement' }, { single: ['.actions, .composer-actions', 'button.primary, button.agent'] }, { shot: `files-tab-form-reply-${width}.png` },
 ];
 /** Lines a guide chapter's linked phrases cite carry a dot in the gutter. */
 const citedChecks = (width: number): Step[] => [

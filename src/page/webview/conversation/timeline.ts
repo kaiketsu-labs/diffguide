@@ -1,8 +1,7 @@
 /** The Conversation card: timeline entries, commits and the comment form. */
 import type { ConversationComment, TimelineItem } from '../../../core/forge.js';
-import { icons } from '../../icons.js';
 import type { GitHubMessageView, GitHubThreadView, OverviewState } from '../../protocol.js';
-import { $, agentButton, button, el, icon, personAvatar, stateIcon, type StateShape, timeLabel } from '../dom.js';
+import { $, agentButton, button, el, personAvatar, stateIcon, type StateShape, timeLabel } from '../dom.js';
 import { keepView } from '../files/render.js';
 import { previewTabs } from '../messages.js';
 import { showCommits } from '../range.js';
@@ -15,6 +14,7 @@ import { post } from '../transport.js';
 import type { CommentPlace, Intent } from '../types.js';
 import { commentBody, commentTools, edits, revealed } from './comment.js';
 import { githubField } from './mentions.js';
+import { nameLine } from './message.js';
 
 const recentEntries = 6;
 /** Notes for the agent being written under a conversation comment, by comment id. */
@@ -98,26 +98,26 @@ function reviewComments(review: Extract<TimelineItem, { kind: 'review' }>): { th
   return (received.current?.github ?? []).flatMap((thread) => thread.messages.filter((entry) => ids.has(entry.id)).map((entry) => ({ thread, message: entry })));
 }
 
+/** A comment, review or approval: one card holding one message, and under a hairline a review's inline comments. */
 function commentItem(item: Extract<TimelineItem, { kind: 'comment' | 'review' }>, place: CommentPlace): HTMLElement {
   const node = el('div', 'timeline-item comment');
   node.id = 'comment-' + item.id;
+  const message = el('div', 'msg');
   const main = el('div', 'msg-main');
-  const head = el('div', 'msg-head');
   const verb = item.kind === 'review' ? reviewVerbs[item.state] : 'commented';
-  head.append(el('b', '', item.author), el('span', 'verb', verb), ...timeLabel(item.createdAt), ...item.edited ? [el('span', 'edited', '· edited')] : [], commentTools(item, place));
-  main.append(head);
   if (item.bodyHtml.trim() || item.kind !== 'review') main.append(...commentBody(item, place));
+  if (commentAsks.has(item.id)) main.append(commentAskBox(item, place));
+  main.append(...commentThreads(item.id).map(threadBox));
+  message.append(nameLine(personAvatar(item.avatarUrl, item.authorName ?? item.author, item.author), item.author, [verb, ...timeLabel(item.createdAt), ...item.edited ? ['edited'] : []], { tools: commentTools(item, place) }), main);
+  node.append(message);
   if (item.kind === 'review') {
     const comments = reviewComments(item);
     if (comments.length) {
       const list = el('ul', 'review-comments');
       list.append(...comments.map(({ thread, message: entry }) => threadRow({ ...thread, source: 'github', text: entry.body, messages: [entry] }, 'github')));
-      main.append(list);
+      node.append(list);
     }
   }
-  if (commentAsks.has(item.id)) main.append(commentAskBox(item, place));
-  main.append(...commentThreads(item.id).map(threadBox));
-  node.append(personAvatar(item.avatarUrl, item.authorName ?? item.author, item.author), main);
   return node;
 }
 
@@ -149,27 +149,22 @@ function commentAskBox(comment: ConversationComment, place: CommentPlace): HTMLE
   return box;
 }
 
+/** An event is a name line with no card: who, what happened and when. */
 function eventItem(item: Extract<TimelineItem, { kind: 'event' }>): HTMLElement {
   const node = el('div', 'timeline-item event');
-  const line = el('div');
-  line.append(el('b', '', item.actor), ' ' + item.text + ' · ', ...timeLabel(item.createdAt));
-  node.append(personAvatar(item.avatarUrl, item.actor, item.actor), line);
+  node.append(nameLine(personAvatar(item.avatarUrl, item.actor, item.actor), item.actor, [item.text, ...timeLabel(item.createdAt)]));
   return node;
 }
 
 /** Consecutive pushes as one entry, with a button per commit that shows only its changes. */
 function commitGroup(commits: readonly Extract<TimelineItem, { kind: 'commit' }>[]): HTMLElement {
   const node = el('div', 'timeline-item commits');
-  const mark = el('span', 'avatar');
-  mark.append(icon(icons.commit));
   const authors = [...new Set(commits.map((commit) => commit.author))];
-  const main = el('div');
+  const first = commits[0];
   const last = commits.at(-1);
-  main.append(el('b', '', authors.join(', ')), ' added ' + commits.length + (commits.length === 1 ? ' commit · ' : ' commits · '), ...last ? timeLabel(last.createdAt) : []);
   const list = el('div', 'commit-list');
   for (const commit of commits) list.append(commitRow(commit));
-  main.append(list);
-  node.append(mark, main);
+  node.append(nameLine(personAvatar(first?.avatarUrl ?? '', authors[0], authors.join(', ')), authors.join(', '), ['added ' + commits.length + (commits.length === 1 ? ' commit' : ' commits'), ...last ? timeLabel(last.createdAt) : []]), list);
   return node;
 }
 

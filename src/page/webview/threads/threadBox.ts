@@ -6,6 +6,7 @@ import type { ExtensionMessage, PageMessage } from '../../protocol.js';
 import { watchAnswer } from '../answers.js';
 import { commentBody, commentTools } from '../conversation/comment.js';
 import { githubField } from '../conversation/mentions.js';
+import { nameLine } from '../conversation/message.js';
 import { $, agentButton, button, chevronMark, el, icon, iconButton, keepInView, personAvatar, setTip, timeLabel, titled } from '../dom.js';
 import { closeToolbarMenu, menuRow, openToolbarMenu } from '../menus.js';
 import { renderFiles } from '../files/render.js';
@@ -53,12 +54,12 @@ export function avatar(entry: Message, author: string): HTMLElement {
   return personAvatar(url, name, author);
 }
 
-/** Avatar on the left, text beside it. GitHub messages name their author; local ones are You or Claude, which the avatar already says. Each message is its own row. */
+/** A message: a name line, then the text under it. GitHub messages add their time, edits and tools; local ones name the mode (Ask, Implement) and the time. */
 function message(entry: Message, thread?: Thread): HTMLElement {
   const author = 'avatarUrl' in entry ? entry.author : entry.author === 'claude' ? 'Claude' : 'You';
-  const item = el('div', author === 'Claude' ? 'msg from-agent' : 'msg');
+  const fromAgent = author === 'Claude';
+  const item = el('div', fromAgent ? 'msg from-agent' : 'msg');
   const main = el('div', 'msg-main');
-  item.append(avatar(entry, author), main);
   if ('avatarUrl' in entry && thread?.source === 'github') {
     const place: CommentPlace = {
       kind: 'reviewComment',
@@ -72,41 +73,24 @@ function message(entry: Message, thread?: Thread): HTMLElement {
       },
     };
     const comment = { ...entry, bodyHtml: entry.html };
-    const head = el('div', 'msg-head');
-    head.append(el('b', '', author), ...timeLabel(entry.createdAt), ...entry.edited ? [el('span', 'edited', '· edited')] : []);
-    const meta = el('span', 'msg-meta');
-    if (entry.pending) meta.append(el('span', 'chip pending', 'Pending'));
-    meta.append(commentTools(comment, place));
-    head.append(meta);
-    main.append(head, ...commentBody(comment, place));
+    const parts = [...entry.pending ? [el('span', 'chip pending', 'Pending')] : [], ...timeLabel(entry.createdAt), ...entry.edited ? ['edited'] : []];
+    main.append(...commentBody(comment, place));
     const suggest = suggestionRow(thread, entry);
     if (suggest) main.append(suggest);
+    item.append(nameLine(avatar(entry, author), author, parts, { tools: commentTools(comment, place) }), main);
     return item;
   }
-  if (!('avatarUrl' in entry)) {
-    const meta = el('span', 'msg-meta');
-    if ('intent' in entry && entry.intent !== undefined) meta.append(intentChip(entry.intent));
-    meta.append(...timeLabel(entry.createdAt));
-    if (meta.childElementCount > 0) main.append(meta);
-  }
+  const parts = [...'intent' in entry && entry.intent !== undefined ? [intentLabels[entry.intent]] : [], ...timeLabel(entry.createdAt)];
   const body = el('div', 'msg-text');
   body.innerHTML = entry.html;
   linkCodeRefs(body);
   main.append(body);
+  item.append(nameLine(avatar(entry, author), author, parts, { agent: fromAgent }), main);
   return item;
 }
 
-const intentLabels: Readonly<Record<ReviewIntent, readonly [string, string]>> = {
-  ask: ['Ask', icons.agentAsk], implement: ['Implement', icons.agentImplement], summarize: ['Summarize', icons.agentAsk],
-};
-
-/** Which button sent a human message: Ask or Implement. */
-function intentChip(intent: ReviewIntent): HTMLElement {
-  const [label, svg] = intentLabels[intent];
-  const chip = el('span', 'chip intent');
-  chip.append(icon(svg), label);
-  return chip;
-}
+/** Which button sent a human message. */
+const intentLabels: Readonly<Record<ReviewIntent, string>> = { ask: 'Ask', implement: 'Implement', summarize: 'Summarize' };
 
 /** Who can see a thread: Local stays with you and Claude, On GitHub is on the PR, Guide is Claude's note from its guide. */
 export const kindMarks: Record<ThreadKind, string> = { github: icons.github, local: icons.local, analysis: icons.agentGuide, review: icons.agentReview };
