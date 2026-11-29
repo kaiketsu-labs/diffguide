@@ -110,12 +110,16 @@ export function strip<K extends keyof HTMLElementTagNameMap>(tag: K, kind: Threa
   return node;
 }
 
-/** A thread's one-line head: its title on the left, its place and its status as text on the right, such as "Local · answered". Only a thread about a whole file or PR, or one outside the diff's lines, names its place. */
+/** A thread's one-line head: its title on the left, its place and its status as text on the right, such as "Local · answered"; a thread without a title leads with its status. Only a thread about a whole file or PR, or one outside the diff's lines, names its place. */
 function threadHead(thread: Thread, note: string, status: readonly string[], place: string, title?: string): HTMLElement {
   const node = el('summary', 'strip');
-  const source = el('span', 'source', [thread.source === 'github' ? 'GitHub' : kindLabels[threadKind(thread)], ...status.map((part) => part.toLowerCase())].join(' · '));
+  const source = el('span', 'source');
+  source.append(icon(kindMarks[threadKind(thread)]), [thread.source === 'github' ? 'GitHub' : kindLabels[threadKind(thread)], ...status.map((part) => part.toLowerCase())].join(' · '));
   source.title = note;
-  node.append(...title === undefined ? [] : [el('span', 'title', title)], el('span', 'gap'), el('span', 'muted at' + (thread.scope === undefined ? ' line' : ''), place), source);
+  const at = el('span', 'muted at' + (thread.scope === undefined ? ' line' : ''), place);
+  // Without a title the source leads, so the bar doesn't sit empty on the left.
+  if (title === undefined) node.append(source, el('span', 'gap'), at);
+  else node.append(el('span', 'title', title), el('span', 'gap'), at, source);
   return node;
 }
 
@@ -143,7 +147,7 @@ function drawThread(thread: Thread, chapter: boolean): HTMLElement {
     : thread.status.split(' · ').filter((part) => !fromClaude || part !== 'Answered');
   const summary = threadHead(thread,
     github ? (thread.pending ? 'Only you see it until you submit your review.' : 'Everyone on the PR sees it.') : fromAnalysis ? 'From Claude\'s guide. Reply to ask about it.' : fromClaude ? 'From Claude\'s code review. Reply to ask about it.' : 'Only you and Claude see it.',
-    status, thread.scope === 'pullRequest' ? 'Whole PR' : thread.scope === 'file' ? 'Whole file' : (thread.side === 'old' ? 'Base · ' : '') + range(thread.startLine, thread.endLine, thread.source === 'local' && thread.marked !== undefined ? thread.columns : undefined), thread.source === 'local' ? thread.title : thread.text.split('\n')[0] || undefined);
+    status, thread.scope === 'pullRequest' ? 'Whole PR' : thread.scope === 'file' ? 'Whole file' : (thread.side === 'old' ? 'Base · ' : '') + range(thread.startLine, thread.endLine, thread.source === 'local' && thread.marked !== undefined ? thread.columns : undefined), thread.source === 'local' ? thread.title : undefined);
   box.addEventListener('mouseenter', () => { hoverSpan(thread.id); });
   box.addEventListener('mouseleave', () => { hoverSpan(undefined); });
   summary.addEventListener('click', () => { if (box.open) keepInView(box, summary); });
@@ -281,12 +285,12 @@ function drawThread(thread: Thread, chapter: boolean): HTMLElement {
   actions.classList.add('rest');
   const more = threadMenu(thread);
   if (more) actions.append(more);
-  actions.append(button(thread.resolved ? 'Reopen' : 'Resolve', () => {
+  actions.append(iconButton(thread.resolved ? icons.reopen : icons.check, thread.resolved ? 'Reopen' : 'Resolve', () => {
     // A jump to the thread pins it open; resolving should still fold it.
     if (!thread.resolved) threadOpen.delete(thread.id);
     post({ action: github ? 'github-resolve' : 'resolve', id: thread.id, resolved: !thread.resolved });
   }, 'resolve'));
-  if (!thread.resolved) actions.append(button('Reply', () => { replies.set(thread.id, ''); ui.focusNext = key; save(); redrawThread(thread); }, 'reply'));
+  if (!thread.resolved) actions.append(iconButton(icons.reply, 'Reply', () => { replies.set(thread.id, ''); ui.focusNext = key; save(); redrawThread(thread); }, 'reply'));
   box.append(actions);
   return box;
 }

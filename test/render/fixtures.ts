@@ -613,10 +613,10 @@ const threadChecks = (width: number): Step[] => [
   { center: userThread }, { flush: [userThread, `${userHead} label.viewed`, 3] },
   // The card keeps its own surface and border, so it stands apart from the code.
   { differs: [userThread, userDiff, 'background-color'] }, { css: [userThread, '', 'border-top-style', 'solid'] }, { css: [userThread, '', 'border-top-width', '1px'] }, { css: [userThread, '', 'border-left-width', '1px'] },
-  { expect: `${userThread} > summary .title`, text: 'Null check in parseUser' }, { expect: `${userThread} > summary .source`, text: 'Local · answered' }, { absent: `${userThread} > summary svg` }, { absent: `${userThread} .pill` },
+  { expect: `${userThread} > summary .title`, text: 'Null check in parseUser' }, { expect: `${userThread} > summary .source`, text: 'Local · answered' }, { expect: `${userThread} > summary .source svg` }, { level: [`${userThread} > summary .source svg`, `${userThread} > summary .source`] }, { absent: `${userThread} .pill` },
   { css: [`${userThread} > summary .at`, '', 'display', 'none'] }, { tallest: [`${userThread} > summary`, 32] }, { after: [`${userThread} > summary .source`, `${userThread} > summary .title`] }, { flush: [`${userThread} > summary .source`, userThread, 14] },
   ...messageChecks,
-  { expect: `${userThread} .actions button:visible:text-is("Reply")` }, { expect: `${userThread} .actions button:visible:text-is("Resolve")` }, { expect: `${userThread} .actions button.reply:not(.quiet)` }, { expect: `${userThread} .actions button.resolve:not(.quiet)` },
+  { expect: `${userThread} .actions button:visible:text-is("Reply")` }, { expect: `${userThread} .actions button:visible:text-is("Resolve")` }, { expect: `${userThread} .actions button.reply:not(.quiet)` }, { expect: `${userThread} .actions button.resolve:not(.quiet)` }, { expect: `${userThread} .actions button.reply svg` }, { expect: `${userThread} .actions button.resolve svg` },
   { absent: `${userThread} .actions button:visible:text-is("Publish")` }, { absent: `${userThread} .actions :visible:text-is("Archive")` }, { absent: `${userThread} .actions button:has-text("Publish")` }, { absent: '.thread-menu' },
   { tallest: [`${userThread} .actions`, 30] }, { after: [`${userThread} .actions .reply`, `${userThread} .actions .resolve`] }, { after: [`${userThread} .actions .resolve`, `${userThread} .actions .more`] }, { level: [`${userThread} .actions .reply`, `${userThread} .actions .resolve`] }, { level: [`${userThread} .actions .resolve`, `${userThread} .actions .more`] },
   { flush: [`${userThread} .actions .reply`, userThread, 14] }, { single: ['.actions, .composer-actions', 'button.primary, button.agent'] },
@@ -627,7 +627,8 @@ const threadChecks = (width: number): Step[] => [
   { shot: `files-tab-thread-menu-${width}.png` },
   { press: 'Escape', absent: '.thread-menu' },
   { center: githubThread }, { same: [githubThread, userThread, 'border-top-color'] }, { differs: [githubThread, userDiff, 'background-color'] }, { flush: [githubThread, `${userHead} label.viewed`, 3] },
-  { expect: `${githubThread} > summary .title`, text: 'Could this return early?' }, { expect: `${githubThread} > summary .source`, text: 'GitHub · open' }, { absent: `${githubThread} > summary svg` },
+  // A GitHub comment has no title of its own, so the head doesn't repeat its first line.
+  { absent: `${githubThread} > summary .title` }, { expect: `${githubThread} > summary .source`, text: 'GitHub · open' }, { expect: `${githubThread} > summary .source svg` }, { after: [`${githubThread} > summary .gap`, `${githubThread} > summary .source`] },
   { shot: `files-tab-thread-github-${width}.png` },
   { click: `${githubThread} .actions .more`, expect: '.thread-menu .picker-row:has-text("Open on GitHub")' }, { press: 'Escape', absent: '.thread-menu' },
   { center: resolvedThread }, { absent: `${resolvedThread}[open]` }, { expect: `${resolvedThread} > summary .source`, text: 'Local · resolved' }, { tallest: [resolvedThread, 36] }, { differs: [resolvedThread, userDiff, 'background-color'] }, { css: [`${resolvedThread} > summary .title`, '', 'font-weight', '400'] }, { absent: `${resolvedThread} .actions:visible` },
