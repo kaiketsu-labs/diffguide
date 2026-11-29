@@ -1,10 +1,10 @@
 // Renders the built review page with fixture scenes in a VS Code theme and screenshots it.
-// Usage: npm run render -- [scene...] [--theme "<label>"] [--out <dir>]
+// Usage: npm run render -- [scene...] [--theme "<label>"] [--out <dir>] [--jobs <n>]
 import { build } from 'esbuild';
 import { readFile, readdir, mkdir, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { homedir } from 'node:os';
+import { availableParallelism, homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { parse } from 'jsonc-parser';
 import { chromium } from 'playwright-core';
@@ -13,6 +13,8 @@ const args = process.argv.slice(2);
 const option = (name) => { const at = args.indexOf(name); return at < 0 ? undefined : args.splice(at, 2)[1]; };
 const out = resolve(option('--out') ?? '.render');
 const themeOption = option('--theme');
+const jobsOption = option('--jobs');
+const jobs = Math.max(1, Number(jobsOption ?? Math.min(6, Math.floor(availableParallelism() / 2))) || 1);
 await mkdir(out, { recursive: true });
 
 const bundle = join(out, 'page.cjs');
@@ -68,8 +70,10 @@ const style = Object.entries(vars).map(([key, value]) => `${key}:${String(value)
 const script = await readFile('dist/overview.js', 'utf8');
 
 const browser = await chromium.launch();
-let failed = false;
-for (const name of names) {
+// Each scene gets its own page from browser.newPage, which is its own isolated context, so scenes share no mouse, focus or storage.
+// Scenes write only their own `<name>.posted.json` and the distinct `shot` names in their steps.
+async function renderScene(name) {
+  const started = performance.now();
   const scene = scenes[name];
   // The CSP blocks Playwright's injected scripts, and the page loads its script by URL; both are replaced here.
   const html = overviewHtml(scene.state, 'overview.js')
@@ -165,9 +169,26 @@ for (const name of names) {
   }
   await writeFile(join(out, `${name}.posted.json`), JSON.stringify(await page.evaluate(() => window.__posted), null, 1));
   await page.close();
-  failed ||= errors.length > 0;
-  console.log(`${name}: ${shots.join(', ')}${errors.length ? `\n  page errors:\n  ${errors.join('\n  ')}` : ''}`);
+  const elapsed = performance.now() - started;
+  return { name, elapsed, failed: errors.length > 0, report: `${name}: ${shots.join(', ')} (${(elapsed / 1000).toFixed(1)} s)${errors.length ? `\n  page errors:\n  ${errors.join('\n  ')}` : ''}` };
 }
+
+const results = new Array(names.length);
+let next = 0;
+let printed = 0;
+const started = performance.now();
+async function worker() {
+  while (next < names.length) {
+    const at = next++;
+    results[at] = await renderScene(names[at]);
+    while (results[printed]) console.log(results[printed++].report);
+  }
+}
+await Promise.all(Array.from({ length: Math.min(jobs, names.length) }, worker));
 await browser.close();
+const failed = results.some((result) => result.failed);
+const slowest = [...results].sort((a, b) => b.elapsed - a.elapsed).slice(0, 5).map((result) => `${result.name} ${(result.elapsed / 1000).toFixed(1)} s`);
+console.log(`${names.length} scenes, ${jobs} jobs, ${((performance.now() - started) / 1000).toFixed(1)} s total`);
+console.log(`slowest: ${slowest.join(', ')}`);
 console.log(`theme: ${theme ? label : 'none'}`);
 process.exitCode = failed ? 1 : 0;

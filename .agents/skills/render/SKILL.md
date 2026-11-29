@@ -11,7 +11,10 @@ description: Screenshot the DiffGuide review page in the user's VS Code theme an
 npm run render                       # every scene
 npm run render -- files narrow       # some scenes
 npm run render -- files --theme "Light Modern"
+npm run render -- --jobs 1           # one scene at a time
 ```
+
+While iterating on a change, render only the scenes for the area you touched. Run the full set once before pushing or handing over. Scenes run in parallel (`--jobs N`, default half the cores, at most 6); the run prints each scene's time, the total and the 5 slowest.
 
 The command prints each PNG path. It exits 1 and lists page errors when the script throws or logs an error. Open the PNGs with Read and look at them; a clean run alone does not prove the change looks right.
 
