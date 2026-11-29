@@ -125,7 +125,7 @@ label.viewed{display:inline-flex;align-items:center;gap:var(--space-4);height:va
 label.viewed:has(input:checked){color:var(--brand);font-weight:600;background:color-mix(in srgb,var(--ink) 6%,transparent)}
 label.viewed input,label.check input{margin:0;accent-color:var(--brand)}
 .file-head button{min-height:var(--line-22);padding:0 var(--space-8);font-size:var(--text-12)}.file-head>:not(.name,.head-actions){flex:none}
-.head-actions{flex:1 0 auto;align-self:stretch;display:flex;align-items:center;justify-content:flex-end;cursor:pointer}.head-actions svg{display:none}.head-actions>span{display:flex;white-space:nowrap;gap:var(--space-2);max-width:0;overflow:clip;opacity:0;cursor:auto}.file-head:is(:hover,:focus-within) .head-actions>span{max-width:480px;opacity:1}.file-head .icon-button{width:22px;height:22px;padding:0}
+.head-actions{flex:1 0 auto;align-self:stretch;display:flex;align-items:center;justify-content:flex-end;cursor:pointer}.head-actions svg{display:none}.head-actions>span{display:flex;white-space:nowrap;gap:var(--space-2);max-width:0;overflow:clip;opacity:0;cursor:auto}.file-head:is(:hover,:focus-within) .head-actions>span{max-width:480px;opacity:1}.head-actions button:focus-visible{outline-offset:-2px}.file-head .icon-button{width:22px;height:22px;padding:0}
 .file-threads{padding:var(--space-8) 10px;border-bottom:1px solid var(--line)}
 table{border-collapse:collapse;width:100%;table-layout:fixed;font-family:var(--vscode-editor-font-family,var(--font-code));font-size:var(--vscode-editor-font-size,12px);line-height:1.6}
 col.num{width:52px}td{vertical-align:top;padding:0}
@@ -351,7 +351,7 @@ details.thread:not(.review-card)>summary.strip,.thread.draft>.strip{position:sta
 .thread>summary.strip .at{flex:none;white-space:nowrap}.thread>summary.strip .at.line{display:none}.outside .thread>summary.strip .at.line{display:inline}.outside .thread>summary.strip .at.line:empty{display:none}
 details.thread:not(.review-card):not([open])>summary.strip .title{font-weight:400;color:var(--ink-muted)}
 details.thread:not(.review-card) .chip.intent{height:auto;padding:0;background:none;color:var(--ink-muted)}details.thread:not(.review-card) .chip.intent svg{display:none}
-details.thread:not(.review-card) .actions.rest{justify-content:flex-end;gap:var(--space-6)}details.thread:not(.review-card) .actions.rest button:not(.quiet){border-color:var(--line-strong)}details.thread:not(.review-card)[open]{padding-bottom:var(--space-8)}
+details.thread:not(.review-card) .actions.rest{justify-content:flex-end;gap:var(--space-6)}details.thread:not(.review-card) .actions.rest button:not(.quiet){border-color:var(--line-strong)}details.thread:not(.review-card)[open]{padding-bottom:var(--space-6)}
 td.num.cited{position:relative}td.num.cited::before{content:'';position:absolute;left:var(--space-8);top:calc(.8em - 3px);width:6px;height:6px;border-radius:50%;background:var(--agent)}
 .toolbar-menu.thread-menu{top:calc(100% + var(--space-4));left:auto;right:0;min-width:200px}.toolbar-menu.thread-menu.up{top:auto;bottom:calc(100% + var(--space-4))}
 </style></head><body${state.localMode ? ' class="local"' : ''}>

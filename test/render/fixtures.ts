@@ -406,7 +406,8 @@ const headChecks = (width: number): Step[] => [
   { hover: userHead }, { css: [`${userHead} .head-actions > span`, '', 'opacity', '1'] }, { tallest: [`${userHead} .head-actions button:not([hidden])`, 28] }, { inside: [`${userHead} .head-actions > span`, userHead] },
   { after: [`${userHead} .head-actions > span`, `${userHead} .stats`] }, { after: [`${userHead} .comments`, `${userHead} .head-actions > span`] }, { after: [`${userHead} label.viewed`, `${userHead} .comments`] }, { level: [`${userHead} .name`, `${userHead} .head-actions button:not([hidden])`] }, { shot: `files-tab-head-hover-${width}.png` },
   { hover: longHead }, { after: [`${longHead} .head-actions > span`, `${longHead} .stats`] }, { after: [`${longHead} .comments`, `${longHead} .head-actions > span`] }, { after: [`${longHead} label.viewed`, `${longHead} .comments`] }, { inside: [`${longHead} .name`, longHead] }, { tallest: [`${longHead} .head-actions button:not([hidden])`, 28] }, { shot: `files-tab-head-hover-long-${width}.png` },
-  { hover: '#nav-col' }, { focus: `${userHead} .head-actions button:last-child` }, { css: [`${userHead} .head-actions > span`, '', 'opacity', '1'] }, { after: [`${userHead} .comments`, `${userHead} .head-actions > span`] }, { shot: `files-tab-head-focus-${width}.png` },
+  { hover: '#nav-col' }, { focus: `${userHead} .head-actions button:last-child` }, // The reveal clips what leaves its box, so the focus ring sits inside the button instead of leaving a fragment.
+  { press: 'Shift' }, { css: [`${userHead} .head-actions button:focus`, '', 'outline-offset', '-2px'] }, { css: [`${userHead} .head-actions > span`, '', 'opacity', '1'] }, { after: [`${userHead} .comments`, `${userHead} .head-actions > span`] }, { shot: `files-tab-head-focus-${width}.png` },
  
 ];
 /** A thread is a raised card with its own header, one tinted row per message and its actions at the foot; Reply and Resolve show, Publish and Archive wait in ···. */
