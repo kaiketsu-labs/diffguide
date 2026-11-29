@@ -61,6 +61,12 @@ export interface Step {
   readonly same?: readonly [string, string, string];
   /** Two selectors and a tolerance in pixels: their right edges must line up, as a card's does with the header above it. */
   readonly flush?: readonly [string, string, number];
+  /** Two selectors and a CSS property: the elements must compute different values, such as a card's background and the code's. */
+  readonly differs?: readonly [string, string, string];
+  /** A selector and a gap in pixels: at least two matches, each at least that far below the one before, so rows do not run together. */
+  readonly apart?: readonly [string, number];
+  /** A row selector and a button selector: no row holds more than one matching button, such as one filled button per row. */
+  readonly single?: readonly [string, string];
   /** A selector and the most pixels tall it may be, such as a row that must not wrap. */
   readonly tallest?: readonly [string, number];
   /** A selector, pseudo-element, CSS property and expected computed value. */
@@ -347,7 +353,7 @@ const filesTabState: OverviewState = {
   threads: [
     { ...thread('aaaaaaaa-1111-1111-1111-111111111111', longPath, 8, longTitle, 3), messages: [
       { author: 'human', html: '<p>' + longTitle + '</p>', createdAt: ago(9), intent: 'ask' },
-      { author: 'claude', html: '<p>The wrapper catches <code>Exception</code> around the whole call, so a <code>ValueError</code> from the client is logged and replaced by the fallback label. That also hides real bugs in the client, which is why the traceback never reaches the caller.</p>', createdAt: ago(3), model: 'claude-opus-5-5' },
+      { author: 'claude', html: '<p>The wrapper catches <code>Exception</code> around the whole call, so a <code>ValueError</code> from the client is logged and replaced by the fallback label. That also hides real bugs in the client, which is why the traceback never reaches the caller.</p><pre><code>try {\n  return classify(label);\n} catch (error) {\n  return fallbackLabel(error);\n}</code></pre><p>Catch only the client\'s own error type and let everything else reach the caller, so a bug in <code>classify</code> keeps its traceback. The fallback then covers the failures it was written for and nothing else.</p>', createdAt: ago(3), model: 'claude-opus-5-5' },
     ] },
     ...pullRequest.threads,
     lastWordHuman(thread('bbbbbbbb-2222-2222-2222-222222222222', 'src/export/new_streaming_writer.ts', 6, 'Flush after every record, or only at the end of the stream?', 12)),
@@ -360,6 +366,15 @@ const filesTabState: OverviewState = {
 const filesTabScene = (width: number, extra: readonly Step[] = [], tail: readonly Step[] = []): Scene => ({
   state: filesTabState, messages: [{ state: filesTabState }, { ...filesMessage, files: filesTabFiles }], saved: { view: 'files' }, width, height: 900, steps: [...extra, ...tail],
 });
+const formsScene = (width: number): Scene => ({
+  ...filesTabScene(width, formChecks(width)), saved: { view: 'files', composer: { path: 'src/auth/user.ts', side: 'new', start: 6, end: 6, text: '' } },
+});
+const guideScene = (width: number): Scene => ({ ...filesTabScene(width), saved: { view: 'code', order: 'guide' }, steps: [
+  { expect: '.chapter-code .file[data-path="src/auth/user.ts"] td.num.cited', count: 3 }, { scrollTo: '.step-wrap[data-key="g0.0"]', scroll: 0, shot: width === 1280 ? 'files-tab-guide.png' : `files-tab-guide-${width}.png` },
+  { scrollTo: `.chapter-code ${userThread}` }, { differs: [userThread, '.chapter-code .diff', 'background-color'] }, { css: [userThread, '', 'border-top-style', 'solid'] }, { css: [userThread, '', 'border-top-width', '1px'] },
+  { expect: `${userThread} > summary .source`, text: 'Local · answered' }, { absent: `${userThread} .pill` }, { apart: [`${userThread} .msg`, 4] }, { differs: [`${userThread} .msg`, userThread, 'background-color'] }, { absent: `${userThread} .actions button:visible:text-is("Publish")` },
+  { expect: `${userThread} .actions button.reply:not(.quiet)` }, { single: ['.actions, .composer-actions', 'button.primary, button.agent'] }, { center: userThread, shot: `files-tab-guide-thread-${width}.png` },
+] });
 const userThread = '#thread-11111111-1111-1111-1111-111111111111';
 const resolvedThread = '#thread-22222222-2222-2222-2222-222222222222';
 const longTitled = '#thread-aaaaaaaa-1111-1111-1111-111111111111';
@@ -394,29 +409,45 @@ const headChecks = (width: number): Step[] => [
   { hover: '#nav-col' }, { focus: `${userHead} .head-actions button:last-child` }, { css: [`${userHead} .head-actions > span`, '', 'opacity', '1'] }, { after: [`${userHead} .comments`, `${userHead} .head-actions > span`] }, { shot: `files-tab-head-focus-${width}.png` },
  
 ];
-/** A thread is a line, a title and text; its Reply and Resolve show, Publish and Archive wait in ···. */
+/** A thread is a raised card with its own header, one tinted row per message and its actions at the foot; Reply and Resolve show, Publish and Archive wait in ···. */
+const userDiff = '.file[data-path="src/auth/user.ts"] .diff';
 const threadChecks = (width: number): Step[] => [
-  { center: userThread }, { flush: [userThread, `${userHead} label.viewed`, 3] }, { flush: [`${userThread} .msg-meta`, `${userHead} label.viewed`, 3] }, { css: [`${userThread} .msg-text`, '', 'max-width', '760px'] }, { css: [userThread, '', 'border-left-width', '2px'] }, { css: [userThread, '', 'border-top-width', '0px'] }, { css: [userThread, '', 'border-top-left-radius', '0px'] }, { css: [userThread, '', 'background-color', 'rgba(0, 0, 0, 0)'] },
+  { center: userThread }, { flush: [userThread, `${userHead} label.viewed`, 3] },
+  // The card keeps its own surface and border, so it stands apart from the code.
+  { differs: [userThread, userDiff, 'background-color'] }, { css: [userThread, '', 'border-top-style', 'solid'] }, { css: [userThread, '', 'border-top-width', '1px'] }, { css: [userThread, '', 'border-left-width', '1px'] },
   { expect: `${userThread} > summary .title`, text: 'Null check in parseUser' }, { expect: `${userThread} > summary .source`, text: 'Local · answered' }, { absent: `${userThread} > summary svg` }, { absent: `${userThread} .pill` },
-  { css: [`${userThread} > summary .at`, '', 'display', 'none'] }, { tallest: [`${userThread} > summary`, 26] }, { next: [`${userThread} > summary .source`, `${userThread} > summary .title`, 14] },
-  { css: [`${userThread} .msg`, '', 'border-top-width', '0px'] }, { css: [`${userThread} .msg`, '', 'background-color', 'rgba(0, 0, 0, 0)'] }, { expect: `${userThread} .msg .who`, text: 'You' }, { expect: `${userThread} .msg .orb-avatar` },
-  { expect: `${userThread} .actions button:visible:text-is("Reply")` }, { expect: `${userThread} .actions button:visible:text-is("Resolve")` },
+  { css: [`${userThread} > summary .at`, '', 'display', 'none'] }, { tallest: [`${userThread} > summary`, 32] }, { after: [`${userThread} > summary .source`, `${userThread} > summary .title`] }, { flush: [`${userThread} > summary .source`, userThread, 14] },
+  // Question and answer are separate rows with a gap, each with an avatar, its mode tag and time.
+  { expect: `${userThread} .msg`, count: 2 }, { differs: [`${userThread} .msg`, userThread, 'background-color'] }, { apart: [`${userThread} .msg`, 4] }, { expect: `${userThread} .msg > .avatar`, count: 2 }, { expect: `${userThread} .msg .orb-avatar` }, { absent: `${userThread} .msg .who` },
+  { expect: `${userThread} .msg .msg-meta .chip.intent`, text: 'Ask' }, { expect: `${userThread} .msg .msg-meta .when`, count: 2 },
+  { expect: `${userThread} .actions button:visible:text-is("Reply")` }, { expect: `${userThread} .actions button:visible:text-is("Resolve")` }, { expect: `${userThread} .actions button.reply:not(.quiet)` }, { expect: `${userThread} .actions button.resolve:not(.quiet)` },
   { absent: `${userThread} .actions button:visible:text-is("Publish")` }, { absent: `${userThread} .actions :visible:text-is("Archive")` }, { absent: `${userThread} .actions button:has-text("Publish")` }, { absent: '.thread-menu' },
-  { tallest: [`${userThread} .actions`, 30] }, { level: [`${userThread} .actions .reply`, `${userThread} .actions .resolve`] }, { level: [`${userThread} .actions .resolve`, `${userThread} .actions .more`] },
+  { tallest: [`${userThread} .actions`, 30] }, { after: [`${userThread} .actions .reply`, `${userThread} .actions .resolve`] }, { after: [`${userThread} .actions .resolve`, `${userThread} .actions .more`] }, { level: [`${userThread} .actions .reply`, `${userThread} .actions .resolve`] }, { level: [`${userThread} .actions .resolve`, `${userThread} .actions .more`] },
+  { flush: [`${userThread} .actions .reply`, userThread, 14] }, { single: ['.actions, .composer-actions', 'button.primary, button.agent'] },
   { shot: `files-tab-thread-${width}.png` },
   { hover: `${userThread} .msg` }, { shot: `files-tab-thread-hover-${width}.png` },
   { focus: `${userThread} .actions button:text-is("Reply")` }, { shot: `files-tab-thread-focus-${width}.png` },
   { click: `${userThread} .actions .more`, expect: '.thread-menu .picker-row:has-text("Archive")' }, { expect: '.thread-menu .picker-row:has-text("Publish to GitHub")' }, { inside: ['.thread-menu', 'body'] }, { below: ['.thread-menu', '#tabs-row'] }, { tallest: ['.thread-menu .picker-row', 30] },
   { shot: `files-tab-thread-menu-${width}.png` },
   { press: 'Escape', absent: '.thread-menu' },
-  { center: githubThread }, { same: [githubThread, userThread, 'border-left-color'] }, { flush: [githubThread, `${userHead} label.viewed`, 3] },
-  { expect: `${githubThread} > summary .title`, text: 'Could this return early?' }, { expect: `${githubThread} > summary .source`, text: 'GitHub · open' }, { absent: `${githubThread} > summary svg` }, { absent: `${githubThread} > summary button` },
-  { hover: '#nav-col' }, { css: [`${githubThread} .msg-tools`, '', 'opacity', '0'] }, { shot: `files-tab-thread-github-${width}.png` }, { hover: `${githubThread} .msg` }, { css: [`${githubThread} .msg-tools`, '', 'opacity', '1'] }, { shot: `files-tab-thread-github-hover-${width}.png` },
+  { center: githubThread }, { same: [githubThread, userThread, 'border-top-color'] }, { differs: [githubThread, userDiff, 'background-color'] }, { flush: [githubThread, `${userHead} label.viewed`, 3] },
+  { expect: `${githubThread} > summary .title`, text: 'Could this return early?' }, { expect: `${githubThread} > summary .source`, text: 'GitHub · open' }, { absent: `${githubThread} > summary svg` },
+  { shot: `files-tab-thread-github-${width}.png` },
   { click: `${githubThread} .actions .more`, expect: '.thread-menu .picker-row:has-text("Open on GitHub")' }, { press: 'Escape', absent: '.thread-menu' },
-  { center: resolvedThread }, { absent: `${resolvedThread}[open]` }, { expect: `${resolvedThread} > summary .source`, text: 'Local · resolved' }, { tallest: [resolvedThread, 34] }, { css: [resolvedThread, '', 'border-left-color', 'rgba(0, 0, 0, 0)'] }, { absent: `${resolvedThread} .actions:visible` },
+  { center: resolvedThread }, { absent: `${resolvedThread}[open]` }, { expect: `${resolvedThread} > summary .source`, text: 'Local · resolved' }, { tallest: [resolvedThread, 36] }, { differs: [resolvedThread, userDiff, 'background-color'] }, { css: [`${resolvedThread} > summary .title`, '', 'font-weight', '400'] }, { absent: `${resolvedThread} .actions:visible` },
   { shot: `files-tab-thread-resolved-${width}.png` },
-  { center: longTitled }, { tallest: [`${longTitled} > summary`, 26] }, { css: [`${longTitled} > summary .title`, '', 'text-overflow', 'ellipsis'] }, { css: [`${longTitled} > summary .title`, '', 'white-space', 'nowrap'] }, { next: [`${longTitled} > summary .source`, `${longTitled} > summary .title`, 14] }, { shot: `files-tab-thread-long-${width}.png` },
+  { center: longTitled }, { tallest: [`${longTitled} > summary`, 32] }, { css: [`${longTitled} > summary .title`, '', 'text-overflow', 'ellipsis'] }, { css: [`${longTitled} > summary .title`, '', 'white-space', 'nowrap'] }, { after: [`${longTitled} > summary .source`, `${longTitled} > summary .title`] }, { inside: [`${longTitled} > summary .source`, longTitled] }, { shot: `files-tab-thread-long-${width}.png` },
   { expect: '#thread-more-11111111-1111-1111-1111-111111111111' },
+];
+/** The new-comment form and the reply form share the thread card's shape: solid border, neutral header, one filled button per row. */
+const formChecks = (width: number): Step[] => [
+  { center: '.thread.draft' }, { differs: ['.thread.draft', userDiff, 'background-color'] }, { css: ['.thread.draft', '', 'border-top-style', 'solid'] }, { css: ['.thread.draft', '', 'border-top-width', '1px'] }, { css: ['.thread.draft > .strip', '', 'background-color', 'rgba(0, 0, 0, 0)'] },
+  { expect: '.thread.draft > .strip .title', text: 'New comment' }, { expect: '.thread.draft > .strip .seg button[aria-pressed=true]', text: 'Local' }, { expect: '.thread.draft > .strip button:text-is("Suggest change")' }, { absent: '.thread.draft > .strip .source' }, { absent: '.thread.draft > .strip .muted:text-is("Line 6")' },
+  { expect: '.thread.draft .composer-actions button:text-is("Cancel").quiet' }, { expect: '.thread.draft .composer-actions button.agent', text: 'Ask' }, { expect: '.thread.draft .composer-actions button.agent-outline', text: 'Implement' }, { single: ['.actions, .composer-actions', 'button.primary, button.agent'] }, { flush: ['.thread.draft .composer-actions button.agent', '.thread.draft', 14] },
+  { flush: ['.thread.draft', `${userHead} label.viewed`, 3] }, { shot: `files-tab-form-new-${width}.png` },
+  { click: '.thread.draft > .strip .seg button:text-is("On GitHub")' }, { css: ['.thread.draft', '', 'border-top-style', 'solid'] }, { css: ['.thread.draft > .strip', '', 'background-color', 'rgba(0, 0, 0, 0)'] }, { single: ['.actions, .composer-actions', 'button.primary, button.agent'] }, { shot: `files-tab-form-github-${width}.png` },
+  { click: '.thread.draft > .strip .seg button:text-is("Local")' }, { click: '.thread.draft .composer-actions button:text-is("Cancel")' }, { absent: '.thread.draft' },
+  { center: userThread }, { click: `${userThread} .actions .reply`, expect: `${userThread} textarea` }, { css: [userThread, '', 'border-top-style', 'solid'] }, { apart: [`${userThread} .msg`, 4] }, { expect: `${userThread} .composer-actions button.agent`, text: 'Ask' }, { expect: `${userThread} .composer-actions button.agent-outline`, text: 'Implement' }, { single: ['.actions, .composer-actions', 'button.primary, button.agent'] }, { shot: `files-tab-form-reply-${width}.png` },
 ];
 /** Lines a guide chapter's linked phrases cite carry a dot in the gutter. */
 const citedChecks = (width: number): Step[] => [
@@ -433,6 +464,7 @@ const foldedPullRequest: OverviewState = {
 /** Scenes by name; `npm run render -- <name>` renders one, no name renders all. */
 export const scenes: Readonly<Record<string, Scene>> = {
   'header-local': { ...scene({ ...pullRequest, localMode: true, headBranch: 'feature/streaming-export' }, [{ next: ['#byline', '#title', 24] }, { tallest: ['#byline', 26] }, { shot: 'header-local.png' }]), width: 1100, height: 400 },
+  'files-tab-forms-1280': formsScene(1280), 'files-tab-forms-1100': formsScene(1100), 'files-tab-forms-900': formsScene(900), 'files-tab-forms-760': formsScene(760),
   'files-tab-1280': filesTabScene(1280, treeChecks(1280), [...headChecks(1280), ...citedChecks(1280), ...threadChecks(1280)]),
   'files-tab-1100': filesTabScene(1100, treeChecks(1100), [...headChecks(1100), ...citedChecks(1100), ...threadChecks(1100)]),
   'files-tab-900': filesTabScene(900, treeChecks(900), [...headChecks(900), ...citedChecks(900), ...threadChecks(900)]),
@@ -447,12 +479,8 @@ export const scenes: Readonly<Record<string, Scene>> = {
   'files-tab-filter-dot': filesTabScene(1280, [
     { fill: ['#file-filter', 'user'], expect: '#filter-menu[aria-pressed=true]' }, { absent: '#view-menu.filtered' }, { click: '#view-menu' }, { click: '.toolbar-menu .picker-row:has-text("File list")', expect: '#view-menu.filtered' }, { css: ['#view-menu', '::before', 'width', '6px'] },
   ]),
-  // The Guide tab draws threads the same way and marks the cited lines.
-  'files-tab-guide': { ...filesTabScene(1280), saved: { view: 'code', order: 'guide' }, steps: [
-    { expect: '.chapter-code .file[data-path="src/auth/user.ts"] td.num.cited', count: 3 }, { scrollTo: `.chapter-code ${userThread}` }, { css: [userThread, '', 'border-left-width', '2px'] }, { css: [userThread, '', 'border-top-width', '0px'] },
-    { expect: `${userThread} > summary .source`, text: 'Local · answered' }, { absent: `${userThread} .pill` }, { absent: `${userThread} .actions button:visible:text-is("Publish")` }, { expect: `${userThread} .actions button:visible:text-is("Reply")` },
-    { scrollTo: '.step-wrap[data-key="g0.0"]', scroll: 0, shot: 'files-tab-guide.png' },
-  ] },
+  // The Guide tab draws its threads as the same cards and marks the cited lines.
+  'files-tab-guide': guideScene(1280), 'files-tab-guide-1100': guideScene(1100), 'files-tab-guide-900': guideScene(900), 'files-tab-guide-760': guideScene(760),
   'header-long-1280': headerFits(1280), 'header-long-1100': headerFits(1100), 'header-long-900': headerFits(900), 'header-long-760': headerFits(760),
   'header-actions': scene(pullRequest, [
     // Two rows: what the PR is and its actions, then the tabs with the viewed progress.
@@ -622,7 +650,7 @@ export const scenes: Readonly<Record<string, Scene>> = {
     { select: '.file[data-path="src/auth/user.ts"] td.code[data-line="2"] .hljs-keyword', expect: '#selection-comment:visible', shot: 'selection-word.png' },
     { press: 'Escape', absent: '#selection-comment:visible' },
     { select: '.file[data-path="src/auth/user.ts"] td.code[data-line="2"] .hljs-keyword', expect: '#selection-comment:visible' },
-    { click: '#selection-comment', expect: '.file[data-path="src/auth/user.ts"] .thread.draft', text: 'Line 2' }, { highlight: ['comment-span', 'const'], expect: '.thread.draft textarea[placeholder="Ask about the marked text"]', shot: 'selection-marked.png' },
+    { click: '#selection-comment', expect: '.file[data-path="src/auth/user.ts"] .thread.draft', text: 'New comment' }, { highlight: ['comment-span', 'const'], expect: '.thread.draft textarea[placeholder="Ask about the marked text"]', shot: 'selection-marked.png' },
     { fill: ['.thread.draft textarea', 'Why const?'] }, { click: '.thread.draft button:has-text("Ask")' },
     { click: '.file[data-path="src/auth/user.ts"] .thread.draft button:has-text("Cancel")', highlight: ['comment-span', ''] },
     // A saved comment marks its text, and marks nothing once the lines hold other text.
@@ -631,7 +659,7 @@ export const scenes: Readonly<Record<string, Scene>> = {
     { send: { state: { ...pullRequest, threads: pullRequest.threads.map((each) => each.startLine === 7 ? { ...each, columns: { start: 2, end: 4 }, marked: 'xx' } : each) } }, highlight: ['comment-span', ''] },
     { send: { state: pullRequest } },
     { drag: ['.file[data-path="src/auth/user.ts"] td.code[data-line="2"]', '.file[data-path="src/auth/user.ts"] td.code[data-line="4"]'], expect: '#selection-comment:visible', shot: 'selection-comment.png' },
-    { click: '#selection-comment', absent: '#selection-comment:visible' }, { expect: '.file[data-path="src/auth/user.ts"] .thread.draft', text: 'Lines 2–4' },
+    { click: '#selection-comment', absent: '#selection-comment:visible' }, { expect: '.file[data-path="src/auth/user.ts"] .thread.draft', text: 'New comment' },
     { expect: '.file[data-path="src/auth/user.ts"] td.code.sel[data-line="2"]' }, { expect: '.file[data-path="src/auth/user.ts"] td.code.sel[data-line="4"]' }, { absent: '.file[data-path="src/auth/user.ts"] td.code.sel[data-line="5"]' },
     // A selection across a removed and an added line spans both sides, so it offers nothing.
     { click: '.file[data-path="src/auth/user.ts"] .thread.draft button:has-text("Cancel")' },

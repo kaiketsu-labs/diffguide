@@ -53,13 +53,12 @@ export function avatar(entry: Message, author: string): HTMLElement {
   return personAvatar(url, name, author);
 }
 
-/** Avatar on the left, text beside it. GitHub messages name their author; local ones are You or Claude, which the avatar already says. */
+/** Avatar on the left, text beside it. GitHub messages name their author; local ones are You or Claude, which the avatar already says. Each message is its own row. */
 function message(entry: Message, thread?: Thread): HTMLElement {
   const author = 'avatarUrl' in entry ? entry.author : entry.author === 'claude' ? 'Claude' : 'You';
   const item = el('div', author === 'Claude' ? 'msg from-agent' : 'msg');
   const main = el('div', 'msg-main');
-  // You are named in words; Claude keeps its Diff pair, which flies in when an answer arrives, and a GitHub author keeps a picture.
-  item.append('avatarUrl' in entry || author === 'Claude' ? avatar(entry, author) : el('span', 'who', author), main);
+  item.append(avatar(entry, author), main);
   if ('avatarUrl' in entry && thread?.source === 'github') {
     const place: CommentPlace = {
       kind: 'reviewComment',
@@ -127,12 +126,12 @@ export function strip<K extends keyof HTMLElementTagNameMap>(tag: K, kind: Threa
   return node;
 }
 
-/** A thread's one-line head: its title, then who can see it and its status as text, such as "Local · answered". Only a thread about a whole file or PR, or one outside the diff's lines, names its place. */
+/** A thread's one-line head: its title on the left, its place and its status as text on the right, such as "Local · answered". Only a thread about a whole file or PR, or one outside the diff's lines, names its place. */
 function threadHead(thread: Thread, note: string, status: readonly string[], place: string, title?: string): HTMLElement {
   const node = el('summary', 'strip');
   const source = el('span', 'source', [thread.source === 'github' ? 'GitHub' : kindLabels[threadKind(thread)], ...status.map((part) => part.toLowerCase())].join(' · '));
   source.title = note;
-  node.append(...title === undefined ? [] : [el('span', 'title', title)], source, el('span', 'gap'), el('span', 'muted at' + (thread.scope === undefined ? ' line' : ''), place));
+  node.append(...title === undefined ? [] : [el('span', 'title', title)], el('span', 'gap'), el('span', 'muted at' + (thread.scope === undefined ? ' line' : ''), place), source);
   return node;
 }
 
@@ -165,8 +164,7 @@ function drawThread(thread: Thread, chapter: boolean): HTMLElement {
   box.addEventListener('mouseleave', () => { hoverSpan(undefined); });
   summary.addEventListener('click', () => { if (box.open) keepInView(box, summary); });
   if (finding !== undefined) {
-    summary.querySelector('.source')?.after(...agentTags(finding.reviewers));
-    summary.querySelector('.gap')?.after(...findingMarks(finding));
+    summary.querySelector('.gap')?.after(...agentTags(finding.reviewers), ...findingMarks(finding));
   }
   summary.hidden = chapter;
   box.append(summary);
@@ -297,14 +295,14 @@ function drawThread(thread: Thread, chapter: boolean): HTMLElement {
     return box;
   }
   actions.classList.add('rest');
-  if (!thread.resolved) actions.append(button('Reply', () => { replies.set(thread.id, ''); ui.focusNext = key; save(); redrawThread(thread); }, 'quiet main reply'));
+  const more = threadMenu(thread);
+  if (more) actions.append(more);
   actions.append(button(thread.resolved ? 'Reopen' : 'Resolve', () => {
     // A jump to the thread pins it open; resolving should still fold it.
     if (!thread.resolved) threadOpen.delete(thread.id);
     post({ action: github ? 'github-resolve' : 'resolve', id: thread.id, resolved: !thread.resolved });
-  }, 'quiet resolve'));
-  const more = threadMenu(thread);
-  if (more) actions.append(more);
+  }, 'resolve'));
+  if (!thread.resolved) actions.append(button('Reply', () => { replies.set(thread.id, ''); ui.focusNext = key; save(); redrawThread(thread); }, 'reply'));
   box.append(actions);
   return box;
 }
