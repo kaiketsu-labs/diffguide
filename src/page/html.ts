@@ -195,7 +195,7 @@ td.drag-sel,td.sel{box-shadow:inset 0 0 0 999px var(--brand-soft)}
 td.sel-start{box-shadow:inset 2px 0 0 var(--brand-line),inset 0 0 0 999px var(--brand-soft)}
 tr.inline>td{padding:var(--space-6) var(--space-12) var(--space-8) 10px}
 .thread{--accent:var(--agent);--tint:var(--agent-soft);max-width:860px;box-sizing:border-box;padding:0 var(--space-12) var(--space-12);border:1px solid var(--line-strong);border-radius:var(--radius-md);overflow:clip;background:var(--surface-raised);font:var(--text-13)/var(--line-20) var(--font-ui)}
-.thread.github{--accent:var(--github);--tint:var(--github-soft)}.thread.pending,.thread.draft{border:1px dashed var(--accent)}
+.thread.github{--accent:var(--github);--tint:var(--github-soft)}
 .thread+.thread{margin-top:var(--space-6)}
 .thread .thread{max-width:none;margin-top:var(--space-8)}.thread .thread>summary.strip{position:static}.strip .title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;color:var(--ink)}
 .thread>summary,.thread>.strip{display:flex;align-items:center;gap:var(--space-8);flex-wrap:wrap;margin:0 calc(-1 * var(--space-12));padding:var(--space-4) var(--space-12);font-size:var(--text-12);line-height:var(--line-18);background:var(--tint);border-bottom:1px solid var(--line-strong)}
@@ -343,20 +343,17 @@ tr.annotation td{padding:var(--space-4) 10px}.annotation-box{display:flex;gap:va
 .claude-head{display:flex;align-items:center;gap:var(--space-6);min-width:0;min-height:var(--line-26)}.claude-head .gap{flex:1}.claude-head b{font-size:var(--text-13)}.claude-head #claude{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#claude-orb{display:inline-flex}#claude-orb svg{width:14px;height:14px;color:var(--agent)}
 .claude-actions .gap{flex:1}.claude-actions{row-gap:var(--space-6)}
 .answers-head{margin-top:var(--space-4);font-size:var(--text-11);letter-spacing:.04em;text-transform:uppercase;color:var(--ink-muted)}.answer-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:var(--space-8);width:100%;min-height:var(--line-26);padding:0 var(--space-6);border:0;color:var(--ink);background:none;font:inherit;text-align:left;cursor:pointer}.answer-row:hover{filter:none;background:var(--agent-soft)}.answer-row:focus-visible{outline:1px solid var(--focus);outline-offset:-1px}.answer-row .text{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-/* A thread in the code: a line on its left, its title and status as text, no boxes. Review cards keep their own look. */
-details.thread:not(.review-card){--accent:var(--ink-muted);margin:0 0 0 calc(var(--space-32) * 3);padding:var(--space-2) 0 var(--space-4) var(--space-12);border:0;border-left:2px solid var(--accent);border-radius:0;background:none;overflow:visible}
+/* A thread card in the code and its forms: one raised surface with a plain header, one tinted row per message and the actions at the foot. Review cards keep their own look. */
+details.thread:not(.review-card),.thread.draft{--accent:var(--ink-muted);max-width:none}details.thread:not(.review-card){overflow:visible}
 details.thread.analysis:not(.review-card),details.thread.review:not(.review-card){--accent:var(--agent)}
-details.thread:not(.review-card) .msg-text{max-width:760px}details.thread:not(.review-card) .msg-tools{opacity:0}details.thread:not(.review-card) .msg:is(:hover,:focus-within) .msg-tools{opacity:1}
-details.thread:not(.review-card)>summary.strip{position:static;flex-wrap:nowrap;gap:var(--space-8);min-height:var(--line-22);margin:0;padding:0;border:0;background:none}
-details.thread:not(.review-card)>summary.strip .title{flex:0 1 auto}details.thread:not(.review-card)>summary.strip .source{flex:none;font-weight:400;color:var(--ink-muted);white-space:nowrap}details.thread:not(.review-card)>summary.strip .gap{flex:1}
-details.thread:not(.review-card)>summary.strip .at{flex:none;white-space:nowrap}details.thread:not(.review-card)>summary.strip .at.line{display:none}.outside details.thread:not(.review-card)>summary.strip .at.line{display:inline}.outside details.thread:not(.review-card)>summary.strip .at.line:empty{display:none}
-details.thread:not(.review-card):not([open]){padding-bottom:var(--space-2);border-left-color:transparent}details.thread:not(.review-card):not([open])>summary.strip .title{font-weight:400;color:var(--ink-muted)}
-details.thread:not(.review-card) .msg{grid-template-columns:calc(var(--space-24) * 2) minmax(0,1fr);margin-top:var(--space-4);padding:0;border:0;border-radius:0;background:none}details.thread:not(.review-card) .msg:has(>.avatar:not(.orb-avatar)){grid-template-columns:20px minmax(0,1fr);margin-top:var(--space-8)}
-details.thread:not(.review-card) .msg .who{font-size:var(--text-12);line-height:var(--line-20);color:var(--ink-muted);white-space:nowrap}
+details.thread:not(.review-card)>summary.strip,.thread.draft>.strip{position:static;flex-wrap:nowrap;background:none}
+.thread>summary.strip .title,.thread.draft>.strip .title{flex:0 1 auto}.thread>summary.strip .source{flex:none;font-weight:400;color:var(--ink-muted);white-space:nowrap}.thread>summary.strip .gap,.thread.draft>.strip .gap{flex:1}
+.thread>summary.strip .at{flex:none;white-space:nowrap}.thread>summary.strip .at.line{display:none}.outside .thread>summary.strip .at.line{display:inline}.outside .thread>summary.strip .at.line:empty{display:none}
+details.thread:not(.review-card):not([open])>summary.strip .title{font-weight:400;color:var(--ink-muted)}
 details.thread:not(.review-card) .chip.intent{height:auto;padding:0;background:none;color:var(--ink-muted)}details.thread:not(.review-card) .chip.intent svg{display:none}
-details.thread:not(.review-card) .actions.rest{justify-content:flex-start;gap:var(--space-2);margin:var(--space-4) 0 0 calc(-1 * var(--space-6))}details.thread:not(.review-card) .actions.rest button{min-height:var(--line-22);padding:0 var(--space-6);font-size:var(--text-12)}details.thread:not(.review-card) .actions.rest button.main{color:var(--ink)}
+details.thread:not(.review-card) .actions.rest{justify-content:flex-end;gap:var(--space-6)}details.thread:not(.review-card) .actions.rest button:not(.quiet){border-color:var(--line-strong)}details.thread:not(.review-card)[open]{padding-bottom:var(--space-8)}
 td.num.cited{position:relative}td.num.cited::before{content:'';position:absolute;left:var(--space-8);top:calc(.8em - 3px);width:6px;height:6px;border-radius:50%;background:var(--agent)}
-.toolbar-menu.thread-menu{top:calc(100% + var(--space-4));left:0;right:auto;min-width:200px}.toolbar-menu.thread-menu.up{top:auto;bottom:calc(100% + var(--space-4))}
+.toolbar-menu.thread-menu{top:calc(100% + var(--space-4));left:auto;right:0;min-width:200px}.toolbar-menu.thread-menu.up{top:auto;bottom:calc(100% + var(--space-4))}
 </style></head><body${state.localMode ? ' class="local"' : ''}>
 <div id="files-bar"><div id="head" class="row head"><span class="title-row"><span id="number"></span><h1 id="title"></h1><button id="edit-title" class="icon-button" data-pr-action data-tip="Edit title" aria-label="Edit title" hidden>${icons.edit}</button></span><span id="byline" class="row muted byline"></span><span id="facts" class="muted facts"></span><span id="head-gap" class="gap"></span><span class="toolbar">
 <span id="pr-state" class="verdict pr-state pr-only" hidden></span>

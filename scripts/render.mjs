@@ -154,6 +154,18 @@ async function renderScene(name) {
       const [a, b] = await page.evaluate(([x, y, property]) => [x, y].map((s) => { const found = document.querySelector(s); return found ? getComputedStyle(found).getPropertyValue(property) : undefined; }), step.same);
       if (a === undefined || a !== b) errors.push(`expected ${step.same[0]} and ${step.same[1]} to share ${step.same[2]}, got ${a} and ${b}`);
     }
+    if (step.differs) {
+      const [a, b] = await page.evaluate(([x, y, property]) => [x, y].map((s) => { const found = document.querySelector(s); return found ? getComputedStyle(found).getPropertyValue(property) : undefined; }), step.differs);
+      if (a === undefined || b === undefined || a === b) errors.push(`expected ${step.differs[0]} and ${step.differs[1]} to differ in ${step.differs[2]}, got ${a} and ${b}`);
+    }
+    if (step.apart) {
+      const gaps = await page.evaluate(([selector]) => { const rects = [...document.querySelectorAll(selector)].filter((node) => node.getClientRects().length).map((node) => node.getBoundingClientRect()); return rects.slice(1).map((rect, index) => rect.top - rects[index].bottom); }, step.apart);
+      if (gaps.length === 0 || gaps.some((gap) => gap < step.apart[1])) errors.push(`expected ${step.apart[0]} to be at least two rows, each ${step.apart[1]} px below the one before, got gaps [${gaps.join(', ')}]`);
+    }
+    if (step.single) {
+      const worst = await page.evaluate(([rows, filled]) => Math.max(0, ...[...document.querySelectorAll(rows)].filter((row) => row.getClientRects().length).map((row) => [...row.querySelectorAll(filled)].length)), step.single);
+      if (worst > 1) errors.push(`expected at most one ${step.single[1]} in a ${step.single[0]} row, got ${worst}`);
+    }
     if (step.tallest) {
       const height = await page.evaluate((s) => document.querySelector(s)?.getBoundingClientRect().height, step.tallest[0]);
       if (height === undefined || height > step.tallest[1]) errors.push(`expected ${step.tallest[0]} at most ${step.tallest[1]} px tall, got ${height}`);

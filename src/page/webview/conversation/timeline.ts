@@ -126,7 +126,7 @@ function commentAskBox(comment: ConversationComment, place: CommentPlace): HTMLE
   const key = 'comment-ask:' + comment.id;
   const box = el('div', 'thread draft');
   const head = el('div', 'strip');
-  head.append(el('span', 'source', 'New comment'), el('span', 'gap'), el('span', 'muted', 'Whole PR'));
+  head.append(el('span', 'title', 'New comment'), el('span', 'gap'), el('span', 'muted', 'Whole PR'));
   const cancel = (): void => { commentAsks.delete(comment.id); place.redraw(); };
   const busySending = sending.has(key);
   const send = (intent: Intent): void => {

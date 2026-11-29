@@ -5,7 +5,7 @@ import { githubField } from '../conversation/mentions.js';
 import { $, agentButton, button, el, titled } from '../dom.js';
 import { markViewed, selectedReadIds, unmarkRead } from '../files/marks.js';
 import { renderFiles } from '../files/render.js';
-import { range, selectedText } from '../files/selection.js';
+import { selectedText } from '../files/selection.js';
 import { collapsed, prefs, received, save, ui } from '../state.js';
 import { post } from '../transport.js';
 import type { Composer, FileComposer, Intent } from '../types.js';
@@ -38,8 +38,7 @@ export function composerBox(draft: Composer): HTMLElement {
     option.setAttribute('aria-pressed', String(on));
     toggle.append(option);
   }
-  const lines = el('span', 'muted', (draft.side === 'old' ? 'Base · ' : '') + range(draft.start, draft.end));
-  head.append(el('span', 'source', 'New comment'), toggle, lines);
+  head.append(el('span', 'title', 'New comment'), toggle);
   box.append(head);
   const cancel = (): void => { prefs.composer = undefined; save(); renderFiles([draft.path]); };
   const send = (pending: boolean, intent: Intent = 'ask'): void => {
@@ -105,8 +104,9 @@ export function composerBox(draft: Composer): HTMLElement {
       renderFiles([draft.path]);
     }, 'quiet small');
     suggest.title = 'Start a suggestion from these lines. On GitHub it becomes a change the author can commit.';
-    lines.before(suggest);
+    head.append(suggest);
   }
+  head.append(el('span', 'gap'));
   if (received.diffRange.kind === 'all') head.append(read);
   box.append(area, row);
   return box;
@@ -135,7 +135,7 @@ export function fileComposerBox(draft: FileComposer): HTMLElement {
     option.setAttribute('aria-pressed', String(draft.target === value || (!draft.target && value === 'claude')));
     toggle.append(option);
   }
-  head.append(el('span', 'source', 'New comment'), toggle, el('span', 'gap'), el('span', 'muted', 'Whole file'));
+  head.append(el('span', 'title', 'New comment'), toggle, el('span', 'gap'), el('span', 'muted', 'Whole file'));
   const cancel = (): void => { prefs.fileComposer = undefined; save(); renderFiles([draft.path]); };
   const busySending = sending.has('file-composer');
   const send = (intent: Intent, pending = true): void => {
