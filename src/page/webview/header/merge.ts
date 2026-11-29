@@ -27,13 +27,18 @@ export function mergeReady(state: OverviewState): boolean {
     && !details.checks.some((check) => check.state === 'failure') && !details.reviewers.some((reviewer) => reviewer.state === 'changes');
 }
 
-/** The header's Merge button for the author of a PR that can merge, and which button of the row is filled: Merge when the PR is ready, else Finish review. */
+/** The header's Merge button, only for the author of a PR that is ready, and then the one filled button of the row; otherwise Finish review is filled and merging stays in the status menu. */
 export function renderMergeHead(state: OverviewState): void {
-  const head = $('merge-head');
-  head.hidden = !(state.details?.viewerIsAuthor === true && mergeable(state));
-  const ready = !head.hidden && mergeReady(state);
-  head.classList.toggle('primary', ready);
+  const ready = mergeReady(state);
+  $('merge-head').hidden = !ready;
+  $('merge-head').classList.toggle('primary', ready);
   $('finish-review').classList.toggle('primary', !ready);
+}
+
+/** Fade the checks list's bottom edge while more rows wait below it, so a row cut by the scroll edge reads as a scroll hint. */
+export function fadeChecks(): void {
+  const list = $('checks');
+  list.classList.toggle('more', list.scrollTop + list.clientHeight < list.scrollHeight - 1);
 }
 
 /** Show or hide the merge menu; the header's Merge button opens it with the commit fields already out. */
@@ -42,6 +47,7 @@ export function toggleMergeMenu(startMerge = false): void {
   if (!menu.hidden) { closeMergeMenu(); return; }
   menu.hidden = false;
   $('status-button').setAttribute('aria-expanded', 'true');
+  fadeChecks();
   if (startMerge) openMergeForm(false);
   else $('status-button').focus();
 }

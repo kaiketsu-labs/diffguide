@@ -8,7 +8,7 @@ import { render } from '../render.js';
 import { received, ui } from '../state.js';
 import { changePullRequest } from '../status.js';
 import { post } from '../transport.js';
-import { closeMergeForm, drawMergeButtons, mergeChecklist, methodLabels } from './merge.js';
+import { closeMergeForm, drawMergeButtons, fadeChecks, mergeChecklist, methodLabels } from './merge.js';
 
 
 /** Your open PR from the local page's branch; clicking turns this tab into its review page. */
@@ -112,6 +112,7 @@ export function renderState(details: ChangeRequestDetails): void {
   if (!details.open && details.canEdit && merge?.headDeleted === true) add('Restore branch', { action: 'restore-branch' }, '');
   if (details.merged && details.canEdit) add('Revert', { action: 'revert' }, '', 'Open a PR that reverts ' + number + '? GitHub creates a branch with a revert commit.');
   $('state-actions').replaceChildren(...ui.asking?.key === 'state' ? [askRow(ui.asking)] : actions);
+  if (!$('merge-menu').hidden) fadeChecks();
 }
 
 /** The merge status button: a colored dot and the one thing that matters most; `who` lists the rest on hover. */

@@ -375,8 +375,11 @@ const headerMergeScene = (width: number): Scene => scene(readyMerge, [
   { click: '.method-menu .picker-row:has-text("Create a merge commit")', absent: '.method-menu' }, { expect: '#merge', text: 'Confirm merge' },
   { press: 'Escape' }, { press: 'Escape', absent: '#merge-menu:visible' }, { click: '#merge-head', expect: '#merge-menu:visible' }, { click: '#merge-head', absent: '#merge-menu:visible' },
 ], { width, height: 700, saved: { view: 'overview' } });
+/** A PR that is blocked or failing shows no Merge in the header: Finish review stays the one filled button and merging waits in the status menu. */
 const headerNotReadyScene = (width: number): Scene => scene(failingOne, [
-  ...oneFilled('#finish-review', '#merge-head', width, 'author-not-ready')
+  { expect: '#finish-review:visible.primary' }, { absent: '#merge-head:visible' }, { expect: '#head .toolbar button.primary:visible', count: 1 }, { tallest: ['#finish-review', 30] }, { level: ['#title', '#finish-review'] },
+  { after: ['#finish-review', '#claude-chip'] }, { after: ['#head .toolbar', '#title'] }, { shot: `header-author-not-ready-${width}.png` },
+  { click: '#status-button', expect: '#merge-menu #merge:visible' }, { absent: '#merge-head:visible' }, { press: 'Escape' },
 ], { width, height: 500, saved: { view: 'overview' } });
 const pageMenuScene = (width: number): Scene => scene(readyMerge, [
   { click: '#page-menu-button', expect: '#page-menu #draft', text: 'Convert to draft' }, { expect: '#page-menu #close-pr', text: 'Close pull request' }, { inside: ['#page-menu', 'body'] }, { tallest: ['#page-menu #close-pr', 28] }, { inside: ['#page-menu #close-pr', '#page-menu'] }, { shot: `page-menu-${width}.png` },
@@ -390,8 +393,8 @@ const shortWindowScene = (width: number): Scene => scene(readyMerge, [
   { press: 'Escape', absent: '#merge-menu:visible' },
 ], { width, height: 480, saved: { view: 'overview' } });
 const mergeScenes: Record<string, Scene> = Object.fromEntries(widths.flatMap((width) => [
-  [`merge-menu-failing-${width}`, mergeMenuScene(failingMerge, '2 checks failing', width, [{ expect: '#merge-menu #checks li', count: 14 }, { tallest: ['#merge-menu #checks', 180] }, { expect: '#merge-menu #merge-status li', text: 'Review required' }])],
-  [`merge-menu-blocked-${width}`, mergeMenuScene(blockedMerge, 'Review required', width, [{ expect: '#merge-menu #merge-status li:has-text("Review required")' }])],
+  [`merge-menu-failing-${width}`, mergeMenuScene(failingMerge, '2 checks failing', width, [{ absent: '#merge-head:visible' }, { expect: '#finish-review.primary' }, { expect: '#merge-menu #checks.more' }, { scrollTo: '#merge-menu #checks li:last-child', wait: 400 }, { absent: '#merge-menu #checks.more' }, { expect: '#merge-menu #checks li', count: 14 }, { tallest: ['#merge-menu #checks', 180] }, { expect: '#merge-menu #merge-status li', text: 'Review required' }])],
+  [`merge-menu-blocked-${width}`, mergeMenuScene(blockedMerge, 'Review required', width, [{ absent: '#merge-head:visible' }, { expect: '#finish-review.primary' }, { expect: '#merge-menu #merge-status li:has-text("Review required")' }])],
   [`merge-menu-ready-${width}`, mergeMenuScene(readyMerge, 'Approved', width, [{ expect: '#merge-menu #merge-status li:has-text("Approved")' }])],
   [`header-merge-${width}`, headerMergeScene(width)],
   [`header-merge-not-ready-${width}`, headerNotReadyScene(width)],
@@ -401,13 +404,14 @@ const mergeScenes: Record<string, Scene> = Object.fromEntries(widths.flatMap((wi
 const mergeCheckScenes: Record<string, Scene> = {
   'merge-status-states': scene(pullRequest, [
     { expect: '#status-button', text: 'Pre-commit failing' }, { expect: '#status-button[data-tone=bad]' }, { expect: '#status-button[title="Pre-commit is failing. Approved by alice"]' },
-    { send: { state: failingMerge }, expect: '#status-button', text: '2 checks failing' },
+    { absent: '#merge-head:visible' }, { send: { state: failingMerge }, expect: '#status-button', text: '2 checks failing' }, { absent: '#merge-head:visible' },
     { send: { state: failingOne }, expect: '#status-button', text: 'e2e / chromium failing' },
     { send: { state: withMerge({ checks: checksWith({}), reviewers: [{ name: 'bob', state: 'changes' }] }, { state: 'unstable' }) }, expect: '#status-button[data-tone=bad]', text: 'Changes requested' },
     { send: { state: withMerge({ checks: checksWith({}), mergeable: 'no' }, { state: 'dirty' }) }, expect: '#status-button[data-tone=bad]', text: 'Conflicts' },
     { send: { state: blockedMerge }, expect: '#status-button[data-tone=wait]', text: 'Review required' },
     { send: { state: withMerge({ checks: checksWith({ lint: 'pending' }), reviewers: [] }, { state: 'unstable' }) }, expect: '#status-button[data-tone=wait]', text: 'Checks running' },
-    { send: { state: readyMerge }, expect: '#status-button[data-tone=ok]', text: 'Approved' },
+    { send: { state: readyMerge }, expect: '#status-button[data-tone=ok]', text: 'Approved' }, { expect: '#merge-head:visible.primary' },
+    { send: { state: blockedMerge }, absent: '#merge-head:visible' }, { send: { state: readyMerge }, expect: '#merge-head:visible' },
     { send: { state: withMerge({ checks: checksWith({}), reviewers: [] }, { state: 'clean' }) }, expect: '#status-button[data-tone=ok]', text: 'Ready to merge' },
     { send: { state: withMerge({ draft: true }, {}) }, expect: '#status-button', text: 'Draft' }, { absent: '#merge-head:visible' },
     { send: { state: withMerge({ open: false, merged: true }, {}) }, expect: '#status-button[data-tone=merged]', text: 'Merged' }, { absent: '#merge-head:visible' }, { absent: '#bar-review:visible' },
@@ -466,10 +470,11 @@ const conversationChecks = (width: number): Step[] => [
   { css: ['#conversation', '', 'border-top-width', '0px'] }, { css: ['.desc', '', 'border-top-width', '0px'] }, { css: ['.rail', '', 'border-top-width', '0px'] }, { css: ['.rail section', '', 'border-top-width', '0px'] },
   { expect: '.review-comments .card-thread', count: 9 }, { css: ['.review-comments .card-thread', '', 'border-left-width', '0px'] }, { tallest: ['.review-comments .card-thread', 26] }, { inside: ['.review-comments .card-thread .where', '.review-comments .card-thread'] },
   { expect: `${timelineComment} .reaction[aria-pressed]`, count: 2 }, { absent: '.timeline-item .reaction.add' }, { css: [`${timelineComment} .msg-tools`, '', 'opacity', '0'] },
-  { css: ['.desc .hover-tools', '', 'opacity', '0'] }, { expect: '#description-reactions .reaction', count: 1 }, { hover: '.desc #body' }, { css: ['.desc .hover-tools', '', 'opacity', '1'] }, { expect: '#description-react .add-reaction' },
+  { css: ['.desc .hover-tools', '', 'opacity', '0'] }, { expect: '#description-reactions .reaction', count: 1 }, { hover: '.desc #body' }, { css: ['.desc .hover-tools', '', 'opacity', '1'] }, { expect: '#description-react .add-reaction' }, { hover: '#tabs-row .gap' }, { css: ['.desc .hover-tools', '', 'opacity', '0'] }, { focus: '#edit-body' }, { css: ['.desc .hover-tools', '', 'opacity', '1'] }, { focus: '#tab-conversation' }, { css: ['.desc .hover-tools', '', 'opacity', '0'] },
   { tallest: ['#reviewers li:nth-child(2)', 30] }, { inside: ['#reviewers li:nth-child(2) .muted', '#reviewers li:nth-child(2)'] },
   { expect: '#details-box > summary #details-summary', text: 'octo, carol' }, { baseline: ['#details-label', '#details-summary'] }, { level: ['#details-label', '#details-summary'] }, { tallest: ['#details-box > summary', 24] },
   ...width > 760 ? [{ after: ['.rail', '.main-col'] } as Step] : [{ below: ['.rail', '#conversation'] } as Step],
+  { absent: '.field-tabs' }, { absent: '#conversation-form .seg' }, { expect: '#conversation-form .field-preview', text: 'Preview' }, { tallest: ['#conversation-form .field-preview', 26] }, { flush: ['#conversation-form .field-preview', '#conversation-form textarea', 12] }, { inside: ['#conversation-form .field-preview', '#conversation-form .field'] },
   { noScroll: true }, { scroll: 0, shot: `conversation-${width}.png`, full: true },
   { scrollTo: '.review-comments', shot: `conversation-review-${width}.png` },
   { center: timelineComment }, { hover: `${timelineComment} .msg-main` }, { css: [`${timelineComment} .msg-tools`, '', 'opacity', '1'] }, { expect: `${timelineComment} .add-reaction` }, { tallest: [`${timelineComment} .add-reaction`, 26] }, { shot: `conversation-hover-${width}.png` },
@@ -478,6 +483,10 @@ const conversationChecks = (width: number): Step[] => [
   { center: '#comment-k2' }, { focus: `#comment-k2 .msg-tools button` }, { css: ['#comment-k2 .msg-tools', '', 'opacity', '1'] }, { shot: `conversation-focus-${width}.png` },
   { click: '#details-box > summary', expect: '#details-box[open]' }, { expect: '#details-box #labels .label', count: 2 }, { baseline: ['#details-label', '#details-summary'] }, { scrollTo: '.rail', shot: `conversation-details-${width}.png` },
   { click: '#details-box > summary', absent: '#details-box[open]' }, { scrollTo: '#tabs-row', shot: `conversation-rail-${width}.png` },
+  { scrollTo: '#conversation-form' }, { fill: ['#conversation-form textarea', 'Looks **good** to me'], shot: `conversation-comment-${width}.png` },
+  { press: 'ControlOrMeta+Shift+V', expect: '#conversation-form .md-preview' }, { expect: '#conversation-form .field-preview[aria-pressed=true]' }, { absent: '#conversation-form textarea' }, { shot: `conversation-preview-${width}.png` },
+  { press: 'ControlOrMeta+Shift+V', expect: '#conversation-form textarea' }, { value: ['#conversation-form textarea', 'Looks **good** to me'] }, { absent: '#conversation-form .md-preview' },
+  { click: '#conversation-form .field-preview', expect: '#conversation-form .md-preview' }, { click: '#conversation-form .field-preview', absent: '#conversation-form .md-preview' },
 ];
 const conversationScene = (width: number): Scene => scene(conversationState, conversationChecks(width), { width, height: 900, saved: { view: 'overview' } });
 const conversationScenes: Record<string, Scene> = Object.fromEntries(widths.map((width) => [`conversation-${width}`, conversationScene(width)]));
@@ -895,7 +904,7 @@ export const scenes: Readonly<Record<string, Scene>> = {
   ], { saved: { view: 'code', order: 'guide' } }),
   working: scene(working, [{ shot: 'working.png' }], { saved: { view: 'files' } }),
   // A long step shortens the chip, which stays beside Finish review.
-  'working-long-step': scene({ ...working, claude: { ...working.claude, text: 'Running sed -n 225,236p src/service/classification/classifier.py' } }, [{ next: ['#merge-head', '#claude-chip', 12] }, { next: ['#bar-review', '#merge-head', 12], shot: 'working-long-step.png' }], { saved: { view: 'files' }, width: 1200 }),
+  'working-long-step': scene({ ...working, claude: { ...working.claude, text: 'Running sed -n 225,236p src/service/classification/classifier.py' } }, [{ next: ['#bar-review', '#claude-chip', 12], shot: 'working-long-step.png' }], { saved: { view: 'files' }, width: 1200 }),
   // Claude sits in one chip in the header, which stays in view while you scroll; its menu holds the live steps, Review, Stop, Open in terminal and new answers.
   claude: scene(claudeIdle, [
     { expect: '#head #claude-chip .chip-text', text: 'Claude' }, { absent: '#claude-chip .chip-text:has-text("Idle")' }, { expect: '#claude', text: 'Idle' }, { absent: '#claude:has-text("Claude")' }, { level: ['#claude-chip', '#finish-review'] }, { absent: '#claude-menu:visible' }, { absent: '#column-toggle' }, { absent: '#claude-col' },
@@ -941,6 +950,10 @@ export const scenes: Readonly<Record<string, Scene>> = {
     // A long step shortens the chip instead of breaking the row.
     { send: { state: working }, stay: '#code-bar', level: ['#title', '#claude-chip'] }, { level: ['#title', '#finish-review'] },
     { tallest: ['#finish-review', 26] }, { tallest: ['#claude-chip', 26] }, { after: ['#claude-chip', '#title'], shot: 'narrow-working.png' }], { saved: { view: 'files' }, width: 700, height: 900 }),
+  // The author's ready PR has Merge too: a long Claude step must shorten its chip instead of breaking the row.
+  'narrow-ready': scene({ ...readyMerge, claude: working.claude }, [
+    { expect: '#merge-head:visible.primary' }, { level: ['#title', '#finish-review'] }, { level: ['#title', '#merge-head'] }, { level: ['#title', '#claude-chip'] }, { tallest: ['#merge-head', 26] }, { after: ['#merge-head', '#claude-chip'] }, { after: ['#finish-review', '#merge-head'], shot: 'narrow-ready.png' },
+  ], { saved: { view: 'files' }, width: 700, height: 600 }),
   'find-narrow': scene(pullRequest, [
     { send: { find: true }, expect: '#find-box:visible' }, { fill: ['#find-input', 'compute(1);'], wait: 400 },
     { after: ['#find-box', '#tab-conversation'] }, { after: ['#reviewed', '#find-box'] }, { after: ['#bar-review', '#claude-anchor'] }, { inside: ['#find-box', '#find-box'] }, { tallest: ['#files-bar', 140], shot: 'find-narrow.png' },

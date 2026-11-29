@@ -420,7 +420,7 @@ const scenarios = [
     },
   },
   {
-    name: 'merge from the header',
+    name: 'merge from the status menu',
     async run(workbench, step) {
       // The terminal of the earlier scenario would cover the merge menu's lower half.
       await palette(workbench, 'View: Close Panel');
@@ -428,7 +428,9 @@ const scenarios = [
       await workbench.locator('.monaco-list-row[aria-label*="feat(export): stream notes"]').first().click();
       const page = await reviewPage(workbench, 'text=stream notes as newline-delimited JSON');
       await page.click('#tab-conversation');
-      await page.waitForSelector('#merge-head:visible', { timeout: 30_000 });
+      await page.waitForSelector('#finish-review:visible', { timeout: 30_000 });
+      // The demo PR has a failing check and a missing approval, so it is not ready and Merge stays in the status menu.
+      if (await page.isVisible('#merge-head')) throw new Error('The header offers Merge for a PR that is not ready');
       if (await page.locator('#head .toolbar button.primary:visible').count() !== 1) throw new Error('The header has no single filled button');
       await page.click('#pick-reviewers');
       await page.locator('.picker-row', { hasText: 'bob' }).click();
@@ -436,7 +438,8 @@ const scenarios = [
       await page.locator('#reviewers li', { hasText: 'bob' }).locator('text=Review requested').waitFor({ timeout: 10_000 });
       step('Requesting bob as a reviewer showed him as requested in the demo forge');
 
-      await page.click('#merge-head');
+      await page.click('#status-button');
+      await page.click('#merge');
       await page.waitForSelector('#merge-menu #merge-form:visible', { timeout: 5_000 });
       await page.locator('#merge', { hasText: 'Confirm merge' }).waitFor({ timeout: 5_000 });
       await workbench.screenshot({ path: join(out, 'pr-merge-confirm.png') });
@@ -447,7 +450,7 @@ const scenarios = [
       await page.waitForSelector('#merge-menu', { state: 'hidden', timeout: 5_000 });
       await page.locator('#timeline', { hasText: 'merged this pull request' }).waitFor({ timeout: 10_000 });
       await workbench.screenshot({ path: join(out, 'pr-merged.png') });
-      step('Merge from the header confirmed in place, closed the menu and showed the PR as Merged with a timeline event');
+      step('Merge from the status menu confirmed in place, closed the menu and showed the PR as Merged with a timeline event');
     },
   },
   {
