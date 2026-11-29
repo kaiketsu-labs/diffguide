@@ -112,7 +112,7 @@ function select(next: number, reveal: boolean): void {
       const fold = element?.closest('[hidden="until-found"]');
       if (fold) { fold.dispatchEvent(new Event('beforematch')); fold.removeAttribute('hidden'); }
       const bounds = range.getBoundingClientRect();
-      const top = Math.max(0, $('files-bar').getBoundingClientRect().bottom, $('code-bar').getBoundingClientRect().bottom);
+      const top = Math.max(0, $('files-bar').getBoundingClientRect().bottom);
       if (bounds.top < top || bounds.bottom > window.innerHeight) element?.scrollIntoView({ block: 'center' });
     }
   }

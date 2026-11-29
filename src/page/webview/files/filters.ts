@@ -98,12 +98,32 @@ function foldAll(): void {
   renderFiles();
 }
 
-/** Display settings you set once: whitespace, folders and where comments show. */
+/** The Unified and Split choice, a segmented row; it keeps the menu open and redraws the diffs. */
+function layoutRow(): HTMLElement {
+  const row = el('div', 'seg layout-seg');
+  row.setAttribute('role', 'group');
+  row.setAttribute('aria-label', 'Diff layout');
+  const choices = (['unified', 'split'] as const).map((name) => {
+    const choice = button(name === 'unified' ? 'Unified' : 'Split', () => {
+      prefs.layout = name;
+      save();
+      for (const other of choices) other.setAttribute('aria-pressed', String(other === choice));
+      renderFiles();
+    });
+    choice.setAttribute('aria-pressed', String(prefs.layout === name));
+    return choice;
+  });
+  row.append(...choices);
+  return row;
+}
+
+/** Display settings you set once: layout, whitespace, folders and where comments show. */
 export function openViewMenu(): void {
   drawPendingDiffs();
   const commentsOpen = document.querySelector('details.thread[open]') !== null;
   const notes = (received.current?.threads ?? []).filter((thread) => thread.origin === 'analysis' && (prefs.showArchived || !isArchived(thread))).length;
   const rows = [
+    layoutRow(),
     ...!guided() ? [menuRow(['Hide whitespace changes'], prefs.whitespace, (on) => { closeToolbarMenu(); requestFiles(received.diffRange, on); }, false, icons.whitespace)] : [],
     ...!guided() ? [menuRow(['Group files by folder'], prefs.folders, (on) => { prefs.folders = on; save(); renderFiles(); }, false, icons.tree)] : [],
     ...!guided() ? [menuRow(['All files', el('span', 'muted', 'Show unchanged files too')], prefs.allFiles, (on) => { prefs.allFiles = on; save(); renderFiles(); }, false, icons.file)] : [],

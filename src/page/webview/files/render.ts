@@ -71,11 +71,11 @@ function drawDiffsOnScreen(): void {
 
 /** Redraw the file list; given paths, or 'state' for files whose state changed, redraw only those boxes when the rest are on the page. */
 export function renderFiles(only?: readonly (string | undefined)[] | 'state'): void {
-  for (const name of ['unified', 'split'] as const) $(name).setAttribute('aria-pressed', String(prefs.layout === name));
   const tab = prefs.view === 'overview' ? 'conversation' : guided() ? 'guide' : 'files';
   for (const name of ['guide', 'files', 'conversation'] as const) $('tab-' + name).setAttribute('aria-selected', String(tab === name));
   $('panel-overview').hidden = prefs.view !== 'overview';
   $('panel-files').hidden = prefs.view === 'overview';
+  $('diff-controls').hidden = prefs.view === 'overview';
   showCodeTab();
   renderRangeControls();
   if (!received.files || prefs.view === 'overview') return;

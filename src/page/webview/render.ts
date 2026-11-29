@@ -34,7 +34,7 @@ export function onShortcut(event: KeyboardEvent): void {
   if (event.metaKey || event.ctrlKey || event.altKey) return;
   const target = event.target;
   if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement || (target instanceof HTMLElement && target.isContentEditable)) return;
-  const top = (prefs.view === 'code' ? $('code-bar') : $('files-bar')).getBoundingClientRect().bottom + 4;
+  const top = $('files-bar').getBoundingClientRect().bottom + 4;
   const step = (selector: string, forward: boolean): void => {
     const nodes = [...document.querySelectorAll<HTMLElement>(selector)];
     const index = nodes.findIndex((node) => node.getBoundingClientRect().top > top + 1);

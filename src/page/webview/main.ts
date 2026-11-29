@@ -23,7 +23,7 @@ import { editBody, editTitle } from './header/pullRequest.js';
 import { askInMenu, closePicker, closeToolbarMenu, openPicker, stopAsking } from './menus.js';
 import { onExtensionMessage } from './messages.js';
 import { closePeek, columnAt, lookupTarget, peeks, probeAt, renderPeek, showLink, showPeekWidth } from './peek.js';
-import { openRangeMenu } from './range.js';
+import { fitRange, openRangeMenu } from './range.js';
 import { onShortcut, render, setView } from './render.js';
 import { closeReviewForm, pickVerdict, toggleReviewForm } from './review/finish.js';
 import { openReviewMenu } from './review/review.js';
@@ -138,8 +138,6 @@ $('peek-open').addEventListener('click', () => {
   const peek = peeks[ui.peekAt];
   if (peek) post({ action: 'open-definition', peek: peek.id });
 });
-$('unified').addEventListener('click', () => { prefs.layout = 'unified'; save(); renderFiles(); });
-$('split').addEventListener('click', () => { prefs.layout = 'split'; save(); renderFiles(); });
 $('tab-guide').addEventListener('click', () => { setView('code', 'guide'); });
 $('tab-files').addEventListener('click', () => { setView('code', 'files'); });
 $('tab-conversation').addEventListener('click', () => { setView('overview'); });
@@ -273,16 +271,15 @@ window.addEventListener('scroll', () => {
   if (ui.navFrame || prefs.view === 'overview') return;
   ui.navFrame = requestAnimationFrame(() => { ui.navFrame = 0; markCurrentNavFile(false); markEndingFiles(); });
 }, { passive: true });
-// Lists stick under the tab row; file heads also under the Code toolbar, when it shows.
+// Lists and file heads stick under the header and the tab row, which holds the diff controls.
 const bars = new ResizeObserver(() => {
   fitPush();
+  fitRange();
   const tabs = $('files-bar').offsetHeight;
-  const code = $('code-bar');
   document.body.style.setProperty('--tabs-height', tabs + 'px');
-  document.body.style.setProperty('--bar-height', (code.offsetHeight ? tabs + Number.parseFloat(getComputedStyle(code).marginTop) + code.offsetHeight : tabs) + 'px');
+  document.body.style.setProperty('--bar-height', tabs + 'px');
 });
 bars.observe($('files-bar'));
-bars.observe($('code-bar'));
 post({ action: 'ready' });
 sendThemeColors();
 // VS Code rewrites the page's theme variables and body class when the theme changes.
