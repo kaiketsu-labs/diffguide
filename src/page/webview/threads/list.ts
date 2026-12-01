@@ -126,7 +126,7 @@ function showThreadHover(anchor: HTMLElement, thread: Thread): void {
   head.append(kindLabel(kind), el('span', 'where', thread.location), el('span', 'gap'));
   if (working) head.append(el('span', 'chip agent working', working));
   else if (thread.status) head.append(el('span', 'muted', thread.status));
-  threadHover.className = 'thread-hover ' + kind;
+  threadHover.className = 'thread-hover ' + kind + (thread.resolved ? ' resolved' : '');
   threadHover.replaceChildren(head);
   const latest = thread.messages.at(-1);
   if (latest !== undefined) {

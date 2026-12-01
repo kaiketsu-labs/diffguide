@@ -632,6 +632,8 @@ const threadChecks = (width: number): Step[] => [
   // The kind in its color and semibold, as the sidebar icon and the hover card show it; the status in grey like the place.
   { same: [`${githubThread} > summary .source`, '#nav-threads .nav-thread.github:not(.resolved) .nav-kind', 'color'] }, { same: [`${userThread} > summary .source`, '#nav-threads .nav-thread.local:not(.resolved) .nav-kind', 'color'] },
   { same: [`${resolvedThread} > summary .source`, '#nav-threads .nav-thread.resolved .nav-kind', 'color'] }, { differs: [`${githubThread} > summary .source`, `${userThread} > summary .source`, 'color'] },
+  // Grey means done: an open thread's icon never shares the resolved grey.
+  { differs: ['#nav-threads .nav-thread.local:not(.resolved) .nav-kind', '#nav-threads .nav-thread.resolved .nav-kind', 'color'] }, { differs: [`${userThread} > summary .source`, `${resolvedThread} > summary .source`, 'color'] },
   { css: [`${githubThread} > summary .source`, '', 'font-weight', '600'] }, { css: [`${githubThread} > summary .state`, '', 'font-weight', '400'] }, { same: [`${githubThread} > summary .state`, `${githubThread} > summary .at`, 'color'] },
   { shot: `files-tab-thread-github-${width}.png` },
   { click: `${githubThread} .actions .more`, expect: '.thread-menu .picker-row:has-text("Open on GitHub")' }, { press: 'Escape', absent: '.thread-menu' },
@@ -1145,14 +1147,16 @@ export const scenes: Readonly<Record<string, Scene>> = {
   ], { saved: { view: 'files' } }),
   // Once a card is open, the next thread's card shows at once; leaving the list closes it after a short pause.
   navThreadSlide: { ...filesTabScene(1280), steps: [
-    { same: ['#nav-threads .nav-head .chevron', '#nav-threads .nav-kind', 'width'] }, { flush: ['#nav-threads .nav-head .chevron', '#nav-threads .nav-kind', 0.5] },
-    // Each header's arrow is the size of the arrows or icons below it and sits in their column, and its text starts where theirs does.
-    { same: ['#nav-threads .nav-head', '#nav-threads .nav-thread', 'gap'] }, { same: ['#nav-threads .nav-head', '#nav-threads .nav-thread', 'padding-left'] },
-    { same: ['#file-nav .nav-head .chevron', '#file-nav .nav-folder .chevron', 'width'] }, { flush: ['#file-nav .nav-head .chevron', '#file-nav .nav-folder .chevron', 0.5] },
-    { same: ['#file-nav .nav-head', '#file-nav .nav-folder', 'gap'] }, { same: ['#file-nav .nav-head', '#file-nav .nav-folder', 'padding-left'] },
+    // Headers sit just inside the filter box's border; rows start one tree step in, the same in Files and Threads.
+    { same: ['#nav-threads .nav-head', '#file-nav .nav-head', 'padding-left'] }, { css: ['#file-nav .nav-head', '', 'padding-left', '2px'] },
+    { css: ['#file-nav .nav-folder', '', 'padding-left', '14px'] }, { css: ['#nav-threads .nav-thread', '', 'padding-left', '14px'] },
+    { flush: ['#file-nav .nav-head .chevron', '#nav-threads .nav-head .chevron', 0.5] }, { flush: ['#file-nav .nav-folder .chevron', '#nav-threads .nav-kind', 0.5] },
+    { next: ['#file-nav .nav-folder .chevron', '#file-nav .nav-head .chevron', 0.5] },
+    { same: ['#file-nav .nav-head .chevron', '#file-nav .nav-folder .chevron', 'width'] }, { same: ['#nav-threads .nav-head .chevron', '#nav-threads .nav-kind', 'width'] },
     { hover: '#nav-threads li:nth-child(1) .nav-thread', wait: 600, expect: '.thread-hover:popover-open .where', text: 'src/api/client.ts:8' },
-    { hover: '#nav-threads li:nth-child(2) .nav-thread', wait: 50, expect: '.thread-hover:popover-open .where', text: 'src/auth/user.ts:7', shot: 'nav-thread-slide.png' },
+    { hover: '#nav-threads li:nth-child(2) .nav-thread', wait: 50, expect: '.thread-hover:popover-open .where', text: 'src/auth/user.ts:7', shot: 'nav-thread-slide.png' }, { same: ['.thread-hover .source', '#nav-threads .nav-thread.local:not(.resolved) .nav-kind', 'color'] },
     { hover: '#nav-threads li:nth-child(3) .nav-thread', wait: 50, expect: '.thread-hover:popover-open .where', text: 'src/auth/user.ts:9' },
+    { hover: '#nav-threads li:last-child .nav-thread.resolved', wait: 50, expect: '.thread-hover.resolved:popover-open' }, { same: ['.thread-hover .source', '#nav-threads .nav-thread.resolved .nav-kind', 'color'] },
     { hover: '#file-filter', wait: 50, expect: '.thread-hover:popover-open' },
     { wait: 300, absent: '.thread-hover:popover-open' },
   ] },
