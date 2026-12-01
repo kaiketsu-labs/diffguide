@@ -44,8 +44,8 @@ export function renderFileNav(changes: readonly FileDiff[], opened: readonly Fil
   const query = prefs.fileFilter.trim().toLowerCase();
   const entries: NavEntry[] = prefs.allFiles ? repositoryEntries().filter((entry) => entry.file ? changes.includes(entry.file) || opened.includes(entry.file)
     : (!query || entry.path.toLowerCase().includes(query)) && !hiddenTypes.has(fileType(entry.path))) : [];
-  if (prefs.allFiles) head.append(chevronMark(ui.navFolded), (changes.length < total ? changes.length + ' of ' + total : total) + ' changed', el('span', 'muted', entries.length + (entries.length === 1 ? ' file' : ' files')));
-  else head.append(chevronMark(ui.navFolded), (changes.length < total ? changes.length + ' of ' + total : changes.length) + (total === 1 ? ' file' : ' files'));
+  const shown = changes.length < total ? changes.length + ' of ' + total : String(total);
+  head.append(chevronMark(ui.navFolded), 'Files', el('span', 'muted', prefs.allFiles ? shown + ' changed · ' + entries.length + ' in all' : shown));
   head.addEventListener('click', () => { ui.navFolded = !ui.navFolded; renderFileNav(changes, opened, threadsByFile); });
   const list = el('ul', 'nav-list');
   const redraw = (): void => { renderFileNav(changes, opened, threadsByFile); };
@@ -109,7 +109,9 @@ function navFile(entry: NavEntry, depth: number, threads: readonly Thread[], clo
     count.title = open + (open === 1 ? ' open comment' : ' open comments');
     row.append(count);
   }
-  if (file) row.append(...changeBadge(file));
+  // An empty badge keeps the count and the Viewed mark in one column on rows without a letter.
+  const badge = file ? changeBadge(file) : [];
+  row.append(...badge.length ? badge : [el('span', 'badge')]);
   const done = el('span', 'nav-done');
   if (isViewed) {
     done.title = 'Viewed';

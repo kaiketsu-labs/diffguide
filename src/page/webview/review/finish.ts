@@ -1,7 +1,7 @@
 /** The Finish review form: a dropdown under Finish review with its own submit button that names the verdict. */
 import type { ReviewEvent } from '../../../core/forge.js';
 import { icons } from '../../icons.js';
-import { $, button, detailsLoading, el, icon } from '../dom.js';
+import { $, button, detailsLoading, el, icon, popIn, popOut } from '../dom.js';
 import { received, ui } from '../state.js';
 import { changePullRequest, setBusy } from '../status.js';
 import { post } from '../transport.js';
@@ -38,6 +38,7 @@ function openReviewForm(): void {
   $('review-box').hidden = false;
   $('finish-review').setAttribute('aria-expanded', 'true');
   showReviewForm();
+  popIn($('review-box'), $('finish-review'));
   $<HTMLTextAreaElement>('review').focus();
 }
 
@@ -45,7 +46,8 @@ function openReviewForm(): void {
 export function closeReviewForm(): void {
   if (!isOpen()) return;
   discarding = false;
-  $('review-box').hidden = true;
+  const box = $('review-box');
+  popOut(box, () => { box.hidden = true; });
   $('finish-review').setAttribute('aria-expanded', 'false');
   showReviewForm();
 }
@@ -69,19 +71,19 @@ export function showReviewForm(): void {
   $<HTMLTextAreaElement>('review').placeholder = picked === 'approve' ? 'Leave a summary (optional for approval)' : 'Leave a summary';
   const foot = $('review-foot');
   if (discarding) {
-    const confirm = button('Discard', () => { discarding = false; changePullRequest({ action: 'discard-review' }); }, 'primary');
+    const confirm = button('Discard', () => { discarding = false; changePullRequest({ action: 'discard-review' }); }, 'primary small');
     confirm.dataset.prAction = '';
     confirm.disabled = ui.busy;
     const question = count ? 'Discard ' + count + ' pending comment' + (count === 1 ? '' : 's') + '? Nobody saw them yet.' : 'Discard your pending review? Nobody saw it yet.';
-    foot.replaceChildren(el('span', 'muted gap', question), button('Cancel', () => { discarding = false; showReviewForm(); }, 'quiet'), confirm);
+    foot.replaceChildren(el('span', 'muted gap', question), button('Cancel', () => { discarding = false; showReviewForm(); }, 'quiet small'), confirm);
   } else {
-    const discard = button('Discard pending', () => { discarding = true; showReviewForm(); }, 'quiet');
+    const discard = button('Discard pending', () => { discarding = true; showReviewForm(); }, 'quiet small');
     discard.dataset.prAction = '';
     discard.disabled = ui.busy;
-    const submit = button('', submitReview, 'primary');
+    const submit = button('', submitReview, 'primary small');
     submit.id = 'submit-review';
     submit.replaceChildren(icon(picked === 'requestChanges' ? icons.requestChanges : icons.check), confirmLabels[picked]);
     submit.disabled = ui.busy || detailsLoading(received.current);
-    foot.replaceChildren(...count === undefined ? [] : [discard], el('span', 'gap'), button('Cancel', closeReviewForm, 'quiet'), submit);
+    foot.replaceChildren(...count === undefined ? [] : [discard], el('span', 'gap'), button('Cancel', closeReviewForm, 'quiet small'), submit);
   }
 }

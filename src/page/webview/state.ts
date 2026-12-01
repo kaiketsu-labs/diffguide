@@ -91,12 +91,10 @@ export interface Prefs {
   conversationDraft: string;
   conversationFolded: boolean;
 }
-/** A page nothing was saved for opens on the Guide tab. */
-const fresh = saved.view === undefined && saved.layout === undefined && saved.order === undefined;
 export const prefs: Prefs = {
   layout: saved.layout === 'split' ? 'split' : 'unified',
-  view: initial.state.localMode === true || fresh || saved.view === 'code' || saved.view === 'files' || saved.view === 'guide' || (saved.view === undefined && saved.layout === 'guided') ? 'code' : 'overview',
-  order: saved.order ?? (fresh || saved.view === 'guide' || (saved.view === undefined && saved.layout === 'guided') ? 'guide' : 'files'),
+  view: initial.state.localMode === true || saved.view === 'code' || saved.view === 'files' || saved.view === 'guide' || (saved.view === undefined && saved.layout === 'guided') ? 'code' : 'overview',
+  order: saved.order ?? (saved.view === 'guide' || (saved.view === undefined && saved.layout === 'guided') ? 'guide' : 'files'),
   allFiles: saved.allFiles ?? initial.state.localMode === true,
   listHidden: saved.listHidden === true,
   navWidth: saved.navWidth,
@@ -214,8 +212,9 @@ export const ui: Ui = {
   pickerError: undefined,
   baseBranches: undefined,
   stoppingClaude: false,
-  navFolded: true,
-  threadsFolded: true,
+  // Beside the diffs both lists start open; stacked above them on a narrow page they start folded.
+  navFolded: matchMedia('(max-width: 1000px)').matches,
+  threadsFolded: matchMedia('(max-width: 1000px)').matches,
   reviewPicks: undefined,
   reviewFocus: '',
   draftStartedAt: new Map(),

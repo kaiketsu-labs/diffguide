@@ -2,7 +2,7 @@
 import type { FileDiff } from '../../../core/unifiedDiff.js';
 import { icons } from '../../icons.js';
 import type { DiffSide } from '../../protocol.js';
-import { $, button, el } from '../dom.js';
+import { $, button, el, setTip } from '../dom.js';
 import { guideState } from '../guide/model.js';
 import { closeToolbarMenu, menuRow, openToolbarMenu } from '../menus.js';
 import { requestFiles } from '../range.js';
@@ -57,7 +57,11 @@ function chaptersShown(): boolean {
 /** Show or hide the file list; the View button shows a dot while a hidden list still filters the files. */
 export function showListToggle(): void {
   $('files-layout').classList.toggle('list-hidden', prefs.listHidden || chaptersShown());
-  $('view-menu').classList.toggle('filtered', prefs.listHidden && prefs.view === 'code' && !guided() && filtersOn());
+  const toggle = $('nav-toggle');
+  toggle.hidden = chaptersShown();
+  setTip(toggle, prefs.listHidden ? 'Show file list' : 'Hide file list');
+  toggle.setAttribute('aria-expanded', String(!prefs.listHidden));
+  toggle.classList.toggle('filtered', prefs.listHidden && prefs.view === 'code' && !guided() && filtersOn());
 }
 
 export function openFilterMenu(): void {

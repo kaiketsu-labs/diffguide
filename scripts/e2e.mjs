@@ -220,7 +220,6 @@ const scenarios = [
       await workbench.screenshot({ path: join(out, 'pr-merge-menu.png') });
       await page.press('#status-button', 'Escape');
       await page.waitForSelector('#merge-menu', { state: 'hidden', timeout: 5_000 });
-      await page.click('#details-box > summary');
       for (const selector of ['#assignees', '#labels', '#milestone']) await page.waitForSelector('#details-box ' + selector, { timeout: 5_000 });
       await workbench.screenshot({ path: join(out, 'pr-overview-details.png') });
       step('The merge status button opened the checks, the empty Linked changes card stayed hidden, and Details unfolded');

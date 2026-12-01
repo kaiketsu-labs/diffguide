@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- The tabs are lighter: medium-weight labels with plain grey counts.
+- Viewed is a pill that turns green with a check once the file is viewed.
+- The merge card opens with whether the PR can merge and why not in one sentence, then Reviews and Checks as their own sections with counts, failing checks first, and the merge controls in a footer.
+- Assignees, labels, milestone and linked issues sit open in the Conversation tab's side column instead of a folded Details row.
+- Threads on an HTML preview are numbered pins beside the page. Hovering a pin shows its thread over the page, and a click keeps it open.
+- Menus grow out of the button that opened them and shrink back into it, open upward or sideways when there is no room, and show their checkmarks at the right end.
+- A PR page opens on the Conversation tab. The tabs read Conversation, Files, Guide, and Guide shows its chapter count.
+- Threads drop their title line and the "You" and "Claude" names; the avatar says who wrote each message.
+- The thread list shows each thread's kind icon again, and its hover card opens to the right of the list.
+- The file list has its hide button back in the tabs row, and its Files and Threads headings show a count and fold at any width.
+- File header actions show their icons again. Counts and the viewed check in the file tree line up, and "N of M viewed" keeps its width.
 - The diff controls moved into the tabs row on Guide and Files: the range picker ("All changes", or the range you picked) and View sit after "N of M viewed", and the second toolbar row is gone. Unified and Split are a segmented row at the top of the View menu. When the row runs short of room, the range button shrinks to its icon first, and its tip still names the range.
 - The diff list on the Files tab follows the file list's order, folders first and then files, with or without Group files by folder. Before, it kept GitHub's order, so README.md came first there and last in the list. Files the Guide does not place and the Threads list follow the same order.
 - The comment box has a small Preview toggle in its corner, also on Shift+Cmd+V (Shift+Ctrl+V elsewhere), instead of Write and Preview tabs above it.

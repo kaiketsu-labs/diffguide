@@ -2,7 +2,7 @@
 import type { ChangeRequestConversation, ChangeRequestDetails, MergeMethod } from '../../../core/forge.js';
 import type { OverviewState } from '../../protocol.js';
 import { isWriter } from '../conversation/comment.js';
-import { $, el, setLabel, stateIcon, type StateShape } from '../dom.js';
+import { $, el, popIn, popOut, setLabel, stateIcon, type StateShape } from '../dom.js';
 import { closeToolbarMenu, menuRow, openToolbarMenu } from '../menus.js';
 import { commitsOf } from '../range.js';
 import { received, ui } from '../state.js';
@@ -46,6 +46,7 @@ export function toggleMergeMenu(startMerge = false): void {
   const menu = $('merge-menu');
   if (!menu.hidden) { closeMergeMenu(); return; }
   menu.hidden = false;
+  popIn(menu, $('status-button'));
   $('status-button').setAttribute('aria-expanded', 'true');
   fadeChecks();
   if (startMerge) openMergeForm(false);
@@ -55,7 +56,7 @@ export function toggleMergeMenu(startMerge = false): void {
 export function closeMergeMenu(): void {
   const menu = $('merge-menu');
   if (menu.hidden) return;
-  menu.hidden = true;
+  popOut(menu, () => { menu.hidden = true; });
   $('status-button').setAttribute('aria-expanded', 'false');
   closeMergeForm();
 }
@@ -145,7 +146,7 @@ export function openUpdateMenu(): void {
   ], 'update-menu');
 }
 
-/** GitHub's merge box checklist: reviews, checks and branch protection. */
+/** GitHub's merge box checklist beyond reviews and checks, which have their own sections: conflicts, branch rules and auto-merge. */
 export function mergeChecklist(details: ChangeRequestDetails, conversation: ChangeRequestConversation): HTMLLIElement[] {
   const rows: HTMLLIElement[] = [];
   const add = (tone: string, shape: StateShape, text: string): void => {
@@ -154,12 +155,34 @@ export function mergeChecklist(details: ChangeRequestDetails, conversation: Chan
     rows.push(row);
   };
   const { merge } = conversation;
-  if (merge.reviewDecision === 'approved') add('ok', 'done', 'Approved');
-  else if (merge.reviewDecision === 'changes') add('bad', 'failed', 'Changes requested');
-  else if (merge.reviewDecision === 'required') add('wait', 'active', 'Review required');
   if (details.mergeable === 'no') add('bad', 'failed', 'Conflicts with the base branch');
   else if (details.mergeable === 'unknown') add('wait', 'active', 'Checking for conflicts');
   if (merge.state === 'blocked') add('bad', 'failed', 'Merging is blocked' + (merge.canBypass ? '. You may merge anyway, bypassing the rules.' : '.'));
   if (merge.state !== 'clean' && !merge.autoMergeAllowed && merge.autoMerge === undefined && !merge.mergeQueue && isWriter(conversation)) add('muted', 'idle', 'Auto-merge is off in this repository\'s settings.');
   return rows;
+}
+
+/** The merge card's first line: whether the PR can merge, and why not in one sentence. */
+export function mergeSummary(details: ChangeRequestDetails, conversation: ChangeRequestConversation): { readonly tone: 'ok' | 'bad' | 'wait'; readonly title: string; readonly reason: string } {
+  const { merge } = conversation;
+  const count = (state: string): number => details.checks.filter((check) => check.state === state).length;
+  const plural = (n: number, word: string): string => n + ' ' + word + (n === 1 ? '' : 's');
+  const blocking = [
+    ...details.mergeable === 'no' ? ['it conflicts with the base branch'] : [],
+    ...merge.reviewDecision === 'changes' ? ['changes were requested'] : [],
+    ...count('failure') ? [plural(count('failure'), 'check') + (count('failure') === 1 ? ' is' : ' are') + ' failing'] : [],
+    ...merge.reviewDecision === 'required' ? ['a review is required'] : [],
+  ];
+  const waiting = [
+    ...count('pending') ? [plural(count('pending'), 'check') + ' still running'] : [],
+    ...details.mergeable === 'unknown' ? ['GitHub is checking for conflicts'] : [],
+  ];
+  const sentence = (parts: readonly string[]): string => {
+    const text = parts.length > 1 ? parts.slice(0, -1).join(', ') + ' and ' + parts.at(-1) : parts[0] ?? '';
+    return text.charAt(0).toUpperCase() + text.slice(1) + '.';
+  };
+  if (blocking.length) return { tone: 'bad', title: 'Can\'t merge yet', reason: sentence([...blocking, ...waiting]) };
+  if (merge.state === 'blocked' && !merge.canBypass) return { tone: 'bad', title: 'Can\'t merge yet', reason: 'Branch rules block merging.' };
+  if (waiting.length) return { tone: 'wait', title: 'Waiting', reason: sentence(waiting) };
+  return { tone: 'ok', title: 'Ready to merge', reason: count('success') ? 'All checks passed.' : 'Nothing blocks merging.' };
 }

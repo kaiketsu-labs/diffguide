@@ -85,7 +85,8 @@ function message(entry: Message, thread?: Thread): HTMLElement {
   body.innerHTML = entry.html;
   linkCodeRefs(body);
   main.append(body);
-  item.append(nameLine(avatar(entry, author), author, parts, { agent: fromAgent }), main);
+  // Local threads hold only you and Claude, and the avatar already says which.
+  item.append(nameLine(avatar(entry, author), undefined, parts, { agent: fromAgent }), main);
   return item;
 }
 
@@ -110,16 +111,14 @@ export function strip<K extends keyof HTMLElementTagNameMap>(tag: K, kind: Threa
   return node;
 }
 
-/** A thread's one-line head: its title on the left, its place and its status as text on the right, such as "Local · answered"; a thread without a title leads with its status. Only a thread about a whole file or PR, or one outside the diff's lines, names its place. */
-function threadHead(thread: Thread, note: string, status: readonly string[], place: string, title?: string): HTMLElement {
+/** A thread's one-line head: its source and status as text on the left, such as "Local · answered", and its place on the right. Only a thread about a whole file or PR, or one outside the diff's lines, names its place. */
+function threadHead(thread: Thread, note: string, status: readonly string[], place: string): HTMLElement {
   const node = el('summary', 'strip');
   const source = el('span', 'source');
   source.append(icon(kindMarks[threadKind(thread)]), [thread.source === 'github' ? 'GitHub' : kindLabels[threadKind(thread)], ...status.map((part) => part.toLowerCase())].join(' · '));
   source.title = note;
   const at = el('span', 'muted at' + (thread.scope === undefined ? ' line' : ''), place);
-  // Without a title the source leads, so the bar doesn't sit empty on the left.
-  if (title === undefined) node.append(source, el('span', 'gap'), at);
-  else node.append(el('span', 'title', title), el('span', 'gap'), at, source);
+  node.append(source, el('span', 'gap'), at);
   return node;
 }
 
@@ -147,7 +146,7 @@ function drawThread(thread: Thread, chapter: boolean): HTMLElement {
     : thread.status.split(' · ').filter((part) => !fromClaude || part !== 'Answered');
   const summary = threadHead(thread,
     github ? (thread.pending ? 'Only you see it until you submit your review.' : 'Everyone on the PR sees it.') : fromAnalysis ? 'From Claude\'s guide. Reply to ask about it.' : fromClaude ? 'From Claude\'s code review. Reply to ask about it.' : 'Only you and Claude see it.',
-    status, thread.scope === 'pullRequest' ? 'Whole PR' : thread.scope === 'file' ? 'Whole file' : (thread.side === 'old' ? 'Base · ' : '') + range(thread.startLine, thread.endLine, thread.source === 'local' && thread.marked !== undefined ? thread.columns : undefined), thread.source === 'local' ? thread.title : undefined);
+    status, thread.scope === 'pullRequest' ? 'Whole PR' : thread.scope === 'file' ? 'Whole file' : (thread.side === 'old' ? 'Base · ' : '') + range(thread.startLine, thread.endLine, thread.source === 'local' && thread.marked !== undefined ? thread.columns : undefined));
   box.addEventListener('mouseenter', () => { hoverSpan(thread.id); });
   box.addEventListener('mouseleave', () => { hoverSpan(undefined); });
   summary.addEventListener('click', () => { if (box.open) keepInView(box, summary); });
@@ -306,10 +305,6 @@ function threadMenu(thread: Thread): HTMLElement | undefined {
   const id = 'thread-more-' + thread.id;
   const more = button('', () => {
     openToolbarMenu(id, rows.map((row) => menuRow([row.label], false, () => { closeToolbarMenu(); row.run(); }, true, row.svg)), 'thread-menu');
-    // The diff clips what leaves its box, so a menu near the diff's end opens upward.
-    const menu = ui.toolbarMenu?.node;
-    const diff = menu?.closest('.diff');
-    if (menu && diff && menu.getBoundingClientRect().bottom > diff.getBoundingClientRect().bottom) menu.classList.add('up');
   }, 'quiet more');
   more.id = id;
   more.append(icon(icons.more));

@@ -154,6 +154,7 @@ $('file-filter').addEventListener('keydown', (event) => { if (event.key === 'Esc
 $('filter-clear').addEventListener('click', () => { $<HTMLInputElement>('file-filter').value = ''; prefs.fileFilter = ''; applyFilters(); $('file-filter').focus(); });
 $('filter-clear').hidden = prefs.fileFilter === '';
 $('filter-menu').addEventListener('click', openFilterMenu);
+$('nav-toggle').addEventListener('click', () => { prefs.listHidden = !prefs.listHidden; save(); showListToggle(); });
 showNavWidth();
 $('nav-resize').addEventListener('pointerdown', (event) => {
   if (event.button !== 0) return;

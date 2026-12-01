@@ -3,7 +3,7 @@ import { type FileFolder, fileTree, treeOrder } from '../../../core/fileTree.js'
 import type { FileDiff } from '../../../core/unifiedDiff.js';
 import { icons } from '../../icons.js';
 import { toolButton } from '../conversation/comment.js';
-import { $, button, chevronMark, el, pathParts, titled } from '../dom.js';
+import { $, button, chevronMark, el, icon, pathParts, titled } from '../dom.js';
 import { guideIntro } from '../guide/model.js';
 import { railItem, railNode, renderGuide } from '../guide/render.js';
 import { rangeLabel, renderRangeControls } from '../range.js';
@@ -250,13 +250,15 @@ export function headActions(toggle: () => void, ...actions: HTMLButtonElement[])
 }
 
 /** A text action of a file header; `tip` says more than the label. */
-export function textAction(label: string, tip: string, onClick: () => void): HTMLButtonElement {
-  return titled(button(label, onClick), tip);
+export function textAction(svg: string, label: string, tip: string, onClick: () => void): HTMLButtonElement {
+  const action = titled(button(label, onClick), tip);
+  action.prepend(icon(svg));
+  return action;
 }
 
 /** Preview, or Diff while previewing, for a file that can be previewed and still has a readable diff. */
 export function previewSwitch(file: FileDiff, showPreview: boolean): HTMLButtonElement {
-  const toggle = textAction(showPreview ? 'Diff' : 'Preview', showPreview ? 'Show the changes' : 'Show the file as it renders', () => {
+  const toggle = textAction(showPreview ? icons.file : icons.show, showPreview ? 'Diff' : 'Preview', showPreview ? 'Show the changes' : 'Show the file as it renders', () => {
     if (showPreview) previewing.delete(file.path);
     else previewing.add(file.path);
     save();
@@ -304,10 +306,10 @@ function fileBox(file: FileDiff, threads: readonly Thread[], wait = false): HTML
     renderFiles([file.path]);
   });
   label.append(check, 'Viewed');
-  const open = textAction('Open file', 'Open in the editor', () => post({ action: 'editor', path: file.path }));
+  const open = textAction(icons.openExternal, 'Open file', 'Open in the editor', () => post({ action: 'editor', path: file.path }));
   open.hidden = file.saved === true;
   const whole = fullFile(file);
-  const full = textAction(whole ? 'Diff only' : 'Full file', whole ? 'Show only the changed lines' : 'Show the whole file', () => {
+  const full = textAction(whole ? icons.file : icons.fullFile, whole ? 'Diff only' : 'Full file', whole ? 'Show only the changed lines' : 'Show the whole file', () => {
     expanded.set(file.path, whole ? new Map() : new Map(Array.from({ length: file.hunks.length + 1 }, (_, index) => [index, { top: Infinity, bottom: 0 }])));
     loadContext(file);
     renderFiles([file.path]);
@@ -324,7 +326,7 @@ function fileBox(file: FileDiff, threads: readonly Thread[], wait = false): HTML
   }
   const chips = file.generated ? [el('span', 'file-chip', 'Generated')] : isLarge(file) ? [el('span', 'file-chip', 'Large diff')] : [];
   for (const chip of chips) chip.title = file.generated ? 'Generated file. GitHub folds these by default.' : 'Large diff, folded by default.';
-  const commentFile = textAction('Comment', 'Comment on the whole file', () => openFileComposer(file.path));
+  const commentFile = textAction(icons.comment, 'Comment', 'Comment on the whole file', () => openFileComposer(file.path));
   commentFile.hidden = !received.atHead || file.change === 'deleted';
   const themeIcon = received.fileIcons?.byPath[file.path];
   const close = toolButton(icons.close, 'Close', () => { closeFiles([file.path]); });

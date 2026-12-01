@@ -1,11 +1,12 @@
 /** Renders the whole page from the extension's state, and switches tabs. */
+import { buildGuide } from '../../core/prAnalysis.js';
 import { icons } from '../icons.js';
 import type { OverviewState } from '../protocol.js';
 import { renderAnswers } from './answers.js';
 import { renderClaude } from './claude/panel.js';
 import { addReactionButton, isWriter, reactionsRow, toolButton } from './conversation/comment.js';
 import { renderConversation } from './conversation/timeline.js';
-import { $, detailsLoading, el, placeholders, stateIcon } from './dom.js';
+import { $, detailsLoading, el, labels, placeholders, stateIcon } from './dom.js';
 import { openSearch, showListToggle } from './files/filters.js';
 import { drawPendingDiffs, renderFiles } from './files/render.js';
 import { guideState } from './guide/model.js';
@@ -97,10 +98,16 @@ export function render(state: OverviewState): void {
   checks.replaceChildren();
   if (details) {
     const extras = new Map((state.conversation?.checks ?? []).map((check) => [check.name, check]));
-    for (const check of details.checks) {
+    const rank = { failure: 0, pending: 1, success: 2, neutral: 3 } as const;
+    const ordered = [...details.checks].sort((left, right) => rank[left.state] - rank[right.state]);
+    const passed = details.checks.filter((check) => check.state === 'success').length;
+    $('checks-head').hidden = details.checks.length === 0;
+    $('checks-count').textContent = passed + ' of ' + details.checks.length + ' passed';
+    $('checks-bar').replaceChildren(...ordered.map((check) => el('i', labels[check.state][1])));
+    for (const check of ordered) {
       const extra = extras.get(check.name);
       const tools: HTMLElement[] = [];
-      if (extra?.required) tools.push(el('span', 'file-chip', 'Required'));
+      if (extra?.required) tools.push(el('span', 'required', 'Required'));
       const runId = extra?.runId;
       if (check.state === 'failure' && runId !== undefined && isWriter(state.conversation)) {
         const rerun = toolButton(icons.sync, 'Re-run failed jobs', () => changePullRequest({ action: 'rerun', run: runId }));
@@ -150,8 +157,6 @@ export function render(state: OverviewState): void {
     chip.style.setProperty('--label', '#' + label.color);
     return chip;
   }) : details ? [el('span', 'muted', 'No labels.')] : loading ? placeholders(45) : []);
-  $('details-summary').textContent = details ? [details.assignees.join(', ') || 'Unassigned', details.labels.map((label) => label.name).join(', ') || 'No labels', details.milestone?.title ?? 'No milestone', ...linked.map((issue) => '#' + issue.number)].join(' · ') : '';
-  $('details-summary').title = $('details-summary').textContent;
   const reviewed = $('reviewed');
   reviewed.replaceChildren();
   if (state.reviewed) {
@@ -159,7 +164,12 @@ export function render(state: OverviewState): void {
     const fill = el('span');
     fill.style.width = (state.reviewed.total ? 100 * state.reviewed.done / state.reviewed.total : 0) + '%';
     wrap.append(fill);
-    reviewed.append(wrap, el('span', '', state.reviewed.done + ' of ' + state.reviewed.total + ' viewed'));
+    // The count holds the width of the total's digits, so ticking Viewed never shifts the controls beside it.
+    const done = el('span', 'done', String(state.reviewed.done));
+    done.style.minWidth = String(state.reviewed.total).length + 'ch';
+    const text = el('span');
+    text.append(done, ' of ' + state.reviewed.total + ' viewed');
+    reviewed.append(wrap, text);
   } else if (state.reviewedPending) {
     const bar = el('span', 'skeleton');
     bar.style.width = '160px';
@@ -228,6 +238,9 @@ export function showCodeTab(): void {
   const analysis = received.current?.analysis;
   $('tab-guide').classList.toggle('busy', analysis?.running === true);
   $('guide-stale').hidden = analysis?.running === true || analysis?.result === undefined || !analysis.stale;
+  if (analysis?.result && received.files) received.guide ??= buildGuide(analysis.result, received.files);
+  const chapters = analysis?.result && received.guide ? received.guide.filter((group) => group.severity !== 'unclassified').flatMap((group) => group.steps).length : 0;
+  $('guide-count').textContent = chapters ? String(chapters) : '';
   const changed = received.files?.filter((file) => file.change !== 'unchanged').length;
   $('files-count').textContent = changed === undefined ? '' : String(changed);
   if (received.current?.localMode) $('facts').textContent = changed === undefined ? '' : changed + (changed === 1 ? ' file' : ' files');

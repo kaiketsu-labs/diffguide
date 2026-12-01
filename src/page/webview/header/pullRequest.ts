@@ -6,9 +6,9 @@ import { $, button, el, icon, placeholders, timeLabel } from '../dom.js';
 import { askInline, askRow } from '../menus.js';
 import { render } from '../render.js';
 import { received, ui } from '../state.js';
-import { changePullRequest } from '../status.js';
+import { changePullRequest, status } from '../status.js';
 import { post } from '../transport.js';
-import { closeMergeForm, drawMergeButtons, fadeChecks, mergeChecklist, methodLabels } from './merge.js';
+import { closeMergeForm, drawMergeButtons, fadeChecks, mergeChecklist, mergeSummary, methodLabels } from './merge.js';
 
 
 /** Your open PR from the local page's branch; clicking turns this tab into its review page. */
@@ -66,7 +66,23 @@ export function renderState(details: ChangeRequestDetails): void {
   const merge = conversation?.merge;
   const queued = merge?.queuePosition !== undefined;
   $('merge-row').hidden = !details.open || draft || !details.mergeMethods.length || queued;
-  $('merge-status').replaceChildren(...details.open && !draft && conversation ? mergeChecklist(details, conversation) : []);
+  const merging = details.open && !draft && conversation !== undefined;
+  const summary = $('merge-summary');
+  summary.hidden = !merging;
+  if (merging) {
+    const { tone, title, reason } = mergeSummary(details, conversation);
+    summary.className = 'merge-summary ' + tone;
+    const mark = el('span', 'mark');
+    mark.append(icon(tone === 'ok' ? icons.check : tone === 'bad' ? icons.close : icons.dot));
+    const text = el('div');
+    text.append(el('b', '', title), el('span', 'muted', reason));
+    summary.replaceChildren(mark, text);
+  }
+  $('merge-status').replaceChildren(...merging ? mergeChecklist(details, conversation) : []);
+  const reviewers = merging ? details.reviewers : [];
+  $('reviews-head').hidden = reviewers.length === 0;
+  $('reviews-count').textContent = reviewers.filter((reviewer) => reviewer.state === 'approved').length + ' of ' + reviewers.length + ' approved';
+  $('merge-reviews').replaceChildren(...reviewers.map((reviewer) => status(reviewer.state, reviewer.name)));
   $('update-row').hidden = !details.open || draft || merge?.state !== 'behind' || !merge.canUpdateBranch;
   $('merge').title = merge?.mergeQueue ? 'Adds the PR to the merge queue.' : '';
   $('auto-row').hidden = merge?.autoMerge === undefined || !details.open;

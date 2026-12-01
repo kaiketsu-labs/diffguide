@@ -255,10 +255,10 @@ function stepBox(step: GuideStep, where: { number: number; total: number } | und
   const kind = previewKind(file);
   const showPreview = kind !== undefined && (previewing.has(file.path) || previewOnly(file));
   const themeIcon = received.fileIcons?.byPath[file.path];
-  const commentFile = textAction('Comment', 'Comment on the whole file', () => openFileComposer(file.path));
+  const commentFile = textAction(icons.comment, 'Comment', 'Comment on the whole file', () => openFileComposer(file.path));
   commentFile.hidden = !received.atHead || file.change === 'deleted';
   head.append(chevron, ...themeIcon ? [iconNode(themeIcon)] : [], name, ...changeBadge(file), ...localMark(step.path), stats,
-    headActions(toggle, previewSwitch(file, showPreview), commentFile, textAction('Open file', 'Open in the editor', () => post({ action: 'editor', path: step.path }))), label);
+    headActions(toggle, previewSwitch(file, showPreview), commentFile, textAction(icons.openExternal, 'Open file', 'Open in the editor', () => post({ action: 'editor', path: step.path }))), label);
   box.append(head);
   const diff = el('div', 'diff');
   if (step.fileNote && !(step.note ?? '').includes(step.fileNote)) diff.append(el('div', 'file-note', step.fileNote));
