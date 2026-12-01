@@ -75,7 +75,7 @@ function summaryState(pullRequest: ChangeRequestSummary): Pick<OverviewState, 't
 export function openingOverviewState(pullRequest: ChangeRequestSummary): OverviewState {
   const claude = agentStatus({ running: false, threads: new Set(), skipped: 0 });
   return {
-    ...summaryState(pullRequest), viewed: [], read: [], reviewedPending: true,
+    ...summaryState(pullRequest), viewed: [], read: [], reviewedPending: true, opening: true,
     claude: { text: claude.text, running: false, retry: claude.retry }, analysis: { running: false, stale: false }, threads: [],
   };
 }

@@ -104,9 +104,9 @@ const palette = async (workbench, title) => {
   await workbench.waitForSelector('.quick-input-list .monaco-list-row', { timeout: 10_000 });
   await workbench.keyboard.press('Enter');
 };
-/** The review page frame that shows `selector`, so a page closed by an earlier scenario is skipped. */
+/** The review page frame that shows `selector`, skipping pages closed by an earlier scenario and the placeholder the real page replaces. */
 const reviewPage = (workbench, selector) => until('the review page', async () => {
-  for (const frame of workbench.frames()) if (await frame.$('#tab-files') && await frame.$(selector)) return frame;
+  for (const frame of workbench.frames()) if (await frame.$('#tab-files') && !await frame.$('body[data-opening]') && await frame.$(selector)) return frame;
   return undefined;
 }, 30_000);
 

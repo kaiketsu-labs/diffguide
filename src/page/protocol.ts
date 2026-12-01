@@ -54,6 +54,8 @@ export interface OverviewState {
   readonly reviewed?: { readonly done: number; readonly total: number };
   /** The code host's file list, which gives `reviewed` and its Viewed marks, has not arrived yet. */
   readonly reviewedPending?: true;
+  /** Shown from the PR's summary while its worktree is made; the real page replaces it in the same tab. */
+  readonly opening?: true;
   /** Paths of files marked reviewed. */
   readonly viewed: readonly string[];
   /** Line ranges marked read, collapsed in the diff. */
