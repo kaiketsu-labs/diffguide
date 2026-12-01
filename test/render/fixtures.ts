@@ -594,7 +594,7 @@ const headChecks = (width: number): Step[] => [
   { hover: longHead }, { after: [`${longHead} .head-actions > span`, `${longHead} .stats`] }, { after: [`${longHead} .comments`, `${longHead} .head-actions > span`] }, { after: [`${longHead} label.viewed`, `${longHead} .comments`] }, { inside: [`${longHead} .name`, longHead] }, { tallest: [`${longHead} .head-actions button:not([hidden])`, 28] }, { shot: `files-tab-head-hover-long-${width}.png` },
   { hover: '#nav-col' }, { focus: `${userHead} .head-actions button:last-child` }, // The reveal clips what leaves its box, so the focus ring sits inside the button instead of leaving a fragment.
   { press: 'Shift' }, { css: [`${userHead} .head-actions button:focus`, '', 'outline-offset', '-2px'] }, { css: [`${userHead} .head-actions > span`, '', 'opacity', '1'] }, { after: [`${userHead} .comments`, `${userHead} .head-actions > span`] }, { shot: `files-tab-head-focus-${width}.png` },
- 
+
 ];
 /** A message is a name line (avatar, name, mode and time) over its text; messages in a thread split by a hairline, and Files and Conversation draw them alike. */
 const messageChecks: Step[] = [
@@ -615,7 +615,7 @@ const threadChecks = (width: number): Step[] => [
   // The card keeps its own surface and border, so it stands apart from the code.
   { differs: [userThread, userDiff, 'background-color'] }, { css: [userThread, '', 'border-top-style', 'solid'] }, { css: [userThread, '', 'border-top-width', '1px'] }, { css: [userThread, '', 'border-left-width', '1px'] },
   { absent: `${userThread} > summary .title` }, { expect: `${userThread} > summary .source`, text: 'Local' }, { expect: `${userThread} > summary .state`, text: '· answered' }, { expect: `${userThread} > summary .source svg` }, { level: [`${userThread} > summary .source svg`, `${userThread} > summary .source`] }, { absent: `${userThread} .pill` },
-  { css: [`${userThread} > summary .at`, '', 'display', 'none'] }, { tallest: [`${userThread} > summary`, 32] }, 
+  { css: [`${userThread} > summary .at`, '', 'display', 'none'] }, { tallest: [`${userThread} > summary`, 32] },
   ...messageChecks,
   { expect: `${userThread} .actions button:visible:text-is("Reply")` }, { expect: `${userThread} .actions button:visible:text-is("Resolve")` }, { expect: `${userThread} .actions button.reply:not(.quiet)` }, { expect: `${userThread} .actions button.resolve:not(.quiet)` }, { expect: `${userThread} .actions button.reply svg` }, { expect: `${userThread} .actions button.resolve svg` },
   { absent: `${userThread} .actions button:visible:text-is("Publish")` }, { absent: `${userThread} .actions :visible:text-is("Archive")` }, { absent: `${userThread} .actions button:has-text("Publish")` }, { absent: '.thread-menu' },
