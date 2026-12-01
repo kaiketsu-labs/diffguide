@@ -630,7 +630,7 @@ const threadChecks = (width: number): Step[] => [
   { press: 'Escape', absent: '.thread-menu' },
   { center: githubThread }, { same: [githubThread, userThread, 'border-top-color'] }, { differs: [githubThread, userDiff, 'background-color'] }, { flush: [githubThread, `${userHead} label.viewed`, 3] },
   // A GitHub comment has no title of its own, so the head doesn't repeat its first line.
-  { absent: `${githubThread} > summary .title` }, { expect: `${githubThread} > summary .source`, text: 'On GitHub' }, { expect: `${githubThread} > summary .state`, text: '· open' }, { expect: `${githubThread} > summary .source svg` }, { after: [`${githubThread} > summary .gap`, `${githubThread} > summary .source`] },
+  { absent: `${githubThread} > summary .title` }, { expect: `${githubThread} > summary .source`, text: 'On GitHub' }, { expect: `${githubThread} > summary .state`, text: '· open' }, { expect: `${githubThread} > summary .source ${tanuki}` }, { after: [`${githubThread} > summary .gap`, `${githubThread} > summary .source`] },
   // The kind in its color and semibold, as the sidebar icon and the hover card show it; the status in grey like the place.
   { same: [`${githubThread} > summary .source`, '#nav-threads .nav-thread.github:not(.resolved) .nav-kind', 'color'] }, { same: [`${userThread} > summary .source`, '#nav-threads .nav-thread.local:not(.resolved) .nav-kind', 'color'] },
   { same: [`${resolvedThread} > summary .source`, '#nav-threads .nav-thread.resolved .nav-kind', 'color'] }, { differs: [`${githubThread} > summary .source`, `${userThread} > summary .source`, 'color'] },
@@ -669,15 +669,16 @@ const foldedPullRequest: OverviewState = {
 const gitlabFeatures: ForgeFeatures = { name: 'GitLab', updateBranchMethods: ['rebase'] };
 const inGitlab = (made: Scene): Scene => ({ ...made, state: { ...made.state, features: gitlabFeatures }, messages: made.messages.map((message) => 'state' in message && message.state !== undefined ? { ...message, state: { ...message.state, features: gitlabFeatures } } : message) });
 const octicon = 'svg[viewBox="0 0 24 25"]';
-/** A GitLab PR says GitLab wherever the page names its code host, shows no GitHub mark, and updates the branch with the one method GitLab has. */
+const tanuki = 'svg path[d^="M14.329 6.922"]';
+/** A GitLab PR says GitLab wherever the page names its code host, shows GitLab's mark instead of GitHub's, and updates the branch with the one method GitLab has. */
 const gitlabScenes: Record<string, Scene> = {
   'gitlab-files': inGitlab(filesTabScene(1280, [
     { expect: `${githubThread} > summary .source`, text: 'On GitLab' }, { absent: `${githubThread} > summary .source ${octicon}` }, { expect: `${githubThread} > summary .source svg` },
     { shot: 'gitlab-files.png' },
-    { click: `${githubThread} .actions .more`, expect: '.thread-menu .picker-row:has-text("Open on GitLab")' }, { absent: '.thread-menu .picker-row:has-text("GitHub")' }, { absent: `.thread-menu ${octicon}` }, { shot: 'gitlab-thread-menu.png' },
+    { click: `${githubThread} .actions .more`, expect: '.thread-menu .picker-row:has-text("Open on GitLab")' }, { absent: '.thread-menu .picker-row:has-text("GitHub")' }, { absent: `.thread-menu ${octicon}` }, { expect: `.thread-menu ${tanuki}` }, { shot: 'gitlab-thread-menu.png' },
   ])),
   'gitlab-header': scene({ ...withMerge({ checks: checksWith({}), reviewers: [{ name: 'alice', state: 'approved' }] }, { state: 'behind', reviewDecision: 'approved', canUpdateBranch: true }), features: gitlabFeatures }, [
-    { click: '#page-menu-button', expect: '#page-menu #pr', text: 'Open on GitLab' }, { absent: `#page-menu #pr ${octicon}` }, { expect: '#page-menu #pr svg' }, { absent: '#page-menu :text("GitHub")' }, { shot: 'gitlab-page-menu.png' }, { press: 'Escape' },
+    { click: '#page-menu-button', expect: '#page-menu #pr', text: 'Open on GitLab' }, { absent: `#page-menu #pr ${octicon}` }, { expect: `#page-menu #pr ${tanuki}` }, { absent: '#page-menu :text("GitHub")' }, { shot: 'gitlab-page-menu.png' }, { press: 'Escape' },
     { absent: `#head ${octicon}` },
     { click: '#status-button', expect: '#update-branch', text: 'Update with rebase' }, { shot: 'gitlab-merge-menu.png' },
     { click: '#update-branch', absent: '.update-menu' }, { absent: '#merge-menu :text("GitHub")' },

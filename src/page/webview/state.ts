@@ -151,8 +151,8 @@ export const received: Received = {
 
 /** The code host's name for page copy; GitHub until the first state arrives. */
 export const hostName = (): string => received.current?.features.name ?? 'GitHub';
-/** GitHub's mark for GitHub, a neutral link icon for other code hosts. */
-export const hostIcon = (): string => hostName() === 'GitHub' ? icons.github : icons.link;
+/** The code host's mark. */
+export const hostIcon = (): string => hostName() === 'GitHub' ? icons.github : icons.gitlab;
 
 export interface Ui {
   /** The open menu under a Files toolbar button: the range or the file filter. */
