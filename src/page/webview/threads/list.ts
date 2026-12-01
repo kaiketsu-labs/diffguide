@@ -101,9 +101,15 @@ let threadHoverTimer = 0;
 function hoverPreview(node: HTMLElement, thread: Thread): void {
   node.addEventListener('mouseenter', () => {
     clearTimeout(threadHoverTimer);
-    threadHoverTimer = window.setTimeout(() => { if (node.isConnected) showThreadHover(node, thread); }, 400);
+    // Once a card is open, sliding onto the next item swaps it at once instead of waiting again.
+    if (threadHover.matches(':popover-open')) showThreadHover(node, thread);
+    else threadHoverTimer = window.setTimeout(() => { if (node.isConnected) showThreadHover(node, thread); }, 400);
   });
-  node.addEventListener('mouseleave', hideThreadHover);
+  node.addEventListener('mouseleave', () => {
+    clearTimeout(threadHoverTimer);
+    // A short grace, so crossing the gap between two items keeps the card open.
+    threadHoverTimer = window.setTimeout(hideThreadHover, 150);
+  });
   node.addEventListener('mousedown', hideThreadHover);
 }
 

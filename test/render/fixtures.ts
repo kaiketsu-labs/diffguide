@@ -545,7 +545,7 @@ const formsScene = (width: number): Scene => ({
 const guideScene = (width: number): Scene => ({ ...filesTabScene(width), saved: { view: 'code', order: 'guide' }, steps: [
   { expect: '.chapter-code .file[data-path="src/auth/user.ts"] td.num.cited', count: 3 }, { scrollTo: '.step-wrap[data-key="g0.0"]', scroll: 0 }, ...tabsRowChecks(width === 1280 ? 'files-tab-guide.png' : `files-tab-guide-${width}.png`),
   { scrollTo: `.chapter-code ${userThread}` }, { differs: [userThread, '.chapter-code .diff', 'background-color'] }, { css: [userThread, '', 'border-top-style', 'solid'] }, { css: [userThread, '', 'border-top-width', '1px'] },
-  { expect: `${userThread} > summary .source`, text: 'Local · answered' }, { absent: `${userThread} .pill` }, { absent: `${userThread} .actions button:visible:text-is("Publish")` },
+  { expect: `${userThread} > summary .source`, text: 'Local' }, { expect: `${userThread} > summary .state`, text: '· answered' }, { absent: `${userThread} .pill` }, { absent: `${userThread} .actions button:visible:text-is("Publish")` },
   { expect: `${userThread} .actions button.reply:not(.quiet)` }, { single: ['.actions, .composer-actions', 'button.primary, button.agent'] }, { center: userThread, shot: `files-tab-guide-thread-${width}.png` },
 ] });
 const userThread = '#thread-11111111-1111-1111-1111-111111111111';
@@ -613,7 +613,7 @@ const threadChecks = (width: number): Step[] => [
   { center: userThread }, { flush: [userThread, `${userHead} label.viewed`, 3] }, { css: [`${userHead} label.viewed`, '', 'border-top-left-radius', '999px'] },
   // The card keeps its own surface and border, so it stands apart from the code.
   { differs: [userThread, userDiff, 'background-color'] }, { css: [userThread, '', 'border-top-style', 'solid'] }, { css: [userThread, '', 'border-top-width', '1px'] }, { css: [userThread, '', 'border-left-width', '1px'] },
-  { absent: `${userThread} > summary .title` }, { expect: `${userThread} > summary .source`, text: 'Local · answered' }, { expect: `${userThread} > summary .source svg` }, { level: [`${userThread} > summary .source svg`, `${userThread} > summary .source`] }, { absent: `${userThread} .pill` },
+  { absent: `${userThread} > summary .title` }, { expect: `${userThread} > summary .source`, text: 'Local' }, { expect: `${userThread} > summary .state`, text: '· answered' }, { expect: `${userThread} > summary .source svg` }, { level: [`${userThread} > summary .source svg`, `${userThread} > summary .source`] }, { absent: `${userThread} .pill` },
   { css: [`${userThread} > summary .at`, '', 'display', 'none'] }, { tallest: [`${userThread} > summary`, 32] }, 
   ...messageChecks,
   { expect: `${userThread} .actions button:visible:text-is("Reply")` }, { expect: `${userThread} .actions button:visible:text-is("Resolve")` }, { expect: `${userThread} .actions button.reply:not(.quiet)` }, { expect: `${userThread} .actions button.resolve:not(.quiet)` }, { expect: `${userThread} .actions button.reply svg` }, { expect: `${userThread} .actions button.resolve svg` },
@@ -628,10 +628,14 @@ const threadChecks = (width: number): Step[] => [
   { press: 'Escape', absent: '.thread-menu' },
   { center: githubThread }, { same: [githubThread, userThread, 'border-top-color'] }, { differs: [githubThread, userDiff, 'background-color'] }, { flush: [githubThread, `${userHead} label.viewed`, 3] },
   // A GitHub comment has no title of its own, so the head doesn't repeat its first line.
-  { absent: `${githubThread} > summary .title` }, { expect: `${githubThread} > summary .source`, text: 'GitHub · open' }, { expect: `${githubThread} > summary .source svg` }, { after: [`${githubThread} > summary .gap`, `${githubThread} > summary .source`] },
+  { absent: `${githubThread} > summary .title` }, { expect: `${githubThread} > summary .source`, text: 'On GitHub' }, { expect: `${githubThread} > summary .state`, text: '· open' }, { expect: `${githubThread} > summary .source svg` }, { after: [`${githubThread} > summary .gap`, `${githubThread} > summary .source`] },
+  // The kind in its color and semibold, as the sidebar icon and the hover card show it; the status in grey like the place.
+  { same: [`${githubThread} > summary .source`, '#nav-threads .nav-thread.github:not(.resolved) .nav-kind', 'color'] }, { same: [`${userThread} > summary .source`, '#nav-threads .nav-thread.local:not(.resolved) .nav-kind', 'color'] },
+  { same: [`${resolvedThread} > summary .source`, '#nav-threads .nav-thread.resolved .nav-kind', 'color'] }, { differs: [`${githubThread} > summary .source`, `${userThread} > summary .source`, 'color'] },
+  { css: [`${githubThread} > summary .source`, '', 'font-weight', '600'] }, { css: [`${githubThread} > summary .state`, '', 'font-weight', '400'] }, { same: [`${githubThread} > summary .state`, `${githubThread} > summary .at`, 'color'] },
   { shot: `files-tab-thread-github-${width}.png` },
   { click: `${githubThread} .actions .more`, expect: '.thread-menu .picker-row:has-text("Open on GitHub")' }, { press: 'Escape', absent: '.thread-menu' },
-  { center: resolvedThread }, { absent: `${resolvedThread}[open]` }, { expect: `${resolvedThread} > summary .source`, text: 'Local · resolved' }, { tallest: [resolvedThread, 36] }, { differs: [resolvedThread, userDiff, 'background-color'] }, { absent: `${resolvedThread} .actions:visible` },
+  { center: resolvedThread }, { absent: `${resolvedThread}[open]` }, { expect: `${resolvedThread} > summary .source`, text: 'Local' }, { expect: `${resolvedThread} > summary .state`, text: '· resolved' }, { tallest: [resolvedThread, 36] }, { differs: [resolvedThread, userDiff, 'background-color'] }, { absent: `${resolvedThread} .actions:visible` },
   { shot: `files-tab-thread-resolved-${width}.png` },
   { center: longTitled }, { tallest: [`${longTitled} > summary`, 32] }, { absent: `${longTitled} > summary .title` }, { inside: [`${longTitled} > summary .source`, longTitled] }, { shot: `files-tab-thread-long-${width}.png` },
   { expect: '#thread-more-11111111-1111-1111-1111-111111111111' },
@@ -1137,8 +1141,21 @@ export const scenes: Readonly<Record<string, Scene>> = {
     ] },
   hover: scene(pullRequest, [
     { scrollTo: '#files', hover: '.nav-thread', wait: 600, shot: 'hover-nav.png' },
-    { hover: '#files', wait: 100, shot: 'hover-gone.png' },
+    { hover: '#files', wait: 300, shot: 'hover-gone.png' },
   ], { saved: { view: 'files' } }),
+  // Once a card is open, the next thread's card shows at once; leaving the list closes it after a short pause.
+  navThreadSlide: { ...filesTabScene(1280), steps: [
+    { same: ['#nav-threads .nav-head .chevron', '#nav-threads .nav-kind', 'width'] }, { flush: ['#nav-threads .nav-head .chevron', '#nav-threads .nav-kind', 0.5] },
+    // Each header's arrow is the size of the arrows or icons below it and sits in their column, and its text starts where theirs does.
+    { same: ['#nav-threads .nav-head', '#nav-threads .nav-thread', 'gap'] }, { same: ['#nav-threads .nav-head', '#nav-threads .nav-thread', 'padding-left'] },
+    { same: ['#file-nav .nav-head .chevron', '#file-nav .nav-folder .chevron', 'width'] }, { flush: ['#file-nav .nav-head .chevron', '#file-nav .nav-folder .chevron', 0.5] },
+    { same: ['#file-nav .nav-head', '#file-nav .nav-folder', 'gap'] }, { same: ['#file-nav .nav-head', '#file-nav .nav-folder', 'padding-left'] },
+    { hover: '#nav-threads li:nth-child(1) .nav-thread', wait: 600, expect: '.thread-hover:popover-open .where', text: 'src/api/client.ts:8' },
+    { hover: '#nav-threads li:nth-child(2) .nav-thread', wait: 50, expect: '.thread-hover:popover-open .where', text: 'src/auth/user.ts:7', shot: 'nav-thread-slide.png' },
+    { hover: '#nav-threads li:nth-child(3) .nav-thread', wait: 50, expect: '.thread-hover:popover-open .where', text: 'src/auth/user.ts:9' },
+    { hover: '#file-filter', wait: 50, expect: '.thread-hover:popover-open' },
+    { wait: 300, absent: '.thread-hover:popover-open' },
+  ] },
   hoverCard: scene(pullRequest, [{ hover: '#nav-threads .nav-thread', wait: 600, expect: '.thread-hover:popover-open', shot: 'hover-card.png' }, { after: ['.thread-hover', '#nav-col'] }, { expect: '#guide-count', text: '2' }], { saved: { view: 'files' } }),
   // An open thread folds when resolved.
   resolveFold: scene(pullRequest, [

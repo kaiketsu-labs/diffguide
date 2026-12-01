@@ -55,9 +55,9 @@ document.body.append(frameParking);
 threadHover.popover = 'manual';
 document.body.append(threadHover);
 
-// A redraw can remove the hovered item without a mouseleave, so the preview also closes when the pointer moves off it.
-document.addEventListener('mouseover', (event) => {
-  if (ui.threadHoverAnchor !== undefined && (!ui.threadHoverAnchor.isConnected || !(event.target instanceof Node) || !ui.threadHoverAnchor.contains(event.target))) hideThreadHover();
+// A redraw can remove the hovered item without a mouseleave, so the preview also closes on the next pointer move.
+document.addEventListener('mouseover', () => {
+  if (ui.threadHoverAnchor !== undefined && !ui.threadHoverAnchor.isConnected) hideThreadHover();
 }, { passive: true });
 document.addEventListener('scroll', hideThreadHover, { capture: true, passive: true });
 

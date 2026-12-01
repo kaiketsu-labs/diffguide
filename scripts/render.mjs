@@ -211,6 +211,9 @@ async function renderScene(name) {
     if (step.absent && await page.$(step.absent)) errors.push(`expected no ${step.absent}`);
     if (step.shot) { await page.screenshot({ path: join(out, step.shot), fullPage: step.full === true }); shots.push(join(out, step.shot)); }
   }
+  // Every scene: no text in capitals by CSS, so headings read in sentence case.
+  const capitals = await page.evaluate(() => [...document.querySelectorAll('*')].filter((node) => getComputedStyle(node).textTransform === 'uppercase' && node.textContent?.trim()).map((node) => `${node.tagName.toLowerCase()}${node.id ? '#' + node.id : ''}${node.className && typeof node.className === 'string' ? '.' + node.className.trim().split(/\s+/).join('.') : ''}`));
+  if (capitals.length) errors.push(`expected no uppercase text, got ${[...new Set(capitals)].slice(0, 5).join(', ')}`);
   await writeFile(join(out, `${name}.posted.json`), JSON.stringify(await page.evaluate(() => window.__posted), null, 1));
   await page.close();
   const elapsed = performance.now() - started;

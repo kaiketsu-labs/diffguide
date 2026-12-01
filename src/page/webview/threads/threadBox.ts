@@ -111,14 +111,13 @@ export function strip<K extends keyof HTMLElementTagNameMap>(tag: K, kind: Threa
   return node;
 }
 
-/** A thread's one-line head: its source and status as text on the left, such as "Local · answered", and its place on the right. Only a thread about a whole file or PR, or one outside the diff's lines, names its place. */
+/** A thread's one-line head: its source and status as text on the left, such as "Local · answered", the kind in its color and the status in grey, and its place on the right. Only a thread about a whole file or PR, or one outside the diff's lines, names its place. */
 function threadHead(thread: Thread, note: string, status: readonly string[], place: string): HTMLElement {
   const node = el('summary', 'strip');
-  const source = el('span', 'source');
-  source.append(icon(kindMarks[threadKind(thread)]), [thread.source === 'github' ? 'GitHub' : kindLabels[threadKind(thread)], ...status.map((part) => part.toLowerCase())].join(' · '));
+  const source = kindLabel(threadKind(thread));
   source.title = note;
   const at = el('span', 'muted at' + (thread.scope === undefined ? ' line' : ''), place);
-  node.append(source, el('span', 'gap'), at);
+  node.append(source, ...status.map((part) => el('span', 'muted state', '· ' + part.toLowerCase())), el('span', 'gap'), at);
   return node;
 }
 
@@ -136,7 +135,7 @@ function drawThread(thread: Thread, chapter: boolean): HTMLElement {
   const fromAnalysis = thread.source === 'local' && thread.origin === 'analysis';
   const finding = thread.source === 'local' && thread.origin === 'review' ? thread.finding : undefined;
   const fromClaude = fromAnalysis || (thread.source === 'local' && thread.origin === 'review');
-  const box = el('details', 'thread ' + thread.source + (thread.pending ? ' pending' : '') + (fromAnalysis ? ' analysis' : '') + (thread.source === 'local' && thread.origin === 'review' ? ' review' : ''));
+  const box = el('details', 'thread ' + thread.source + (thread.pending ? ' pending' : '') + (fromAnalysis ? ' analysis' : '') + (thread.source === 'local' && thread.origin === 'review' ? ' review' : '') + (thread.resolved ? ' resolved' : ''));
   box.id = 'thread-' + thread.id;
   box.open = chapter || (threadOpen.get(thread.id) ?? !thread.resolved);
   box.addEventListener('toggle', () => {
