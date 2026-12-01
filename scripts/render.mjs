@@ -211,6 +211,26 @@ async function renderScene(name) {
     if (step.absent && await page.$(step.absent)) errors.push(`expected no ${step.absent}`);
     if (step.shot) { await page.screenshot({ path: join(out, step.shot), fullPage: step.full === true }); shots.push(join(out, step.shot)); }
   }
+  // Every scene: no element shows the same icon twice in a row.
+  const doubled = await page.evaluate(() => [...document.querySelectorAll('svg')].filter((svg) => { const before = svg.previousElementSibling; return before?.tagName.toLowerCase() === 'svg' && before.outerHTML === svg.outerHTML && svg.getClientRects().length > 0; }).map((svg) => { const parent = svg.parentElement; return `${parent?.tagName.toLowerCase()}${parent?.className && typeof parent.className === 'string' ? '.' + parent.className.trim().split(/\s+/).join('.') : ''} "${parent?.textContent?.trim().slice(0, 30)}"`; }));
+  if (doubled.length) errors.push(`expected each icon once, got doubled icons in ${[...new Set(doubled)].slice(0, 5).join(', ')}`);
+  // Every scene: a separator dot needs text right after it on its line, or it dangles.
+  const dangling = await page.evaluate(() => [...document.querySelectorAll('body *')].filter((node) => node.children.length === 0 && node.getClientRects().length > 0 && /(^|\s)·$/u.test(node.textContent?.trim() ?? '')).filter((node) => {
+    const dot = node.getBoundingClientRect();
+    const scope = node.parentElement?.parentElement ?? document.body;
+    const walker = document.createTreeWalker(scope, NodeFilter.SHOW_TEXT);
+    walker.currentNode = node.lastChild ?? node;
+    for (let text = walker.nextNode(); text; text = walker.nextNode()) {
+      if (!text.textContent?.trim()) continue;
+      const range = document.createRange();
+      range.selectNodeContents(text);
+      const box = [...range.getClientRects()].find((rect) => rect.width > 0);
+      if (!box) continue;
+      return Math.abs(box.top - dot.top) > 4 || box.left - dot.right > 24;
+    }
+    return true;
+  }).map((node) => `${node.tagName.toLowerCase()}${node.className && typeof node.className === 'string' ? '.' + node.className.trim().split(/\s+/).join('.') : ''} "${node.parentElement?.textContent?.trim().slice(0, 30)}"`));
+  if (dangling.length) errors.push(`expected no dangling separator dot, got ${[...new Set(dangling)].slice(0, 5).join(', ')}`);
   // Every scene: no text in capitals by CSS, so headings read in sentence case.
   const capitals = await page.evaluate(() => [...document.querySelectorAll('*')].filter((node) => getComputedStyle(node).textTransform === 'uppercase' && node.textContent?.trim()).map((node) => `${node.tagName.toLowerCase()}${node.id ? '#' + node.id : ''}${node.className && typeof node.className === 'string' ? '.' + node.className.trim().split(/\s+/).join('.') : ''}`));
   if (capitals.length) errors.push(`expected no uppercase text, got ${[...new Set(capitals)].slice(0, 5).join(', ')}`);

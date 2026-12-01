@@ -117,7 +117,7 @@ function threadHead(thread: Thread, note: string, status: readonly string[], pla
   const source = kindLabel(threadKind(thread));
   source.title = note;
   const at = el('span', 'muted at' + (thread.scope === undefined ? ' line' : ''), place);
-  node.append(source, ...status.map((part) => el('span', 'muted state', '· ' + part.toLowerCase())), el('span', 'gap'), at);
+  node.append(source, ...status.filter((part) => part !== '').map((part) => el('span', 'muted state', '· ' + part.toLowerCase())), el('span', 'gap'), at);
   return node;
 }
 

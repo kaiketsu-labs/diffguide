@@ -536,6 +536,7 @@ const filesTabState: OverviewState = {
   github: [{ id: 'g-files-1', location: 'src/auth/user.ts:9', text: 'Could this return early?', status: 'Open', url: 'https://github.com/acme/app/pull/142#discussion_r1', path: 'src/auth/user.ts', side: 'new', startLine: 9, endLine: 9, outdated: false, resolved: false, pending: false,
     messages: [{ id: 'gm1', author: 'alice', avatarUrl: '', html: '<p>Could this return early instead of nesting?</p>', body: 'Could this return early instead of nesting?', canDelete: false, canEdit: false, canHide: false, canReact: false, edited: false, reactions: [], pending: false, createdAt: ago(80) }] }],
 };
+const freshThreadState: OverviewState = { ...filesTabState, threads: filesTabState.threads.map((each) => each.id === 'bbbbbbbb-2222-2222-2222-222222222222' ? { ...each, status: '' } : each) };
 const filesTabScene = (width: number, extra: readonly Step[] = [], tail: readonly Step[] = []): Scene => ({
   state: filesTabState, messages: [{ state: filesTabState }, { ...filesMessage, files: filesTabFiles }], saved: { view: 'files' }, width, height: 900, steps: [...extra, ...tail],
 });
@@ -1145,6 +1146,11 @@ export const scenes: Readonly<Record<string, Scene>> = {
     { scrollTo: '#files', hover: '.nav-thread', wait: 600, shot: 'hover-nav.png' },
     { hover: '#files', wait: 300, shot: 'hover-gone.png' },
   ], { saved: { view: 'files' } }),
+  // A Local thread Claude is still working on has no status yet, so its head shows the kind alone.
+  freshThread: { ...filesTabScene(1280), state: freshThreadState, messages: [{ state: freshThreadState }, { ...filesMessage, files: filesTabFiles }], steps: [
+    { center: '#thread-bbbbbbbb-2222-2222-2222-222222222222' }, { expect: '#thread-bbbbbbbb-2222-2222-2222-222222222222 > summary .source', text: 'Local' },
+    { absent: '#thread-bbbbbbbb-2222-2222-2222-222222222222 > summary .state' }, { shot: 'fresh-thread.png' },
+  ] },
   // Once a card is open, the next thread's card shows at once; leaving the list closes it after a short pause.
   navThreadSlide: { ...filesTabScene(1280), steps: [
     // Headers sit just inside the filter box's border; rows start one tree step in, the same in Files and Threads.

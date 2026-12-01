@@ -3,7 +3,7 @@ import { type FileFolder, fileTree, treeOrder } from '../../../core/fileTree.js'
 import type { FileDiff } from '../../../core/unifiedDiff.js';
 import { icons } from '../../icons.js';
 import { toolButton } from '../conversation/comment.js';
-import { $, button, chevronMark, el, icon, pathParts, titled } from '../dom.js';
+import { $, chevronMark, el, iconButton, pathParts, titled } from '../dom.js';
 import { guideIntro } from '../guide/model.js';
 import { railItem, railNode, renderGuide } from '../guide/render.js';
 import { rangeLabel, renderRangeControls } from '../range.js';
@@ -251,9 +251,7 @@ export function headActions(toggle: () => void, ...actions: HTMLButtonElement[])
 
 /** A text action of a file header; `tip` says more than the label. */
 export function textAction(svg: string, label: string, tip: string, onClick: () => void): HTMLButtonElement {
-  const action = titled(button(label, onClick), tip);
-  action.prepend(icon(svg));
-  return action;
+  return titled(iconButton(svg, label, onClick), tip);
 }
 
 /** Preview, or Diff while previewing, for a file that can be previewed and still has a readable diff. */
