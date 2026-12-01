@@ -63,7 +63,7 @@
     "typecheck": "tsc --noEmit",
     "pretest": "npm run build",
     "test": "node scripts/test.mjs",
-    "prerender": "npm run build",
+    "prerender": "npm run build && playwright-core install --only-shell chromium",
     "render": "node scripts/render.mjs",
     "bench": "node scripts/bench.mjs",
     "demo": "node scripts/demo.mjs",
