@@ -2,10 +2,11 @@
 import type { ChangeRequestConversation, ChangeRequestDetails, MergeMethod } from '../../../core/forge.js';
 import type { OverviewState } from '../../protocol.js';
 import { isWriter } from '../conversation/comment.js';
-import { $, el, popIn, popOut, setLabel, stateIcon, type StateShape } from '../dom.js';
+import { icons } from '../../icons.js';
+import { $, el, icon, popIn, popOut, setLabel, stateIcon, type StateShape } from '../dom.js';
 import { closeToolbarMenu, menuRow, openToolbarMenu } from '../menus.js';
 import { commitsOf } from '../range.js';
-import { received, ui } from '../state.js';
+import { hostName, received, ui } from '../state.js';
 import { changePullRequest } from '../status.js';
 
 /** The open merge form; its button confirms on the next click, after `openedAt` plus a double-click's time. */
@@ -138,11 +139,23 @@ export function openMethodMenu(): void {
   }, true)), 'method-menu');
 }
 
+/** The ways the code host can update the branch; the button runs the only one directly. */
+const updateMethods = (): readonly ('merge' | 'rebase')[] => received.current?.features.updateBranchMethods ?? [];
+
+/** Labels the Update branch button for the only method the code host offers, else for the menu. */
+export function drawUpdateButton(): void {
+  const [only, ...more] = updateMethods();
+  $('update-branch').replaceChildren(icon(icons.sync), only !== undefined && more.length === 0 ? 'Update with ' + only : 'Update branch');
+  $('update-branch').setAttribute('aria-haspopup', String(more.length > 0));
+}
+
 export function openUpdateMenu(): void {
   const update = (method: 'merge' | 'rebase'): void => { closeToolbarMenu(); changePullRequest({ action: 'update-branch', method }); };
+  const [only, ...more] = updateMethods();
+  if (only !== undefined && more.length === 0) { update(only); return; }
   openToolbarMenu('update-branch', [
-    menuRow(['Update with merge commit'], false, (on) => { if (on) update('merge'); }, true),
-    menuRow([el('span', '', 'Update with rebase'), el('span', 'muted', 'Rewrites commits')], false, (on) => { if (on) update('rebase'); }, true),
+    ...updateMethods().includes('merge') ? [menuRow(['Update with merge commit'], false, (on) => { if (on) update('merge'); }, true)] : [],
+    ...updateMethods().includes('rebase') ? [menuRow([el('span', '', 'Update with rebase'), el('span', 'muted', 'Rewrites commits')], false, (on) => { if (on) update('rebase'); }, true)] : [],
   ], 'update-menu');
 }
 
@@ -175,7 +188,7 @@ export function mergeSummary(details: ChangeRequestDetails, conversation: Change
   ];
   const waiting = [
     ...count('pending') ? [plural(count('pending'), 'check') + ' still running'] : [],
-    ...details.mergeable === 'unknown' ? ['GitHub is checking for conflicts'] : [],
+    ...details.mergeable === 'unknown' ? [`${hostName()} is checking for conflicts`] : [],
   ];
   const sentence = (parts: readonly string[]): string => {
     const text = parts.length > 1 ? parts.slice(0, -1).join(', ') + ' and ' + parts.at(-1) : parts[0] ?? '';

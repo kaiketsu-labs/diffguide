@@ -6,7 +6,7 @@ import { $, agentButton, button, el, titled } from '../dom.js';
 import { markViewed, selectedReadIds, unmarkRead } from '../files/marks.js';
 import { renderFiles } from '../files/render.js';
 import { selectedText } from '../files/selection.js';
-import { collapsed, prefs, received, save, ui } from '../state.js';
+import { collapsed, hostName, prefs, received, save, ui } from '../state.js';
 import { post } from '../transport.js';
 import type { Composer, FileComposer, Intent } from '../types.js';
 import { sending } from './threadBox.js';
@@ -32,7 +32,7 @@ export function composerBox(draft: Composer): HTMLElement {
   toggle.hidden = received.current?.localMode === true;
   toggle.setAttribute('role', 'group');
   toggle.setAttribute('aria-label', 'Who sees this comment');
-  for (const [value, label] of [['claude', 'Local'], ['github', 'On GitHub']] as const) {
+  for (const [value, label] of [['claude', 'Local'], ['github', `On ${hostName()}`]] as const) {
     const on = draft.target === value || (!draft.target && value === 'claude');
     const option = button(label, () => { draft.target = value; ui.focusNext = 'composer'; save(); renderFiles([draft.path]); });
     option.setAttribute('aria-pressed', String(on));
@@ -74,7 +74,7 @@ export function composerBox(draft: Composer): HTMLElement {
   const cancelLink = button('Cancel', cancel, 'quiet');
   const needText: HTMLButtonElement[] = [];
   const onDraft = (value: string): void => { draft.text = value; save(); for (const each of needText) each.disabled = sending.has('composer') || !value.trim(); };
-  const area = github ? githubField('composer', draft.text, 'Comment on GitHub', onDraft, submit, cancel) : textarea('composer', draft.text, draft.columns ? 'Ask about the marked text' : 'Ask about these lines', onDraft, submit, cancel);
+  const area = github ? githubField('composer', draft.text, `Comment on ${hostName()}`, onDraft, submit, cancel) : textarea('composer', draft.text, draft.columns ? 'Ask about the marked text' : 'Ask about these lines', onDraft, submit, cancel);
   const busySending = sending.has('composer');
   const row = el('div', 'row actions composer-actions');
   if (github) {
@@ -84,7 +84,7 @@ export function composerBox(draft: Composer): HTMLElement {
     const reviewing = received.current?.details?.pendingComments !== undefined;
     const now = button(busySending && !ui.sentPending ? 'Sending…' : 'Post now', () => send(false));
     now.disabled = busySending || reviewing;
-    now.title = reviewing ? 'You have a review in progress, so GitHub adds new comments to it. Submit the review to publish them.' : 'Posts on GitHub right away.';
+    now.title = reviewing ? `You have a review in progress, so ${hostName()} adds new comments to it. Submit the review to publish them.` : `Posts on ${hostName()} right away.`;
     row.append(...reviewing ? [titled(el('span', 'chip pending', 'Review in progress'), 'New comments go into your pending review.')] : [], el('span', 'gap'), cancelLink, now, review);
   } else {
     const implement = agentButton('implement', 'Implement', () => send(true, 'implement'));
@@ -103,7 +103,7 @@ export function composerBox(draft: Composer): HTMLElement {
       save();
       renderFiles([draft.path]);
     }, 'quiet small');
-    suggest.title = 'Start a suggestion from these lines. On GitHub it becomes a change the author can commit.';
+    suggest.title = `Start a suggestion from these lines. On ${hostName()} it becomes a change the author can commit.`;
     head.append(suggest);
   }
   head.append(el('span', 'gap'));
@@ -130,7 +130,7 @@ export function fileComposerBox(draft: FileComposer): HTMLElement {
   toggle.hidden = received.current?.localMode === true;
   toggle.setAttribute('role', 'group');
   toggle.setAttribute('aria-label', 'Who sees this comment');
-  for (const [value, label] of [['claude', 'Local'], ['github', 'On GitHub']] as const) {
+  for (const [value, label] of [['claude', 'Local'], ['github', `On ${hostName()}`]] as const) {
     const option = button(label, () => { draft.target = value; ui.focusNext = 'file-composer'; save(); renderFiles([draft.path]); });
     option.setAttribute('aria-pressed', String(draft.target === value || (!draft.target && value === 'claude')));
     toggle.append(option);
@@ -150,7 +150,7 @@ export function fileComposerBox(draft: FileComposer): HTMLElement {
   const row = el('div', 'row actions composer-actions');
   const needText: HTMLButtonElement[] = [];
   const onDraft = (value: string): void => { draft.text = value; save(); for (const each of needText) each.disabled = sending.has('file-composer') || !value.trim(); };
-  const area = github ? githubField('file-composer', draft.text, 'Comment on GitHub', onDraft, () => send('ask'), cancel)
+  const area = github ? githubField('file-composer', draft.text, `Comment on ${hostName()}`, onDraft, () => send('ask'), cancel)
     : textarea('file-composer', draft.text, 'Ask about this file', onDraft, () => send('ask'), cancel);
   if (github) {
     const review = button(busySending && ui.sentPending ? 'Sending…' : 'Add to review', () => send('ask', true), 'primary');
@@ -159,7 +159,7 @@ export function fileComposerBox(draft: FileComposer): HTMLElement {
     const reviewing = received.current?.details?.pendingComments !== undefined;
     const now = button(busySending && !ui.sentPending ? 'Sending…' : 'Post now', () => send('ask', false));
     now.disabled = busySending || reviewing;
-    now.title = reviewing ? 'You have a review in progress, so GitHub adds new comments to it. Submit the review to publish them.' : 'Posts on GitHub right away.';
+    now.title = reviewing ? `You have a review in progress, so ${hostName()} adds new comments to it. Submit the review to publish them.` : `Posts on ${hostName()} right away.`;
     row.append(...reviewing ? [titled(el('span', 'chip pending', 'Review in progress'), 'New comments go into your pending review.')] : [], el('span', 'gap'), button('Cancel', cancel, 'quiet'), now, review);
   } else {
     const implement = agentButton('implement', 'Implement', () => send('implement'));

@@ -8,7 +8,7 @@ import { guideIntro } from '../guide/model.js';
 import { railItem, railNode, renderGuide } from '../guide/render.js';
 import { rangeLabel, renderRangeControls } from '../range.js';
 import { showCodeTab } from '../render.js';
-import { collapsed, guided, prefs, previewing, received, save, ui } from '../state.js';
+import { collapsed, guided, hostName, prefs, previewing, received, save, ui } from '../state.js';
 import { fileComposerBox, openFileComposer } from '../threads/composer.js';
 import { allThreads, inFiles, standalone } from '../threads/model.js';
 import { threadBox } from '../threads/threadBox.js';
@@ -126,7 +126,7 @@ export function renderFiles(only?: readonly (string | undefined)[] | 'state'): v
           const head = el('div', 'folder-head');
           head.dataset.folder = child.path;
           const holdsLocal = Object.keys(received.current?.local ?? {}).some((path) => path.startsWith(child.path + '/'));
-          head.append(el('span', 'name', child.name), ...(holdsLocal ? [localMarkOf('unpushed', 'Holds files with work GitHub does not have yet')] : []), el('span', 'muted progress'));
+          head.append(el('span', 'name', child.name), ...(holdsLocal ? [localMarkOf('unpushed', `Holds files with work ${hostName()} does not have yet`)] : []), el('span', 'muted progress'));
           const { node, rail } = railNode(head, depth, isCollapsed, () => { collapsed.set('folder:' + child.path, !isCollapsed); save(); renderFiles(); });
           put(parent, depth, node);
           if (!isCollapsed) append(rail, child, depth + 1);
@@ -323,7 +323,7 @@ function fileBox(file: FileDiff, threads: readonly Thread[], wait = false): HTML
     comments.title = unresolved === threads.length ? '' : unresolved + ' open';
   }
   const chips = file.generated ? [el('span', 'file-chip', 'Generated')] : isLarge(file) ? [el('span', 'file-chip', 'Large diff')] : [];
-  for (const chip of chips) chip.title = file.generated ? 'Generated file. GitHub folds these by default.' : 'Large diff, folded by default.';
+  for (const chip of chips) chip.title = file.generated ? `Generated file. ${hostName()} folds these by default.` : 'Large diff, folded by default.';
   const commentFile = textAction(icons.comment, 'Comment', 'Comment on the whole file', () => openFileComposer(file.path));
   commentFile.hidden = !received.atHead || file.change === 'deleted';
   const themeIcon = received.fileIcons?.byPath[file.path];

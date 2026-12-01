@@ -2,6 +2,7 @@ import { mkdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { anchorFromText } from '../../core/anchors.js';
 import type { ChangeRequestComment, ChangeRequestDetails, ChangeRequestEdit, ChangeRequestSummary, ConversationComment, Forge, RemoteThread, ReviewEvent, ReviewerSet, TimelineItem } from '../../core/forge.js';
+import { githubFeatures } from '../../core/forge.js';
 import { git, readPullRequestBase, reviewDataPath } from '../../core/git/worktrees.js';
 import { type Analysis, changeBlocks } from '../../core/prAnalysis.js';
 import { createReviewStore } from '../../core/store.js';
@@ -45,6 +46,7 @@ export function createDemoForge(): Forge {
   };
 
   const forge: Forge = {
+    features: githubFeatures,
     readRepository: async () => demoRepository,
     listMine: async () => fixture.mine.map(editSummary),
     listReviewRequested: async () => fixture.reviewRequested,

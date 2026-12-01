@@ -1,8 +1,7 @@
 import * as vscode from 'vscode';
 import type { ChangeRequestSummary, ListVersion } from '../../core/forge.js';
 import type { PullRequestRole } from '../../core/git/worktrees.js';
-import { GitHubSignInRequired } from '../../forges/github/githubApi.js';
-import { parsePullRequestLink } from '../../forges/github/remotes.js';
+import { parseChangeRequestLink, signInTarget } from './forges.js';
 import {
   allOpenItem, allOpenRootItem, authorKey, awaitingReviewKey, groupByKey, hiddenKey, Known, limited, messageItem, parallelListings, pinKey, pinnedItem, pinnedKey,
   pullRequestItem, pullRequestKey, pullRequestsOf, repositoryItem, roleItem, roles, sectionItem, snapshotKey,
@@ -180,10 +179,10 @@ export class PullRequestTree implements vscode.TreeDataProvider<Node> {
     return this.author === undefined ? listing.openCount : undefined;
   }
 
-  /** Open the review page of a PR named by a GitHub link or `owner/name#57`, from the workspace folder that holds its repository. */
+  /** Open the review page of a PR named by a GitHub or GitLab link, `owner/name#57` or `group/project!57`, from the workspace folder that holds its repository. */
   async openLink(link: string): Promise<void> {
-    const parsed = parsePullRequestLink(link);
-    if (parsed === undefined) throw new Error(`Not a GitHub PR link: ${link.trim()}`);
+    const parsed = parseChangeRequestLink(link);
+    if (parsed === undefined) throw new Error(`Not a GitHub PR or GitLab MR link: ${link.trim()}`);
     const fullName = `${parsed.owner}/${parsed.name}`;
     const listing = await this.#listingFor(parsed.host, fullName);
     if (listing === undefined) throw new Error(`No workspace folder holds ${fullName}. Open a clone of it to review #${parsed.number}.`);
@@ -453,11 +452,11 @@ export class PullRequestTree implements vscode.TreeDataProvider<Node> {
     }
     const failed = listings.flatMap((listing): Node[] => listing.kind === 'failed'
       ? [{ kind: 'message', text: shown.length === 1 ? listing.message : `${listing.folder}: ${listing.message}`, ...listing.signIn === undefined
-        ? { icon: 'warning' } : { icon: 'account', command: { command: 'diffGuide.signInToGitHub', title: 'Sign in to GitHub', arguments: [listing.signIn] } } }]
+        ? { icon: 'warning' } : { icon: 'account', command: signInCommand(listing.signIn) } }]
       : []);
     const ready = listings.filter((listing): listing is Ready => listing.kind === 'ready');
     const signIn = ready.length === 0 ? listings.find((listing) => listing.kind === 'failed' && listing.signIn !== undefined) : undefined;
-    void vscode.commands.executeCommand('setContext', 'diffGuide.gitHubSignIn', signIn?.kind === 'failed' ? signIn.signIn : undefined);
+    void vscode.commands.executeCommand('setContext', 'diffGuide.gitHubSignIn', signIn?.kind === 'failed' ? signIn.signIn?.replace(/^gitlab:.*/u, 'gitlab') : undefined);
     if (signIn !== undefined) return [];
     if (ready.length === 0) return failed;
     const pinnedRows = this.#pinnedRows(ready);
@@ -527,7 +526,14 @@ export class PullRequestTree implements vscode.TreeDataProvider<Node> {
       return listing;
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : String(error);
-      return error instanceof GitHubSignInRequired ? { kind: 'failed', folder, message, signIn: error.provider } : { kind: 'failed', folder, message };
+      const signIn = signInTarget(error);
+      return signIn === undefined ? { kind: 'failed', folder, message } : { kind: 'failed', folder, message, signIn };
     }
   }
+}
+
+function signInCommand(target: string): vscode.Command {
+  return target.startsWith('gitlab:')
+    ? { command: 'diffGuide.signInToGitLab', title: 'Sign in to GitLab', arguments: [target.slice('gitlab:'.length)] }
+    : { command: 'diffGuide.signInToGitHub', title: 'Sign in to GitHub', arguments: [target] };
 }

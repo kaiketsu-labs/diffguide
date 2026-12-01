@@ -6,7 +6,6 @@ import type { ChangeRequestSummary, Forge, WorkspaceRepository } from '../../cor
 import { isWorkspaceRelativePath } from '../../core/git/git.js';
 import { ensureWorktree, hasWorktree, type PullRequestRole, removeWorktree, worktreePath } from '../../core/git/worktrees.js';
 import { FileReviews } from '../../core/reviewedFiles.js';
-import { parsePullRequestLink } from '../../forges/github/remotes.js';
 import { openingOverviewState } from '../../page/overviewState.js';
 import type { OverviewReveal } from '../../page/protocol.js';
 import type { PageHost } from '../../page/pullRequest/context.js';
@@ -16,6 +15,7 @@ import { latestAnswers, type SeenAnswers } from './claudeAnswers.js';
 import { claudeFinished } from './claudeStatus.js';
 import { DefinitionPeeks } from './definitions.js';
 import { readFileIcons } from './fileIcons.js';
+import { parseChangeRequestLink } from './forges.js';
 import { listRepositoryFiles, connectedClaudeStatus, toDisposable, wholeFile } from './localReview.js';
 import type { LocalSession } from './localSessions.js';
 import { openPullRequestFile, readBaseContent } from './pullRequestDiff.js';
@@ -41,7 +41,7 @@ export function pullRequestPages(
     const pageKey = `${repository}#${pullRequest.number}`;
     // A new worktree waits for GitHub's fetches, so its tab shows from the PR's summary meanwhile.
     if (onCheckout === undefined && !isPageOpen(pageKey) && !await hasWorktree(checkout.storageRoot, repository, pullRequest.number)
-      && !showOpeningPage(pageKey, openingOverviewState(pullRequest), context.extensionUri)) return;
+      && !showOpeningPage(pageKey, openingOverviewState(pullRequest, provider.features), context.extensionUri)) return;
     try {
       await openPage(checkout, provider, repository, pullRequest, role, reveal, onCheckout);
     } catch (error: unknown) {
@@ -97,7 +97,7 @@ export function pullRequestPages(
         const mine = (await otherProvider.listMine()).some((each) => each.number === number);
         await showOverview(target, otherProvider, name, summary, mine ? 'author' : 'reviewer');
       },
-      parseLink: parsePullRequestLink,
+      parseLink: parseChangeRequestLink,
     };
     const page = pullRequestPageController({ provider, repository, pullRequest, role, folder, opened, fileReviews, revealed, onCheckout: onCheckout !== undefined, host });
     const read = onCheckout === undefined ? page.read : async (): ReturnType<typeof page.read> => ({

@@ -1,4 +1,5 @@
 import type { AgentStep } from '../../src/core/agent.js';
+import { type ForgeFeatures, githubFeatures } from '../../src/core/forge.js';
 import { changeBlocks } from '../../src/core/prAnalysis.js';
 import type { DiffLine, FileDiff } from '../../src/core/unifiedDiff.js';
 import { openingOverviewState } from '../../src/page/overviewState.js';
@@ -127,7 +128,7 @@ const thread = (id: string, path: string, line: number, title: string, minutes: 
 /** A PR with GitHub details, two reviewers, failing and passing checks, three Local threads and an unpushed commit. */
 export const pullRequest: OverviewState = {
   title: '#42 Fix parser', number: 42, heading: 'Fix parser', author: 'octo', headBranch: 'fix/parser', baseBranch: 'main',
-  url: 'https://github.com/acme/app/pull/42', createdAt: ago(600), updatedAt: ago(5),
+  url: 'https://github.com/acme/app/pull/42', features: githubFeatures, createdAt: ago(600), updatedAt: ago(5),
   changes: { additions: 24, deletions: 8, files: files.length }, reviewed: { done: 1, total: files.length },
   viewed: ['README.md'], read: [],
   claude: { text: 'Idle', running: false, retry: false },
@@ -200,7 +201,7 @@ const claudeReviewing: OverviewState = { ...pullRequest, review: { running: true
 
 /** The local review page: uncommitted changes, no GitHub. */
 export const local: OverviewState = {
-  localMode: true, title: 'Local changes', author: '', headBranch: 'feat/parser', baseBranch: 'HEAD', url: '',
+  localMode: true, features: githubFeatures, title: 'Local changes', author: '', headBranch: 'feat/parser', baseBranch: 'HEAD', url: '',
   viewed: [], read: [], claude: { text: 'Idle', running: false, retry: false },
   threads: [thread('44444444-4444-4444-4444-444444444444', 'src/auth/user.ts', 7, 'Null check in parseUser', 3)],
   analysis: { running: false, stale: false },
@@ -307,7 +308,7 @@ const withChapterTalk: OverviewState = {
 const opening = openingOverviewState({
   number: pullRequest.number ?? 1, title: pullRequest.heading ?? '', url: pullRequest.url, author: pullRequest.author, draft: false,
   headBranch: pullRequest.headBranch, baseBranch: pullRequest.baseBranch, ...pullRequest.changes === undefined ? {} : { changes: pullRequest.changes },
-});
+}, githubFeatures);
 const syncUndoText = 'Claude merged your edits to src/api/client.ts with GitHub\'s 2 new commits.';
 const syncQuestionHtml = '<p>GitHub\'s new commit renames <code>retryDelay</code> to <code>backoff</code> in <code>src/api/client.ts</code>, and your edit changes the same line to <code>retryDelay * 2</code>. Should the doubled delay apply to <code>backoff</code>, or keep GitHub\'s value?</p>';
 const scene = (state: OverviewState, steps: readonly Step[], extra: Partial<Scene> = {}): Scene => ({ state, messages: [{ state }, filesMessage], steps, ...extra });
@@ -665,6 +666,27 @@ const foldedPullRequest: OverviewState = {
   conversation: { ...pullRequest.conversation!, timeline: pullRequest.conversation!.timeline.map((item) => item.kind === 'comment' ? { ...item, bodyHtml: foldedHtml } : item) },
 };
 
+const gitlabFeatures: ForgeFeatures = { name: 'GitLab', updateBranchMethods: ['rebase'] };
+const inGitlab = (made: Scene): Scene => ({ ...made, state: { ...made.state, features: gitlabFeatures }, messages: made.messages.map((message) => 'state' in message && message.state !== undefined ? { ...message, state: { ...message.state, features: gitlabFeatures } } : message) });
+const octicon = 'svg[viewBox="0 0 24 25"]';
+/** A GitLab PR says GitLab wherever the page names its code host, shows no GitHub mark, and updates the branch with the one method GitLab has. */
+const gitlabScenes: Record<string, Scene> = {
+  'gitlab-files': inGitlab(filesTabScene(1280, [
+    { expect: `${githubThread} > summary .source`, text: 'On GitLab' }, { absent: `${githubThread} > summary .source ${octicon}` }, { expect: `${githubThread} > summary .source svg` },
+    { shot: 'gitlab-files.png' },
+    { click: `${githubThread} .actions .more`, expect: '.thread-menu .picker-row:has-text("Open on GitLab")' }, { absent: '.thread-menu .picker-row:has-text("GitHub")' }, { absent: `.thread-menu ${octicon}` }, { shot: 'gitlab-thread-menu.png' },
+  ])),
+  'gitlab-header': scene({ ...withMerge({ checks: checksWith({}), reviewers: [{ name: 'alice', state: 'approved' }] }, { state: 'behind', reviewDecision: 'approved', canUpdateBranch: true }), features: gitlabFeatures }, [
+    { click: '#page-menu-button', expect: '#page-menu #pr', text: 'Open on GitLab' }, { absent: `#page-menu #pr ${octicon}` }, { expect: '#page-menu #pr svg' }, { absent: '#page-menu :text("GitHub")' }, { shot: 'gitlab-page-menu.png' }, { press: 'Escape' },
+    { absent: `#head ${octicon}` },
+    { click: '#status-button', expect: '#update-branch', text: 'Update with rebase' }, { shot: 'gitlab-merge-menu.png' },
+    { click: '#update-branch', absent: '.update-menu' }, { absent: '#merge-menu :text("GitHub")' },
+  ], { width: 1280, height: 760, saved: { view: 'overview' } }),
+  'update-menu-github': scene(withMerge({ checks: checksWith({}), reviewers: [{ name: 'alice', state: 'approved' }] }, { state: 'behind', reviewDecision: 'approved', canUpdateBranch: true }), [
+    { click: '#status-button', expect: '#update-branch', text: 'Update branch' }, { click: '#update-branch', expect: '.update-menu .picker-row', count: 2 }, { expect: '.update-menu .picker-row:has-text("Update with rebase")' },
+  ], { width: 1280, height: 760, saved: { view: 'overview' } }),
+};
+
 /** Scenes by name; `npm run render -- <name>` renders one, no name renders all. */
 export const scenes: Readonly<Record<string, Scene>> = {
   'header-local': { ...scene({ ...pullRequest, localMode: true, headBranch: 'feature/streaming-export' }, [{ next: ['#byline', '#title', 24] }, { tallest: ['#byline', 26] }, { shot: 'header-local.png' }]), width: 1100, height: 400 },
@@ -696,7 +718,7 @@ export const scenes: Readonly<Record<string, Scene>> = {
   ]),
   // The Guide tab draws its threads as the same cards and marks the cited lines.
   'files-tab-guide': guideScene(1280), 'files-tab-guide-1100': guideScene(1100), 'files-tab-guide-900': guideScene(900), 'files-tab-guide-760': guideScene(760),
-  ...mergeScenes, ...mergeCheckScenes, ...conversationScenes,
+  ...gitlabScenes, ...mergeScenes, ...mergeCheckScenes, ...conversationScenes,
   'header-long-1280': headerFits(1280), 'header-long-1100': headerFits(1100), 'header-long-900': headerFits(900), 'header-long-760': headerFits(760),
   'header-actions': scene(pullRequest, [
     // Two rows: what the PR is and its actions, then the tabs with the viewed progress.

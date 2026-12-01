@@ -3,6 +3,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { BridgeState, CodeAnchor, ConnectionDescriptor, Disposable, LinkedRepositoryHandler, ReviewBridge, ReviewEvent, ReviewMessage, ReviewStore, ReviewThread } from '../../core/contracts.js';
 import { maximumConversationMessages, maximumConversationTextLength, maximumIdentifierLength, maximumPathLength, maximumReviewTextLength } from '../../core/limits.js';
 import { isSessionId, readSessionBinding } from '../../core/sessionBinding.js';
+import { isRepositoryName } from '../../core/git/worktrees.js';
 import { parseAgentUpdate, ReviewStoreError } from '../../core/store.js';
 import { sessionModel } from './sessionModels.js';
 
@@ -218,7 +219,7 @@ class DiffGuideBridge implements ReviewBridge {
       } catch {
         throw new ReviewStoreError('The linked repository request must contain valid JSON.');
       }
-      if (typeof repository !== 'string' || !/^[\w.-]+\/[\w.-]+$/u.test(repository)) throw new ReviewStoreError('Name the repository as owner/name.');
+      if (typeof repository !== 'string' || !isRepositoryName(repository)) throw new ReviewStoreError('Name the repository as owner/name.');
       if (purpose !== 'read' && purpose !== 'edit') throw new ReviewStoreError('Say whether Claude reads or edits the repository.');
       try {
         respond(response, 200, await this.linkedRepository(repository, purpose));

@@ -71,7 +71,7 @@ export async function readPageState(parts: PageParts, linked: LinkedCard, listed
   const linkedNow = await linkedRows;
   const { conflictQuestion, syncQuestion, syncUndo } = edits;
   return {
-    ...state, threads, ...(listed === undefined ? { reviewedPending: true as const } : {}), ...(conflictQuestion === undefined ? {} : { conflictQuestion: markdownHtml(conflictQuestion) }), ...(unpushed.length === 0 ? {} : { unpushed }),
+    ...state, features: provider.features, threads, ...(listed === undefined ? { reviewedPending: true as const } : {}), ...(conflictQuestion === undefined ? {} : { conflictQuestion: markdownHtml(conflictQuestion) }), ...(unpushed.length === 0 ? {} : { unpushed }),
     ...(syncQuestion === undefined ? {} : { syncQuestion: markdownHtml(syncQuestion) }), ...(syncUndo === undefined ? {} : { syncUndo: syncUndo.text }),
     ...(local.files.size === 0 ? {} : { local: Object.fromEntries(local.files) }), ...(linkedNow === undefined ? {} : { linked: linkedNow }),
   };

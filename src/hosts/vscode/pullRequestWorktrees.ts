@@ -4,7 +4,7 @@ import { type LocalChange, localChanges } from '../../core/conflicts.js';
 import type { ChangeRequestSummary, Forge } from '../../core/forge.js';
 import { cleanUpWorktrees } from '../../core/git/worktreeCleanup.js';
 import { ensureWorktree, hasWorktree, type PullRequestRole, removeWorktree, worktreePath } from '../../core/git/worktrees.js';
-import { GitHubApiProvider } from '../../forges/github/provider.js';
+import { forgetForges } from './forges.js';
 import type { Checkout, Checkouts } from './checkouts.js';
 import { showClaude } from './claudeStatus.js';
 import type { ShowOverview } from './pullRequestPage.js';
@@ -58,7 +58,7 @@ export function worktreesOf(checkouts: Checkouts, checkout: Checkout, showOvervi
     },
     localChanges: (repository, number, pushedHead) => localChanges(worktreePath(storageRoot, repository, number), pushedHead),
     reviewedFiles: (provider, repository, number, paths) => fileReviews.reviewed(provider, repository, number, paths),
-    forget: () => { fileReviews.forget(); GitHubApiProvider.forget(); checkouts.rescan(); },
+    forget: () => { fileReviews.forget(); forgetForges(); checkouts.rescan(); },
     showOverview: (provider, repository, pullRequest, role) => showOverview(checkout, provider, repository, pullRequest, role),
   };
 }

@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  Review local changes and GitHub pull requests with Claude Code in VS Code. Select lines on the review page, then choose <b>Ask</b> to discuss the code or <b>Implement</b> to request a change. DiffGuide sends your comment to Claude automatically. The answer comes back in the same thread, and you decide when to resolve it.
+  Review local changes, GitHub pull requests and GitLab merge requests with Claude Code in VS Code. Select lines on the review page, then choose <b>Ask</b> to discuss the code or <b>Implement</b> to request a change. DiffGuide sends your comment to Claude automatically. The answer comes back in the same thread, and you decide when to resolve it.
 </p>
 
 <p align="center">

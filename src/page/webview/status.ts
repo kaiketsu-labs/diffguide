@@ -4,7 +4,7 @@ import type { ExtensionMessage, OverviewState, PageMessage } from '../protocol.j
 import { icons } from '../icons.js';
 import { $, button, checkStates, detailsLoading, el, icon, labels, stateIcon } from './dom.js';
 import { orbCanvas, stepMotion } from './orb.js';
-import { received, ui } from './state.js';
+import { hostName, received, ui } from './state.js';
 import { post } from './transport.js';
 import type { CheckState, LiveLog, ReviewerState, StepPick } from './types.js';
 
@@ -103,7 +103,7 @@ let noticeTimer: ReturnType<typeof setTimeout> | undefined;
 export function showNotice(notice: NonNullable<ExtensionMessage['notice']>): void {
   const box = $('notice');
   const { extension } = notice;
-  const link = el('a', '', 'Open on GitHub');
+  const link = el('a', '', `Open on ${hostName()}`);
   if (notice.url !== undefined) link.href = notice.url;
   const show = notice.show === undefined ? [] : [button('Show', () => { showSyncQuestion(); clearNotice(); }, 'small')];
   box.replaceChildren(el('span', '', notice.text), ...extension === undefined ? [] : [button('Find extension', () => { post({ action: 'find-extension', extension }); clearNotice(); }, 'small')],
@@ -146,7 +146,7 @@ export function clearNotice(): void {
   close.addEventListener('click', () => { dismiss({ action: 'dismiss-sync-undo' }); });
   $('notice').replaceChildren(...syncUndo !== undefined
     ? [el('span', '', syncUndo), button('Undo', () => { dismiss({ action: 'undo-sync' }); }, 'small'), close]
-    : stale ? [el('span', '', 'The base branch moved on GitHub. Refresh to see the current changes.'), button('Refresh', refreshPage, 'primary small')] : []);
+    : stale ? [el('span', '', `The base branch moved on ${hostName()}. Refresh to see the current changes.`), button('Refresh', refreshPage, 'primary small')] : []);
 }
 
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');

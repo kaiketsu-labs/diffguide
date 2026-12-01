@@ -16,7 +16,7 @@ import { previewTabs } from '../messages.js';
 import { orbCanvas, stepMotion } from '../orb.js';
 import { isUnpushed, showCommits } from '../range.js';
 import { agentTags, findingMarks, threadKind } from '../review/review.js';
-import { collapsed, prefs, publishing, received, replies, save, ui } from '../state.js';
+import { collapsed, hostIcon, hostName, prefs, publishing, received, replies, save, ui } from '../state.js';
 import { runMotion, stepLog, workingSince } from '../status.js';
 import { post } from '../transport.js';
 import type { CommentPlace, Intent, StepPick, Thread, ThreadKind } from '../types.js';
@@ -94,12 +94,12 @@ function message(entry: Message, thread?: Thread): HTMLElement {
 const intentLabels: Readonly<Record<ReviewIntent, string>> = { ask: 'Ask', implement: 'Implement', summarize: 'Summarize' };
 
 /** Who can see a thread: Local stays with you and Claude, On GitHub is on the PR, Guide is Claude's note from its guide. */
-export const kindMarks: Record<ThreadKind, string> = { github: icons.github, local: icons.local, analysis: icons.agentGuide, review: icons.agentReview };
-export const kindLabels: Record<ThreadKind, string> = { github: 'On GitHub', local: 'Local', analysis: 'Guide', review: 'Review' };
+export const kindMark = (kind: ThreadKind): string => kind === 'github' ? hostIcon() : { local: icons.local, analysis: icons.agentGuide, review: icons.agentReview }[kind];
+export const kindName = (kind: ThreadKind): string => kind === 'github' ? `On ${hostName()}` : { local: 'Local', analysis: 'Guide', review: 'Review' }[kind];
 
 export function kindLabel(kind: ThreadKind): HTMLElement {
   const label = el('span', 'source');
-  label.append(icon(kindMarks[kind]), kindLabels[kind]);
+  label.append(icon(kindMark(kind)), kindName(kind));
   return label;
 }
 
@@ -235,10 +235,10 @@ function drawThread(thread: Thread, chapter: boolean): HTMLElement {
     };
     const needText: HTMLButtonElement[] = [];
     const onReply = (value: string): void => { replies.set(thread.id, value); save(); for (const each of needText) each.disabled = sending.has(key) || !value.trim(); };
-    box.append(github ? githubField(key, reply, 'Reply on GitHub, or tell the agent what to do', onReply, () => submit(), cancel)
+    box.append(github ? githubField(key, reply, `Reply on ${hostName()}, or tell the agent what to do`, onReply, () => submit(), cancel)
       : textarea(key, reply, 'Reply', onReply, () => submit(), cancel));
     const busySending = sending.has(key);
-    const primaryLabel = busySending ? 'Sending…' : !github ? 'Ask' : thread.pending ? 'Add to pending review' : 'Post on GitHub';
+    const primaryLabel = busySending ? 'Sending…' : !github ? 'Ask' : thread.pending ? 'Add to pending review' : `Post on ${hostName()}`;
     const primary = github ? button(primaryLabel, () => submit(), 'primary') : agentButton('ask', primaryLabel, () => submit());
     primary.disabled = busySending;
     actions.append(el('span', 'gap'), button('Cancel', cancel, 'quiet'));
@@ -297,9 +297,9 @@ function drawThread(thread: Thread, chapter: boolean): HTMLElement {
 function threadMenu(thread: Thread): HTMLElement | undefined {
   const rows: { readonly label: string; readonly svg: string; readonly run: () => void }[] = [];
   if (thread.source === 'local' && !thread.url && !received.current?.localMode) rows.push(publishRow(thread));
-  else if (thread.source !== 'local' && !thread.url && !received.current?.localMode) rows.push({ label: 'Publish to GitHub', svg: icons.github, run: () => post({ action: 'publish', id: thread.id }) });
+  else if (thread.source !== 'local' && !thread.url && !received.current?.localMode) rows.push({ label: `Publish to ${hostName()}`, svg: hostIcon(), run: () => post({ action: 'publish', id: thread.id }) });
   if (thread.source === 'local') rows.push({ label: 'Archive', svg: icons.archive, run: () => setArchived(thread, true) });
-  if (thread.url) rows.unshift({ label: 'Open on GitHub', svg: icons.github, run: () => post({ action: 'github', id: thread.id }) });
+  if (thread.url) rows.unshift({ label: `Open on ${hostName()}`, svg: hostIcon(), run: () => post({ action: 'github', id: thread.id }) });
   if (rows.length === 0) return undefined;
   const id = 'thread-more-' + thread.id;
   const more = button('', () => {
@@ -379,7 +379,7 @@ export function restoreComment(restored: NonNullable<ExtensionMessage['restored'
 function publishRow(thread: Thread & { readonly source: 'local' }): { readonly label: string; readonly svg: string; readonly run: () => void } {
   const parent = received.current?.github?.find((github) => github.id === thread.linkedTo);
   if (thread.linkedTo !== undefined && thread.scope !== 'pullRequest') {
-    return { label: 'Reply on GitHub', svg: icons.github, run: () => {
+    return { label: `Reply on ${hostName()}`, svg: hostIcon(), run: () => {
       if (parent === undefined || parent.resolved) {
         if (parent) threadOpen.set(parent.id, true);
         post({ action: 'publish', id: thread.id });
@@ -391,7 +391,7 @@ function publishRow(thread: Thread & { readonly source: 'local' }): { readonly l
       renderFiles([parent.path]);
     } };
   }
-  return { label: 'Publish to GitHub', svg: icons.github, run: () => { publishing.set(thread.id, thread.draft ?? ''); ui.focusNext = 'publish:' + thread.id; save(); redrawThread(thread); } };
+  return { label: `Publish to ${hostName()}`, svg: hostIcon(), run: () => { publishing.set(thread.id, thread.draft ?? ''); ui.focusNext = 'publish:' + thread.id; save(); redrawThread(thread); } };
 }
 
 /**
@@ -414,7 +414,7 @@ function draftReplyButton(thread: Thread, notes: () => string): HTMLButtonElemen
   const draft = agentButton('draft', drafting ? 'Drafting…' : 'Draft reply', () => draftReply(thread, notes()), false);
   draft.disabled = drafting || received.current?.claude.running === true;
   draft.title = received.current?.claude.running ? 'Claude is working on this PR. Draft when it is done'
-    : 'Agent writes the GitHub comment from this text: your notes, or a draft to revise. You edit it before posting';
+    : `Agent writes the ${hostName()} comment from this text: your notes, or a draft to revise. You edit it before posting`;
   return draft;
 }
 
@@ -448,7 +448,7 @@ function publishBox(thread: Thread & { readonly source: 'local' }, draft: string
     post({ action: 'github-publish', form: key, id: thread.id, text, pending });
   };
   const onPullRequest = thread.scope === 'pullRequest';
-  const field = githubField(key, draft, 'Comment on GitHub', (value) => { publishing.set(thread.id, value); save(); }, () => send(!onPullRequest), cancel);
+  const field = githubField(key, draft, `Comment on ${hostName()}`, (value) => { publishing.set(thread.id, value); save(); }, () => send(!onPullRequest), cancel);
   const busySending = sending.has(key);
   if (onPullRequest) {
     const comment = button(busySending ? 'Sending…' : 'Comment', () => send(false), 'primary');
@@ -466,7 +466,7 @@ function publishBox(thread: Thread & { readonly source: 'local' }, draft: string
   const reviewing = received.current?.details?.pendingComments !== undefined;
   const now = button(busySending && !ui.sentPending ? 'Sending…' : 'Post now', () => send(false));
   now.disabled = busySending || reviewing;
-  now.title = reviewing ? 'You have a review in progress, so GitHub adds new comments to it. Submit the review to publish them.' : 'Posts on GitHub right away.';
+  now.title = reviewing ? `You have a review in progress, so ${hostName()} adds new comments to it. Submit the review to publish them.` : `Posts on ${hostName()} right away.`;
   const row = el('div', 'row actions composer-actions');
   row.append(...reviewing ? [titled(el('span', 'chip pending', 'Review in progress'), 'New comments go into your pending review.')] : [], el('span', 'gap'), button('Cancel', cancel, 'quiet'), draftReplyButton(thread, () => publishing.get(thread.id) ?? ''), now, review);
   const fragment = document.createDocumentFragment();

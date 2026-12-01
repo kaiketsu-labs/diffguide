@@ -3,7 +3,7 @@ import type { GitHubMessageView, PickedSuggestion } from '../../protocol.js';
 import { hiddenComment } from '../conversation/timeline.js';
 import { $, button, el, setLabel } from '../dom.js';
 import { renderFiles } from '../files/render.js';
-import { received, ui } from '../state.js';
+import { hostName, received, ui } from '../state.js';
 import { changePullRequest } from '../status.js';
 import { post } from '../transport.js';
 import type { Thread } from '../types.js';
@@ -68,7 +68,7 @@ export function suggestionCard(thread: Extract<Thread, { source: 'local' }>, ind
   const actions = el('div', 'row actions');
   const where = { id: thread.id, message: index, option: picked };
   const publish = button('Publish suggestion', () => post({ action: 'publish-suggestion', ...where }));
-  publish.title = 'Adds it to your pending review as a GitHub suggestion the author can commit.';
+  publish.title = `Adds it to your pending review as a ${hostName()} suggestion the author can commit.`;
   const canPush = received.current?.details?.canEdit === true;
   const apply = button(canPush ? 'Commit suggestion' : 'Apply', () => post({ action: 'apply-suggestion', ...where }), 'primary');
   apply.title = received.current?.localMode ? 'Changes the file. Nothing is committed.' : !canPush ? 'Changes the file in the PR worktree. Nothing is committed, since you cannot push to this PR.'

@@ -8,7 +8,7 @@ import { anchorFromText, fileAnchor, withColumns } from '../../core/anchors.js';
 import { prepareHighlighting } from '../../core/codePreview.js';
 import type { CodeAnchor, ReviewBridge, ReviewStore, ReviewThread } from '../../core/contracts.js';
 import { resolveExecutable } from '../../core/executables.js';
-import type { ChangeRequestSummary } from '../../core/forge.js';
+import { type ChangeRequestSummary, githubFeatures } from '../../core/forge.js';
 import { getHeadRevision, isWorkspaceRelativePath, readGitBase } from '../../core/git/git.js';
 import { git } from '../../core/git/worktrees.js';
 import { clearReview, recheckRequest } from '../../core/review.js';
@@ -288,6 +288,7 @@ export class LocalReview implements vscode.Disposable {
     const intents = eventIntents(this.store.events);
     return {
       localMode: true,
+      features: githubFeatures,
       ...pullRequest === undefined ? {} : { branchPullRequest: { number: pullRequest.number, title: pullRequest.title } },
       title: plain ? `Local · ${basename(this.root)}` : `Local · ${basename(this.root)} @ ${branch}`,
       heading: basename(this.root),

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as vscode from 'vscode';
-import type { ChangeRequestDetails, Forge } from '../src/core/forge.js';
+import { type ChangeRequestDetails, type Forge, githubFeatures } from '../src/core/forge.js';
 import { sharedPerTurn } from '../src/page/pullRequest/githubReads.js';
 import { showPullRequestOverview } from '../src/hosts/vscode/reviewPanel.js';
 import type { OverviewActions, OverviewState } from '../src/page/protocol.js';
@@ -11,7 +11,7 @@ import { EventEmitter, resetFakeWindow, window } from './fakes/vscode.js';
 const tick = async () => { await new Promise((resolve) => setTimeout(resolve, 200)); };
 const base: OverviewState = {
   title: 'PR', author: 'alice', headBranch: 'feature', baseBranch: 'main', url: 'https://github.com/acme/app/pull/7',
-  viewed: [], read: [], threads: [], claude: { text: '', running: false, retry: false }, analysis: { running: false, stale: false },
+  features: githubFeatures, viewed: [], read: [], threads: [], claude: { text: '', running: false, retry: false }, analysis: { running: false, stale: false },
 };
 const details: ChangeRequestDetails = {
   title: 'PR', body: '', bodyHtml: '', open: true, merged: false, draft: false, canEdit: true,
@@ -214,6 +214,26 @@ test('page-confirmed actions carry the choice the page made, and malformed choic
     ['merge', 'squash', {}, true], ['title', 'New title'], ['update', 'rebase'], ['dismiss', 'bob', 'Stale'], ['hide', 'c1', 'OUTDATED'], ['hide', 'c1', undefined],
   ]);
   panel.dispose();
+});
+
+test('refuses to update the branch with a method the code host does not offer', async () => {
+  resetFakeWindow();
+  const calls: unknown[] = [];
+  const actions = { updateBranch: async (...args: unknown[]) => { calls.push(args); }, refresh: () => undefined } as unknown as OverviewActions;
+  const features = { name: 'GitLab', updateBranchMethods: ['rebase'] } as const;
+  const state = { ...base, features, details, conversation: { merge: { canUpdateBranch: true } } } as unknown as OverviewState;
+  await showPullRequestOverview('update-methods', async () => state, new EventEmitter<void>().event, actions, vscode.Uri.file('/extension'));
+  const panel = window.panels.at(-1)!;
+  for (const method of ['merge', 'rebase']) { panel.receive({ action: 'update-branch', method }); await tick(); }
+  assert.deepEqual(calls, [['rebase']]);
+  panel.dispose();
+
+  const updated: unknown[] = [];
+  const provider = { features, updateBranch: async (...args: unknown[]) => { updated.push(args); } } as unknown as Forge;
+  const page = githubPageActions({ provider, number: 7, reload: () => undefined } as unknown as PageContext);
+  await assert.rejects(page.updateBranch('merge'), /GitLab cannot update a branch with merge/);
+  await page.updateBranch('rebase');
+  assert.deepEqual(updated, [[7, 'rebase']]);
 });
 
 test('enables auto-merge only when GitHub offers it, and says why not otherwise', async () => {

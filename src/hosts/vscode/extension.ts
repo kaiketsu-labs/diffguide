@@ -8,11 +8,12 @@ import { listWorktrees } from '../../core/git/worktrees.js';
 import { FileReviews } from '../../core/reviewedFiles.js';
 import { createReviewStore } from '../../core/store.js';
 import { signInToGitHub, useGitHubHost, watchGitHubSessions } from '../../forges/github/githubApi.js';
-import { GitHubApiProvider } from '../../forges/github/provider.js';
+import { forgetGitLabTokens, signInToGitLab, useGitLabHost } from '../../forges/gitlab/gitlabApi.js';
 import { mockPullRequestProvider } from '../../forges/mockPullRequests.js';
 import { Checkouts, nestedRepositoryRoots } from './checkouts.js';
 import { registerAnswersView, SeenAnswers } from './claudeAnswers.js';
 import { registerClaudeStatus, reportClaudeFailures, showClaude } from './claudeStatus.js';
+import { connectForge, vscodeGitLabHost } from './forges.js';
 import { vscodeGitHubHost } from './githubHost.js';
 import { LocalReview, mainPageKey } from './localReview.js';
 import { branchPullRequests, registerLocalReviewView, repositoryRoot } from './localReviewView.js';
@@ -34,6 +35,7 @@ let activePullRequests: Checkouts | undefined;
 /** Initialize one workspace-scoped review and its private local connection. */
 export async function activate(context: vscode.ExtensionContext): Promise<void> {
   useGitHubHost(vscodeGitHubHost);
+  useGitLabHost(vscodeGitLabHost(context.secrets));
   const folder = vscode.workspace.workspaceFolders?.[0];
   if (folder === undefined || folder.uri.scheme !== 'file' || !vscode.workspace.isTrusted) return;
   const root = folder.uri.fsPath;
@@ -51,7 +53,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   const checkouts = new Checkouts(root, context.globalStorageUri.fsPath, {
     discover: async () => mockPullRequests() ? [] : await nestedRepositoryRoots(root),
     create: (checkoutRoot, storageRoot) => {
-      const connect = async (): Promise<Forge> => mockPullRequests() ? mockPullRequestProvider : await GitHubApiProvider.connect(checkoutRoot);
+      const connect = async (): Promise<Forge> => mockPullRequests() ? mockPullRequestProvider : await connectForge(checkoutRoot);
       return { root: checkoutRoot, storageRoot, connect, sessions: new PullRequestSessions(context, storageRoot, checkoutRoot, connect, {}, workspaceRepositories), fileReviews: new FileReviews(storageRoot) };
     },
     onRestoreError: (error) => {
@@ -110,9 +112,18 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
           void vscode.window.showErrorMessage(error instanceof Error ? error.message : String(error));
         }
       }),
+      vscode.commands.registerCommand('diffGuide.signInToGitLab', async (host: unknown) => {
+        try {
+          await signInToGitLab(typeof host === 'string' && host !== '' ? host : undefined);
+          await vscode.commands.executeCommand('diffGuide.refreshPullRequests');
+        } catch (error: unknown) {
+          void vscode.window.showErrorMessage(error instanceof Error ? error.message : String(error));
+        }
+      }),
       reportClaudeFailures(checkouts),
       vscode.workspace.onDidChangeConfiguration((event) => {
-        if (event.affectsConfiguration('diffGuide.mockPullRequests') || event.affectsConfiguration('github-enterprise.uri')) void vscode.commands.executeCommand('diffGuide.refreshPullRequests');
+        if (event.affectsConfiguration('diffGuide.gitlabHosts')) forgetGitLabTokens();
+        if (event.affectsConfiguration('diffGuide.mockPullRequests') || event.affectsConfiguration('github-enterprise.uri') || event.affectsConfiguration('diffGuide.gitlabHosts')) void vscode.commands.executeCommand('diffGuide.refreshPullRequests');
       }),
     );
     const bridge = await createReviewBridge(store, join(storage.fsPath, 'selected-session.json'));

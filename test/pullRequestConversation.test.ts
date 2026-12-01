@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import * as vscode from 'vscode';
-import type { ChangeRequestConversation, ChangeRequestDetails, RemoteThread } from '../src/core/forge.js';
+import { type ChangeRequestConversation, type ChangeRequestDetails, githubFeatures, type RemoteThread } from '../src/core/forge.js';
 import { applyLineSuggestions } from '../src/core/suggestions.js';
 import { generatedPaths, readPullRequestDiff } from '../src/core/unifiedDiff.js';
 import { parseConversation } from '../src/forges/github/parse.js';
@@ -156,7 +156,7 @@ test('the page reaches GitHub only for commits, comments and reactions the PR ha
   resetFakeWindow();
   const calls: string[] = [];
   const state: OverviewState = {
-    title: 'PR', author: 'alice', headBranch: 'feature', baseBranch: 'main', url: 'https://github.com/acme/app/pull/7', viewed: [], read: [], threads: [],
+    title: 'PR', author: 'alice', headBranch: 'feature', baseBranch: 'main', url: 'https://github.com/acme/app/pull/7', features: githubFeatures, viewed: [], read: [], threads: [],
     claude: { text: '', running: false, retry: false }, analysis: { running: false, stale: false }, details, conversation, github: [],
   };
   const actions = {
@@ -214,7 +214,7 @@ test('hands only a conversation comment with text to the agent, with a known int
   resetFakeWindow();
   const calls: string[] = [];
   const state: OverviewState = {
-    title: 'PR', author: 'alice', headBranch: 'feature', baseBranch: 'main', url: 'https://github.com/acme/app/pull/7', viewed: [], read: [], threads: [],
+    title: 'PR', author: 'alice', headBranch: 'feature', baseBranch: 'main', url: 'https://github.com/acme/app/pull/7', features: githubFeatures, viewed: [], read: [], threads: [],
     claude: { text: '', running: false, retry: false }, analysis: { running: false, stale: false }, details, conversation, github: [],
   };
   const actions = {
@@ -243,7 +243,7 @@ test('hands only a conversation comment with text to the agent, with a known int
 test('sends the files uncolored first and their colors in batches after, unless a newer read replaced them', async () => {
   resetFakeWindow();
   const state: OverviewState = {
-    title: 'PR', author: 'alice', headBranch: 'feature', baseBranch: 'main', url: 'https://github.com/acme/app/pull/7', viewed: [], read: [], threads: [],
+    title: 'PR', author: 'alice', headBranch: 'feature', baseBranch: 'main', url: 'https://github.com/acme/app/pull/7', features: githubFeatures, viewed: [], read: [], threads: [],
     claude: { text: '', running: false, retry: false }, analysis: { running: false, stale: false }, details, conversation, github: [],
   };
   const file = (html: string) => ({ path: 'a.ts', change: 'modified' as const, binary: false, additions: 1, deletions: 0, hunks: [{ header: '@@ -1 +1 @@', lines: [{ kind: 'add' as const, newLine: 1, html }] }] });

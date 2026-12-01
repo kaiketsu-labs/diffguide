@@ -5,16 +5,16 @@ import type { OverviewState, PageMessage } from '../../protocol.js';
 import { $, button, el, icon, placeholders, timeLabel } from '../dom.js';
 import { askInline, askRow } from '../menus.js';
 import { render } from '../render.js';
-import { received, ui } from '../state.js';
+import { hostIcon, hostName, received, ui } from '../state.js';
 import { changePullRequest, status } from '../status.js';
 import { post } from '../transport.js';
-import { closeMergeForm, drawMergeButtons, fadeChecks, mergeChecklist, mergeSummary, methodLabels } from './merge.js';
+import { closeMergeForm, drawMergeButtons, drawUpdateButton, fadeChecks, mergeChecklist, mergeSummary, methodLabels } from './merge.js';
 
 
 /** Your open PR from the local page's branch; clicking turns this tab into its review page. */
 export function pullRequestChip({ number, title }: NonNullable<OverviewState['branchPullRequest']>): HTMLButtonElement {
   const chip = button('', () => post({ action: 'open-pr' }), 'small pr-chip');
-  chip.append(icon(icons.github), 'PR #' + number);
+  chip.append(icon(hostIcon()), 'PR #' + number);
   chip.dataset.tip = 'Review #' + number + ' ' + title + ' in this tab';
   return chip;
 }
@@ -84,6 +84,7 @@ export function renderState(details: ChangeRequestDetails): void {
   $('reviews-count').textContent = reviewers.filter((reviewer) => reviewer.state === 'approved').length + ' of ' + reviewers.length + ' approved';
   $('merge-reviews').replaceChildren(...reviewers.map((reviewer) => status(reviewer.state, reviewer.name)));
   $('update-row').hidden = !details.open || draft || merge?.state !== 'behind' || !merge.canUpdateBranch;
+  drawUpdateButton();
   $('merge').title = merge?.mergeQueue ? 'Adds the PR to the merge queue.' : '';
   $('auto-row').hidden = merge?.autoMerge === undefined || !details.open;
   if (merge?.autoMerge) {
@@ -124,9 +125,9 @@ export function renderState(details: ChangeRequestDetails): void {
   const number = received.current?.number === undefined ? 'this PR' : '#' + received.current.number;
   if (details.canEdit && draft) add('Ready for review', { action: 'draft', draft: false }, 'primary');
   if (details.canEdit && !details.open && !details.merged) add('Reopen', { action: 'reopen' });
-  if (details.merged && details.branchDeletable && merge?.headDeleted !== true) add('Delete branch', { action: 'delete-branch' }, '', 'Delete the branch ' + (received.current?.headBranch ?? '') + ' on GitHub?');
+  if (details.merged && details.branchDeletable && merge?.headDeleted !== true) add('Delete branch', { action: 'delete-branch' }, '', 'Delete the branch ' + (received.current?.headBranch ?? '') + ` on ${hostName()}?`);
   if (!details.open && details.canEdit && merge?.headDeleted === true) add('Restore branch', { action: 'restore-branch' }, '');
-  if (details.merged && details.canEdit) add('Revert', { action: 'revert' }, '', 'Open a PR that reverts ' + number + '? GitHub creates a branch with a revert commit.');
+  if (details.merged && details.canEdit) add('Revert', { action: 'revert' }, '', 'Open a PR that reverts ' + number + `? ${hostName()} creates a branch with a revert commit.`);
   $('state-actions').replaceChildren(...ui.asking?.key === 'state' ? [askRow(ui.asking)] : actions);
   if (!$('merge-menu').hidden) fadeChecks();
 }
