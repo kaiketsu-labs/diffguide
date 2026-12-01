@@ -207,7 +207,7 @@ export function limited(count: number): <T>(task: () => Promise<T>) => Promise<T
 type SectionOf = (listing: Ready, role: PullRequestRole) => readonly ChangeRequestSummary[];
 
 export function pinnedItem(node: Extract<Node, { kind: 'pinned' }>): vscode.TreeItem {
-  const item = new vscode.TreeItem('BOOKMARKS', vscode.TreeItemCollapsibleState.Expanded);
+  const item = new vscode.TreeItem('Bookmarks', vscode.TreeItemCollapsibleState.Expanded);
   item.id = 'pinned';
   item.iconPath = new vscode.ThemeIcon('diffguide-bookmark');
   item.description = String(node.rows.length);
@@ -216,7 +216,7 @@ export function pinnedItem(node: Extract<Node, { kind: 'pinned' }>): vscode.Tree
 }
 
 export function roleItem(node: Extract<Node, { kind: 'role' }>, sectionOf: SectionOf): vscode.TreeItem {
-  const item = new vscode.TreeItem(sectionLabels[node.role].toUpperCase(), vscode.TreeItemCollapsibleState.Expanded);
+  const item = new vscode.TreeItem(sectionLabels[node.role], vscode.TreeItemCollapsibleState.Expanded);
   item.id = `role:${node.role}`;
   item.iconPath = new vscode.ThemeIcon(roleIcons[node.role]);
   item.description = String(node.listings.reduce((sum, listing) => sum + sectionOf(listing, node.role).length, 0));
@@ -247,7 +247,7 @@ export function sectionItem(node: Extract<Node, { kind: 'section' }>, sectionOf:
 }
 
 export function allOpenRootItem(node: Extract<Node, { kind: 'allOpenRoot' }>, openCountOf: (listing: Ready) => number | undefined): vscode.TreeItem {
-  const item = new vscode.TreeItem('ALL OPEN', vscode.TreeItemCollapsibleState.Collapsed);
+  const item = new vscode.TreeItem('All open', vscode.TreeItemCollapsibleState.Collapsed);
   item.iconPath = new vscode.ThemeIcon('diffguide-stack');
   const counts = node.listings.map((listing) => openCountOf(listing));
   if (counts.every((count) => count !== undefined)) item.description = String(counts.reduce((sum, count) => sum + count, 0));

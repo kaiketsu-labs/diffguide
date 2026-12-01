@@ -1,9 +1,9 @@
 /** Draws file boxes and keeps the scroll position across redraws. */
-import { type FileFolder, fileTree } from '../../../core/fileTree.js';
+import { type FileFolder, fileTree, treeOrder } from '../../../core/fileTree.js';
 import type { FileDiff } from '../../../core/unifiedDiff.js';
 import { icons } from '../../icons.js';
 import { toolButton } from '../conversation/comment.js';
-import { $, button, chevronMark, el, icon, setTip } from '../dom.js';
+import { $, chevronMark, el, iconButton, pathParts, titled } from '../dom.js';
 import { guideIntro } from '../guide/model.js';
 import { railItem, railNode, renderGuide } from '../guide/render.js';
 import { rangeLabel, renderRangeControls } from '../range.js';
@@ -14,9 +14,9 @@ import { allThreads, inFiles, standalone } from '../threads/model.js';
 import { threadBox } from '../threads/threadBox.js';
 import { post } from '../transport.js';
 import type { Thread } from '../types.js';
-import { allFolded, filteredFiles } from './filters.js';
+import { filteredFiles } from './filters.js';
 import { fileKey, fullFile, loadContext, markViewed } from './marks.js';
-import { changeLetters, closeFiles, folderOf, iconNode, localMark, localMarkOf, markCurrentNavFile, openedFiles, renderFileNav, updateFolderProgress } from './nav.js';
+import { changeBadge, closeFiles, folderOf, iconNode, localMark, localMarkOf, markCurrentNavFile, openedFiles, renderFileNav, updateFolderProgress } from './nav.js';
 import { frameMessage, frameTops, layoutMargin, mediaNode, previewKind, previewNode, previewOnly } from './preview.js';
 import { expanded, table } from './table.js';
 
@@ -71,15 +71,13 @@ function drawDiffsOnScreen(): void {
 
 /** Redraw the file list; given paths, or 'state' for files whose state changed, redraw only those boxes when the rest are on the page. */
 export function renderFiles(only?: readonly (string | undefined)[] | 'state'): void {
-  for (const name of ['unified', 'split'] as const) $(name).setAttribute('aria-pressed', String(prefs.layout === name));
-  for (const name of ['overview', 'code'] as const) $('view-' + name).setAttribute('aria-selected', String(prefs.view === name));
+  const tab = prefs.view === 'overview' ? 'conversation' : guided() ? 'guide' : 'files';
+  for (const name of ['guide', 'files', 'conversation'] as const) $('tab-' + name).setAttribute('aria-selected', String(tab === name));
   $('panel-overview').hidden = prefs.view !== 'overview';
   $('panel-files').hidden = prefs.view === 'overview';
-  $('files-bar').classList.toggle('on-overview', prefs.view === 'overview');
+  $('diff-controls').hidden = prefs.view === 'overview';
   showCodeTab();
   renderRangeControls();
-  setTip($('fold-all'), allFolded() ? 'Expand all files' : 'Collapse all files');
-  $('fold-all').innerHTML = allFolded() ? icons.expandAll : icons.collapseAll;
   if (!received.files || prefs.view === 'overview') return;
   if (ui.focusThread !== undefined) {
     const id = ui.focusThread;
@@ -91,7 +89,7 @@ export function renderFiles(only?: readonly (string | undefined)[] | 'state'): v
   const changes = received.files.filter((file) => file.change !== 'unchanged');
   const shownChanges = filteredFiles(changes);
   const shownFiles = [...shownChanges, ...opened];
-  const container = $('files');
+    const container = $('files');
   const threadsByFile = new Map<string, Thread[]>();
   for (const thread of allThreads().filter(inFiles)) {
     const list = threadsByFile.get(thread.path) ?? [];
@@ -137,7 +135,7 @@ export function renderFiles(only?: readonly (string | undefined)[] | 'state'): v
       };
       const put = (parent: HTMLElement, depth: number, child: HTMLElement): void => { parent.append(depth === 0 ? child : railItem(child)); };
       if (prefs.folders) append(container, tree, 0);
-      else for (const file of shownChanges) container.append(draw(file, true));
+      else for (const file of treeOrder(tree)) container.append(draw(file, true));
       for (const file of opened) container.append(draw(file, true));
     }
     if (prefs.folders) updateFolderProgress(tree);
@@ -240,21 +238,32 @@ export function headTools(...buttons: HTMLButtonElement[]): HTMLElement {
   return tools;
 }
 
-/** Diff and Preview buttons for a file that can be previewed and still has a readable diff. */
-export function previewSwitch(file: FileDiff, showPreview: boolean): HTMLElement {
-  const mode = el('span', 'seg');
-  mode.hidden = previewKind(file) === undefined || previewOnly(file);
-  for (const [text, on] of [['Diff', false], ['Preview', true]] as const) {
-    const option = button(text, () => {
-      if (on) previewing.add(file.path);
-      else previewing.delete(file.path);
-      save();
-      renderFiles([file.path]);
-    });
-    option.setAttribute('aria-pressed', String(showPreview === on));
-    mode.append(option);
-  }
-  return mode;
+/** A file header's text actions, which show while the pointer or focus is in the header and take no room before. A click on the empty room beside them folds the file. */
+export function headActions(toggle: () => void, ...actions: HTMLButtonElement[]): HTMLElement {
+  const row = el('span', 'head-actions');
+  const inner = el('span');
+  for (const each of actions) each.classList.add('quiet', 'small');
+  inner.append(...actions);
+  row.append(inner);
+  row.addEventListener('click', (event) => { if (event.target === row) toggle(); });
+  return row;
+}
+
+/** A text action of a file header; `tip` says more than the label. */
+export function textAction(svg: string, label: string, tip: string, onClick: () => void): HTMLButtonElement {
+  return titled(iconButton(svg, label, onClick), tip);
+}
+
+/** Preview, or Diff while previewing, for a file that can be previewed and still has a readable diff. */
+export function previewSwitch(file: FileDiff, showPreview: boolean): HTMLButtonElement {
+  const toggle = textAction(showPreview ? icons.file : icons.show, showPreview ? 'Diff' : 'Preview', showPreview ? 'Show the changes' : 'Show the file as it renders', () => {
+    if (showPreview) previewing.delete(file.path);
+    else previewing.add(file.path);
+    save();
+    renderFiles([file.path]);
+  });
+  toggle.hidden = previewKind(file) === undefined || previewOnly(file);
+  return toggle;
 }
 
 /** Diffs GitHub does not render until asked. */
@@ -271,13 +280,12 @@ function fileBox(file: FileDiff, threads: readonly Thread[], wait = false): HTML
   const chevron = chevronMark(isCollapsed);
   const base = file.path.split('/').at(-1) ?? file.path;
   const shown = prefs.folders ? base : file.path;
-  const name = el('span', 'name', file.oldPath ? file.oldPath + ' → ' + shown : shown);
+  const name = el('span', 'name');
+  name.append(...pathParts(file.oldPath ? file.oldPath + ' → ' + shown : shown));
   name.title = file.path;
   const toggle = (): void => { collapsed.set(file.path, !isCollapsed); save(); renderFiles([file.path]); };
   chevron.addEventListener('click', toggle);
   name.addEventListener('click', toggle);
-  const badge = el('span', 'badge ' + file.change, changeLetters[file.change]);
-  badge.title = file.change;
   const stats = el('span', 'stats');
   if (file.saved) {
     const chip = el('span', 'file-chip', 'Saved code');
@@ -296,10 +304,10 @@ function fileBox(file: FileDiff, threads: readonly Thread[], wait = false): HTML
     renderFiles([file.path]);
   });
   label.append(check, 'Viewed');
-  const open = toolButton(icons.openExternal, 'Open in editor', () => post({ action: 'editor', path: file.path }));
+  const open = textAction(icons.openExternal, 'Open file', 'Open in the editor', () => post({ action: 'editor', path: file.path }));
   open.hidden = file.saved === true;
   const whole = fullFile(file);
-  const full = toolButton(whole ? icons.file : icons.fullFile, whole ? 'Diff only' : 'Full file', () => {
+  const full = textAction(whole ? icons.file : icons.fullFile, whole ? 'Diff only' : 'Full file', whole ? 'Show only the changed lines' : 'Show the whole file', () => {
     expanded.set(file.path, whole ? new Map() : new Map(Array.from({ length: file.hunks.length + 1 }, (_, index) => [index, { top: Infinity, bottom: 0 }])));
     loadContext(file);
     renderFiles([file.path]);
@@ -311,17 +319,17 @@ function fileBox(file: FileDiff, threads: readonly Thread[], wait = false): HTML
   const unresolved = threads.filter((thread) => !thread.resolved).length;
   const comments = el('span', 'muted comments');
   if (threads.length) {
-    comments.append(icon(icons.comment), String(threads.length));
-    comments.title = threads.length + (threads.length === 1 ? ' comment' : ' comments') + (unresolved === threads.length ? '' : ', ' + unresolved + ' open');
+    comments.append(threads.length + (threads.length === 1 ? ' thread' : ' threads'));
+    comments.title = unresolved === threads.length ? '' : unresolved + ' open';
   }
   const chips = file.generated ? [el('span', 'file-chip', 'Generated')] : isLarge(file) ? [el('span', 'file-chip', 'Large diff')] : [];
   for (const chip of chips) chip.title = file.generated ? 'Generated file. GitHub folds these by default.' : 'Large diff, folded by default.';
-  const commentFile = toolButton(icons.comment, 'Comment on the whole file', () => openFileComposer(file.path));
+  const commentFile = textAction(icons.comment, 'Comment', 'Comment on the whole file', () => openFileComposer(file.path));
   commentFile.hidden = !received.atHead || file.change === 'deleted';
   const themeIcon = received.fileIcons?.byPath[file.path];
   const close = toolButton(icons.close, 'Close', () => { closeFiles([file.path]); });
   close.hidden = file.change !== 'unchanged' || threads.length > 0;
-  head.append(chevron, ...themeIcon ? [iconNode(themeIcon)] : [], name, badge, ...localMark(file.path), stats, ...chips, comments, mode, headTools(full, commentFile, open), label, headTools(close));
+  head.append(chevron, ...themeIcon ? [iconNode(themeIcon)] : [], name, ...changeBadge(file), ...localMark(file.path), stats, ...chips, headActions(toggle, mode, full, commentFile, open), comments, label, headTools(close));
   box.append(head);
   const diff = el('div', 'diff');
   // Off-screen diffs skip layout and paint; their row count sizes them until first drawn.

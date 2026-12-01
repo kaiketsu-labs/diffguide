@@ -6,11 +6,10 @@ import { $, button, el, icon, placeholders, timeLabel } from '../dom.js';
 import { askInline, askRow } from '../menus.js';
 import { render } from '../render.js';
 import { received, ui } from '../state.js';
-import { changePullRequest } from '../status.js';
+import { changePullRequest, status } from '../status.js';
 import { post } from '../transport.js';
-import { closeMergeForm, drawMergeButtons, mergeChecklist, methodLabels } from './merge.js';
+import { closeMergeForm, drawMergeButtons, fadeChecks, mergeChecklist, mergeSummary, methodLabels } from './merge.js';
 
-const verdictText = { changes: ['bad', 'Changes requested by '], approved: ['ok', 'Approved by '], commented: ['muted', 'Commented: '] } as const;
 
 /** Your open PR from the local page's branch; clicking turns this tab into its review page. */
 export function pullRequestChip({ number, title }: NonNullable<OverviewState['branchPullRequest']>): HTMLButtonElement {
@@ -33,7 +32,7 @@ export function copyRef(text: string, value: string, what: string): HTMLButtonEl
   copy.classList.add('copy');
   const done = icon(icons.check);
   done.classList.add('done');
-  ref.append(text, copy, done);
+  ref.append(el('span', 'ref-text', text), copy, done);
   ref.addEventListener('click', () => {
     void navigator.clipboard.writeText(value).then(() => {
       ref.classList.add('copied');
@@ -60,15 +59,30 @@ export function editBody(): void {
   area.focus();
 }
 
-/** The merge box: merge controls while open, then the PR's state and what you can still do with it. */
+/** The merge menu: merge controls while open, then the PR's state and what you can still do with it. Convert to draft and Close live in the page menu. */
 export function renderState(details: ChangeRequestDetails): void {
   const draft = details.open && details.draft;
-  $('merge-title').textContent = details.merged ? 'Merged' : !details.open ? 'Closed' : draft ? 'Draft' : 'Merge';
   const conversation = received.current?.conversation;
   const merge = conversation?.merge;
   const queued = merge?.queuePosition !== undefined;
   $('merge-row').hidden = !details.open || draft || !details.mergeMethods.length || queued;
-  $('merge-status').replaceChildren(...details.open && !draft && conversation ? mergeChecklist(details, conversation) : []);
+  const merging = details.open && !draft && conversation !== undefined;
+  const summary = $('merge-summary');
+  summary.hidden = !merging;
+  if (merging) {
+    const { tone, title, reason } = mergeSummary(details, conversation);
+    summary.className = 'merge-summary ' + tone;
+    const mark = el('span', 'mark');
+    mark.append(icon(tone === 'ok' ? icons.check : tone === 'bad' ? icons.close : icons.dot));
+    const text = el('div');
+    text.append(el('b', '', title), el('span', 'muted', reason));
+    summary.replaceChildren(mark, text);
+  }
+  $('merge-status').replaceChildren(...merging ? mergeChecklist(details, conversation) : []);
+  const reviewers = merging ? details.reviewers : [];
+  $('reviews-head').hidden = reviewers.length === 0;
+  $('reviews-count').textContent = reviewers.filter((reviewer) => reviewer.state === 'approved').length + ' of ' + reviewers.length + ' approved';
+  $('merge-reviews').replaceChildren(...reviewers.map((reviewer) => status(reviewer.state, reviewer.name)));
   $('update-row').hidden = !details.open || draft || merge?.state !== 'behind' || !merge.canUpdateBranch;
   $('merge').title = merge?.mergeQueue ? 'Adds the PR to the merge queue.' : '';
   $('auto-row').hidden = merge?.autoMerge === undefined || !details.open;
@@ -108,23 +122,64 @@ export function renderState(details: ChangeRequestDetails): void {
     actions.push(node);
   };
   const number = received.current?.number === undefined ? 'this PR' : '#' + received.current.number;
-  if (details.canEdit && details.open && !draft) add('Convert to draft', { action: 'draft', draft: true });
-  if (details.canEdit && details.open) add('Close pull request', { action: 'close' }, 'quiet', 'Close ' + number + ' without merging? You can reopen it later.');
   if (details.canEdit && draft) add('Ready for review', { action: 'draft', draft: false }, 'primary');
   if (details.canEdit && !details.open && !details.merged) add('Reopen', { action: 'reopen' });
   if (details.merged && details.branchDeletable && merge?.headDeleted !== true) add('Delete branch', { action: 'delete-branch' }, '', 'Delete the branch ' + (received.current?.headBranch ?? '') + ' on GitHub?');
   if (!details.open && details.canEdit && merge?.headDeleted === true) add('Restore branch', { action: 'restore-branch' }, '');
   if (details.merged && details.canEdit) add('Revert', { action: 'revert' }, '', 'Open a PR that reverts ' + number + '? GitHub creates a branch with a revert commit.');
   $('state-actions').replaceChildren(...ui.asking?.key === 'state' ? [askRow(ui.asking)] : actions);
+  if (!$('merge-menu').hidden) fadeChecks();
 }
 
-export function verdict(reviewers: ChangeRequestDetails['reviewers']): readonly [string, string] {
-  for (const key of ['changes', 'approved', 'commented'] as const) {
-    const names = reviewers.filter((reviewer) => reviewer.state === key).map((reviewer) => reviewer.name);
-    if (names.length) return [verdictText[key][0], verdictText[key][1] + names.join(', ')];
+/** The merge status button: a colored dot and the one thing that matters most; `who` lists the rest on hover. */
+interface HeadStatus { readonly tone: 'ok' | 'bad' | 'wait' | 'muted' | 'merged'; readonly label: string; readonly who: string }
+
+/** "Approved" or "Changes requested", naming who on hover; nothing while the review is only comments or still waiting. */
+export function reviewVerdict(reviewers: ChangeRequestDetails['reviewers']): HeadStatus | undefined {
+  for (const [state, tone, label] of [['changes', 'bad', 'Changes requested'], ['approved', 'ok', 'Approved']] as const) {
+    const names = reviewers.filter((reviewer) => reviewer.state === state).map((reviewer) => reviewer.name);
+    if (names.length) return { tone, label, who: label + ' by ' + names.join(', ') };
   }
-  const waiting = reviewers.filter((reviewer) => reviewer.state === 'requested').map((reviewer) => reviewer.name);
-  return waiting.length ? ['wait', 'Waiting for ' + waiting.join(', ')] : ['muted', 'No reviews yet'];
+  return undefined;
+}
+
+/** "Pre-commit failing" for one failing check, "2 checks failing" for more. */
+export function failingCheck(details: ChangeRequestDetails): HeadStatus | undefined {
+  const failing = details.checks.filter((check) => check.state === 'failure').map((check) => check.name);
+  const [first] = failing;
+  return first === undefined ? undefined : { tone: 'bad', label: failing.length === 1 ? first + ' failing' : failing.length + ' checks failing', who: failing.join(', ') + (failing.length === 1 ? ' is failing' : ' are failing') };
+}
+
+/** Where the PR stands, worst news first: ended, draft, failing checks, changes requested, conflicts, blocked, running checks, then the review. */
+export function mergeStatus(state: OverviewState): HeadStatus | undefined {
+  const { details, conversation } = state;
+  if (!details) return undefined;
+  if (details.merged) return { tone: 'merged', label: 'Merged', who: 'Merged' };
+  if (!details.open) return { tone: 'bad', label: 'Closed', who: 'Closed without merging' };
+  if (details.draft) return { tone: 'muted', label: 'Draft', who: 'Mark it ready for review before merging' };
+  const merge = conversation?.merge;
+  const failing = failingCheck(details);
+  const verdict = reviewVerdict(details.reviewers);
+  const running = details.checks.some((check) => check.state === 'pending');
+  const facts = [failing?.who, verdict?.who, running ? 'Checks are running' : undefined, details.mergeable === 'no' ? 'Conflicts with the base branch' : undefined].filter((fact) => fact !== undefined).join('. ');
+  const say = (tone: HeadStatus['tone'], label: string): HeadStatus => ({ tone, label, who: facts || label });
+  if (failing) return say('bad', failing.label);
+  if (verdict?.tone === 'bad') return say('bad', verdict.label);
+  if (details.mergeable === 'no') return say('bad', 'Conflicts');
+  if (merge?.state === 'blocked' && !merge.canBypass) return say(merge.reviewDecision === 'required' ? 'wait' : 'bad', merge.reviewDecision === 'required' ? 'Review required' : 'Merge blocked');
+  if (running) return say('wait', 'Checks running');
+  if (verdict) return say(verdict.tone, verdict.label);
+  if (merge?.reviewDecision === 'required') return say('wait', 'Review required');
+  return say('ok', merge?.state === 'clean' ? 'Ready to merge' : 'Open');
+}
+
+/** Draw the merge status into its button, or hide the button. */
+export function showHeadStatus(node: HTMLElement, status: HeadStatus | undefined): void {
+  node.hidden = status === undefined;
+  if (!status) return;
+  node.dataset.tone = status.tone;
+  node.title = status.who;
+  node.replaceChildren(el('span', 'status-text', status.label), icon(icons.caret));
 }
 
 /** The Linked changes card: each other repository's PR and its state, or the branch Claude made there, with their actions. */
@@ -214,14 +269,16 @@ export function closeTitleForm(): void {
   $('edit-title').hidden = received.current?.details?.canEdit !== true;
 }
 
-/** "Opened 3d ago · Updated 2h ago · +312 −48 in 14 files", leaving out what GitHub did not send. */
+/** "+312 −48", leaving out what GitHub did not send. */
 export function pullRequestFacts(state: OverviewState): (string | Node)[] {
+  if (!state.changes) return [];
+  return [el('span', 'stat-add', '+' + state.changes.additions), ' ', el('span', 'stat-del', '−' + state.changes.deletions)];
+}
+
+/** "octo opened this 3d ago · Updated 2h ago", leaving out what GitHub did not send. */
+export function openedLine(state: OverviewState): (string | Node)[] {
   const parts: (string | Node)[][] = [];
-  if (state.createdAt) parts.push(['Opened ', ...timeLabel(state.createdAt)]);
+  if (state.createdAt) parts.push([state.author + ' opened this ', ...timeLabel(state.createdAt)]);
   if (state.updatedAt) parts.push(['Updated ', ...timeLabel(state.updatedAt)]);
-  if (state.changes) {
-    const { additions, deletions, files } = state.changes;
-    parts.push([el('span', 'stat-add', '+' + additions), ' ', el('span', 'stat-del', '−' + deletions), ' in ' + files + (files === 1 ? ' file' : ' files')]);
-  }
   return parts.flatMap((part, index) => index === 0 ? part : [' · ', ...part]);
 }

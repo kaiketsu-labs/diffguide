@@ -1,6 +1,6 @@
 /** Claude's chip in the header and its menu: state, live steps, review and new answers. */
 import type { OverviewState } from '../../protocol.js';
-import { $, el } from '../dom.js';
+import { $, el, popIn, popOut } from '../dom.js';
 import { renderConnectButton, renderContextButton } from '../header/connect.js';
 import { reviewStatus } from '../review/review.js';
 import { ui } from '../state.js';
@@ -8,12 +8,15 @@ import { elapsed, runMotion, stepLog } from '../status.js';
 
 export function toggleClaudeMenu(): void {
   const menu = $('claude-menu');
-  menu.hidden = !menu.hidden;
-  $('claude-chip').setAttribute('aria-expanded', String(!menu.hidden));
+  if (!menu.hidden) { closeClaudeMenu(); return; }
+  menu.hidden = false;
+  popIn(menu, $('claude-chip'));
+  $('claude-chip').setAttribute('aria-expanded', 'true');
 }
 
 export function closeClaudeMenu(): void {
-  $('claude-menu').hidden = true;
+  const menu = $('claude-menu');
+  popOut(menu, () => { menu.hidden = true; });
   $('claude-chip').setAttribute('aria-expanded', 'false');
 }
 
@@ -44,5 +47,5 @@ export function renderClaude(state: OverviewState): void {
     const time = el('span', 'time', elapsed(progress.startedAt));
     time.dataset.since = String(progress.startedAt);
     text?.replaceChildren(status + ' · ', time);
-  } else text?.replaceChildren(claude.running ? status : review ?? status);
+  } else text?.replaceChildren(claude.running ? status : review ?? (status === 'Idle' ? 'Claude' : status));
 }

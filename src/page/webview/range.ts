@@ -125,12 +125,20 @@ function hashChip(oid: string): HTMLElement {
 }
 
 /** The range button, whitespace toggle and the note above the files while they show part of the PR. */
+/** When the tabs row runs out of room, the range button shows only its icon, before anything wraps or runs over. */
+export function fitRange(): void {
+  const row = $('tabs-row');
+  $('range').classList.remove('icon-only');
+  if (row.scrollWidth > row.clientWidth) $('range').classList.add('icon-only');
+}
+
 export function renderRangeControls(): void {
   const label = rangeLabel(received.diffRange);
   const range = $('range');
   range.title = label;
   range.querySelector('.range-text')?.replaceChildren(...received.diffRange.kind === 'commits' && received.diffRange.from === received.diffRange.to ? [hashChip(received.diffRange.from)] : [label]);
   range.classList.toggle('on', received.diffRange.kind !== 'all');
+  fitRange();
   const note = $('range-note');
   note.hidden = received.diffRange.kind === 'all';
   if (!note.hidden) {

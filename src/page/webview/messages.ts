@@ -14,7 +14,7 @@ import { openFind } from './find.js';
 import { contextLines, jump } from './files/table.js';
 import { renderConnectMenu } from './header/connect.js';
 import { pushEnded } from './header/actions.js';
-import { closeMergeForm } from './header/merge.js';
+import { closeMergeMenu } from './header/merge.js';
 import { closeTitleForm, renderLinked } from './header/pullRequest.js';
 import { renderBaseMenu, renderReviewers } from './header/reviewers.js';
 import { closeToolbarMenu, renderPicker } from './menus.js';
@@ -144,7 +144,7 @@ export function onExtensionMessage(data: ExtensionMessage): void {
     if (thread) redrawThread(thread);
   }
   if (data.done === 'review') { $<HTMLTextAreaElement>('review').value = ''; closeReviewForm(); }
-  if (data.done === 'merge') closeMergeForm();
+  if (data.done === 'merge') closeMergeMenu();
   if (data.done === 'push') pushEnded(true);
   if (data.done === 'title') closeTitleForm();
   if (data.done === 'dismiss') { ui.dismissing = undefined; if (received.current) renderReviewers(received.current, true); }
@@ -210,7 +210,7 @@ export function onExtensionMessage(data: ExtensionMessage): void {
   if (data.idle) setBusy(false);
   if (data.stale) setStale(true);
   if (data.pageKey !== undefined) setPageKey(data.pageKey);
-  if (data.refreshed) { const refresh = $<HTMLButtonElement>('refresh'); refresh.disabled = false; refresh.classList.remove('busy'); }
+  if (data.refreshed) $('page-menu-button').classList.remove('busy');
   if (heldFiles && data.state && !data.state.reviewedPending) {
     const held = heldFiles;
     heldFiles = undefined;

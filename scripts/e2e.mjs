@@ -106,7 +106,7 @@ const palette = async (workbench, title) => {
 };
 /** The review page frame that shows `selector`, skipping pages closed by an earlier scenario and the placeholder the real page replaces. */
 const reviewPage = (workbench, selector) => until('the review page', async () => {
-  for (const frame of workbench.frames()) if (await frame.$('#view-code') && !await frame.$('body[data-opening]') && await frame.$(selector)) return frame;
+  for (const frame of workbench.frames()) if (await frame.$('#tab-files') && !await frame.$('body[data-opening]') && await frame.$(selector)) return frame;
   return undefined;
 }, 30_000);
 
@@ -119,8 +119,8 @@ const scenarios = [
       const page = await reviewPage(workbench, 'body');
       step('Review local changes opened the review page');
 
-      if (await page.isVisible('#view-code') || await page.isVisible('#view-overview') || await page.isVisible('#finish-review')) throw new Error('Local mode still shows tabs or Finish review');
-      await page.waitForSelector('#panel-files:visible #code-bar', { timeout: 5_000 });
+      if (await page.isVisible('#tab-guide') || await page.isVisible('#tab-conversation') || await page.isVisible('#finish-review')) throw new Error('Local mode still shows tabs or Finish review');
+      await page.waitForSelector('#tabs-row #view-menu:visible', { timeout: 5_000 });
       if (await page.isVisible('#panel-overview')) throw new Error('Local mode still shows Overview');
       step('Local mode opened Code directly without tabs, Overview or Finish review');
       const line = 'td.num.pick[data-path="src/export/stream.ts"][data-side="new"]';
@@ -148,7 +148,7 @@ const scenarios = [
       step('The Claude chip opened and closed its menu');
 
       await page.click('button:has-text("Resolve")');
-      await page.locator('.state:visible', { hasText: 'Resolved' }).first().waitFor({ timeout: 10_000 });
+      await page.locator('details.thread > summary .state:visible', { hasText: 'resolved' }).first().waitFor({ timeout: 10_000 });
       await workbench.screenshot({ path: join(out, 'local-resolved.png') });
       step('Resolve marked the thread resolved');
     },
@@ -170,7 +170,7 @@ const scenarios = [
         window.__layoutState = JSON.parse(document.querySelector('#initial').textContent).state;
         window.addEventListener('message', (event) => { if (event.data?.state) window.__layoutState = event.data.state; });
       });
-      await page.click('#view-code');
+      await page.click('#tab-files');
       await page.waitForSelector('td.num.pick[data-path="docs/release-notes.html"][data-side="new"]', { timeout: 30_000 });
       await workbench.screenshot({ path: join(out, 'pr-files.png') });
       step('Opening the demo PR checked it out and showed its diff');
@@ -179,18 +179,24 @@ const scenarios = [
       if (tabs !== 1) throw new Error(`expected one tab for #142, found ${tabs}`);
       step('The page of #142 opened in the tab shown while its worktree was made');
 
+      await page.click('#page-menu-button');
       await page.click('#refresh');
       await page.locator('#notice', { hasText: 'Refreshed.' }).waitFor({ timeout: 30_000 });
-      await until('the Refresh button to settle', async () => !await page.$('#refresh.busy') && !await page.$('#refresh[disabled]'), 5_000);
+      await until('the More button to settle', async () => !await page.$('#page-menu-button.busy'), 5_000);
       step('Refresh said Refreshed. and the button settled');
 
       await page.click('#page-menu-button');
-      for (const [selector, text] of [['#pr', 'Open on GitHub'], ['#remove-worktree', 'Remove worktree'], ['#terminal', 'Open in terminal'], ['#link-pr', 'Link a PR']]) {
+      for (const [selector, text] of [['#pr', 'Open on GitHub'], ['#remove-worktree', 'Remove worktree'], ['#terminal', 'Open in terminal'], ['#link-pr', 'Link a PR'], ['#draft', 'Convert to draft'], ['#close-pr', 'Close pull request']]) {
         await page.locator(selector, { hasText: text }).waitFor({ timeout: 5_000 });
       }
       await workbench.screenshot({ path: join(out, 'pr-page-menu.png') });
       await page.click('#remove-worktree');
       await page.locator('.ask-menu', { hasText: 'Remove worktree' }).waitFor({ timeout: 5_000 });
+      await page.click('.ask-menu button:has-text("Cancel")');
+      await page.waitForSelector('.ask-menu', { state: 'detached', timeout: 5_000 });
+      await page.click('#page-menu-button');
+      await page.click('#close-pr');
+      await page.locator('.ask-menu', { hasText: 'Close #142 without merging?' }).waitFor({ timeout: 5_000 });
       await page.click('.ask-menu button:has-text("Cancel")');
       await page.waitForSelector('.ask-menu', { state: 'detached', timeout: 5_000 });
       await page.click('#page-menu-button');
@@ -207,13 +213,16 @@ const scenarios = [
       await page.press('#page-menu-button', 'Escape');
       step('The header menu labeled its actions, Remove worktree kept its confirm, and Link a PR opened an inline form');
 
-      await page.click('#view-overview');
-      await page.waitForSelector('#merge-box #checks:visible', { timeout: 5_000 });
+      await page.click('#tab-conversation');
+      await page.click('#status-button');
+      await page.waitForSelector('#merge-menu #checks:visible', { timeout: 5_000 });
       if (await page.locator('#checks').count() !== 1 || await page.isVisible('#linked')) throw new Error('Overview repeats checks or shows an empty Linked changes card');
-      await page.click('#details-box > summary');
+      await workbench.screenshot({ path: join(out, 'pr-merge-menu.png') });
+      await page.press('#status-button', 'Escape');
+      await page.waitForSelector('#merge-menu', { state: 'hidden', timeout: 5_000 });
       for (const selector of ['#assignees', '#labels', '#milestone']) await page.waitForSelector('#details-box ' + selector, { timeout: 5_000 });
       await workbench.screenshot({ path: join(out, 'pr-overview-details.png') });
-      step('Overview put checks inside Merge, hid empty Linked changes, and unfolded Details');
+      step('The merge status button opened the checks, the empty Linked changes card stayed hidden, and Details unfolded');
 
       // Exercise editable layout from a controlled host state; the mock forge grants read access only.
       const original = await page.evaluate(() => window.__layoutState);
@@ -223,24 +232,22 @@ const scenarios = [
         analysis: { running: false, stale: false, result: { head: 'a'.repeat(40), createdAt: new Date().toISOString(), overview: 'Layout fixture guide summary.', files: [], groups: [] } },
         details: { ...state.details, canEdit: false },
       } }, '*'), original);
-      await page.waitForSelector('#unpushed-chip:visible', { timeout: 5_000 });
-      await page.click('#unpushed-chip');
+      await page.waitForSelector('#push-menu:visible', { timeout: 5_000 });
+      await page.click('#push-menu');
       await page.waitForSelector('#show-unpushed:visible', { timeout: 5_000 });
       if (await page.isVisible('#push')) throw new Error('Read-only PR shows Push');
-      await page.press('#unpushed-chip', 'Escape');
+      await page.press('#push-menu', 'Escape');
       await page.evaluate((state) => window.postMessage({ state: {
         ...state,
         details: { ...state.details, canEdit: true, assignees: ['e2e'], labels: [{ name: 'layout', color: 'abcdef' }], milestone: { number: 1, title: 'Layout' } },
       } }, '*'), await page.evaluate(() => window.__layoutState));
       await page.waitForSelector('#files-bar #push:visible', { timeout: 5_000 });
-      await page.click('#unpushed-chip');
+      await page.click('#push-menu');
       await page.waitForSelector('#show-unpushed:visible', { timeout: 5_000 });
-      if (await page.locator('#unpushed-menu #push, #files-bar #show-unpushed').count()) throw new Error('Unpushed actions are misplaced');
+      if (await page.locator('#unpushed-menu #push, #tabs-row #show-unpushed').count()) throw new Error('Unpushed actions are misplaced');
       await workbench.screenshot({ path: join(out, 'pr-unpushed-menu.png') });
-      await page.press('#unpushed-chip', 'Escape');
-      const descriptionBeforeGuide = await page.evaluate(() => Boolean(document.querySelector('#body').compareDocumentPosition(document.querySelector('#overview-guide')) & Node.DOCUMENT_POSITION_FOLLOWING));
-      if (!descriptionBeforeGuide) throw new Error('Overview guide precedes the description');
-      await page.waitForSelector('#overview-guide:visible', { timeout: 5_000 });
+      await page.press('#push-menu', 'Escape');
+      if (await page.isVisible('#panel-overview .guide-intro')) throw new Error('Conversation still shows the guide');
       for (const [what, placeholder, value] of [['assignees', 'Filter people', 'e2e'], ['labels', 'Filter labels', 'layout'], ['milestone', 'Filter milestones', 'Layout']]) {
         await page.click('#pick-' + what);
         const input = `.picker input[placeholder="${placeholder}"]`;
@@ -251,8 +258,8 @@ const scenarios = [
         await page.waitForSelector(input, { state: 'detached', timeout: 5_000 });
       }
       await page.evaluate((state) => window.postMessage({ state }, '*'), original);
-      await page.click('#view-code');
-      step('Controlled host states kept Push permission-gated, placed unpushed actions by the branch, ordered description before guide, and opened all three Details pickers');
+      await page.click('#tab-files');
+      step('Controlled host states kept Push permission-gated, placed unpushed actions in the Push menu, kept the guide out of Conversation, and opened all three Details pickers');
 
       // Finish review opens its form under the button and stays on Code.
       await page.click('#finish-review');
@@ -272,7 +279,7 @@ const scenarios = [
       await workbench.keyboard.press('Home');
       await workbench.locator('.monaco-list-row[aria-label*="Migrate auth to OAuth device flow"]').first().click();
       const page = await reviewPage(workbench, 'text=Migrate auth to OAuth device flow');
-      await page.click('#view-code');
+      await page.click('#tab-files');
       for (const verdict of ['comment', 'requestChanges', 'approve']) {
         await page.click('#finish-review');
         await page.fill('#review', `Mock QA ${verdict} summary`);
@@ -281,9 +288,9 @@ const scenarios = [
         await page.waitForSelector('#review-box', { state: 'hidden', timeout: 10_000 });
         if (await page.textContent('#error')) throw new Error(`The ${verdict} review reported an error`);
       }
-      await page.click('#view-overview');
+      await page.click('#tab-conversation');
       for (const verdict of ['comment', 'requestChanges', 'approve']) await page.locator('#conversation', { hasText: `Mock QA ${verdict} summary` }).waitFor({ timeout: 10_000 });
-      await page.click('#view-code');
+      await page.click('#tab-files');
       step('All three verdicts reached the demo forge, closed the form and showed up in the conversation');
 
       // Host refreshes cannot replace a controlled page state while its UI is under test.
@@ -319,7 +326,7 @@ const scenarios = [
       step('A simulated picked suggestion reached the host and the read-only mock PR rejected the commit');
 
       await sendScene('code-guide');
-      await page.click('#order-guide');
+      await page.click('#tab-guide');
       await page.waitForSelector('.folded-body[hidden="until-found"]', { state: 'attached' });
       const lineCount = await page.locator('#files tr:is(.context,.add,.del)').count();
       if (lineCount !== 78) throw new Error(`Guide retained ${lineCount} lines instead of 78`);
@@ -327,7 +334,7 @@ const scenarios = [
         const cell = body.querySelector('td.code');
         return cell.textContent.trim();
       });
-      await page.click('#title');
+      await page.click('#reviewed');
       await workbench.keyboard.press('Control+f');
       await workbench.keyboard.type(target);
       await workbench.keyboard.press('Enter');
@@ -342,9 +349,9 @@ const scenarios = [
       await workbench.keyboard.press('Escape');
       await workbench.screenshot({ path: join(out, 'pr-guide-find.png') });
 
-      await page.click('#order-files');
+      await page.click('#tab-files');
       await sendScene('claude');
-      await page.locator('[data-answer="11111111-1111-1111-1111-111111111111"]').scrollIntoViewIfNeeded();
+      await page.locator('[data-answer="33333333-3333-3333-3333-333333333333"]').scrollIntoViewIfNeeded();
       await page.waitForSelector('#claude-chip .chip-new:has-text("1 new")');
       await page.click('#claude-chip');
       await page.waitForSelector('#claude-menu .answer-row');
@@ -356,7 +363,7 @@ const scenarios = [
       await page.evaluate((message) => { window.__qaState = message.state; window.postMessage({ ...message, qa: true }, '*'); }, reviewing);
       await page.waitForSelector('#claude-review .review-live');
       await page.click('#claude-chip');
-      await page.locator('[data-answer="33333333-3333-3333-3333-333333333333"]').scrollIntoViewIfNeeded();
+      await page.locator('[data-answer="11111111-1111-1111-1111-111111111111"]').scrollIntoViewIfNeeded();
       await until('the visible answer to clear the new count', async () => (await page.textContent('#claude-chip .chip-new')) === '', 5_000);
       await workbench.screenshot({ path: join(out, 'pr-answers-seen.png') });
       step('Simulated work and code review appeared in the chip menu, and scrolling to the unseen answer cleared its count');
@@ -376,11 +383,13 @@ const scenarios = [
       await palette(workbench, 'Focus on Pull Requests View');
       await workbench.locator('.monaco-list-row[aria-label*="feat(export): stream notes"]').first().click();
       const before = await reviewPage(workbench, 'text=stream notes as newline-delimited JSON');
-      await before.click('#view-code');
-      await before.click('#order-guide');
-      await before.waitForSelector('#order-guide[aria-pressed=true]', { timeout: 5_000 });
-      await before.click('#nav-toggle');
+      // The Guide tab has no file list and hides its column itself; the toggle sits in the Files tab's View menu.
+      await before.click('#tab-files');
+      await before.click('#view-menu');
+      await before.click('.toolbar-menu .picker-row:has-text("File list")');
       await before.waitForSelector('#files-layout.list-hidden', { timeout: 5_000 });
+      await before.click('#tab-guide');
+      await before.waitForSelector('#tab-guide[aria-selected=true]', { timeout: 5_000 });
       step('Opened the local page and the page of #142, on Code in Guide order with the list hidden');
 
       const tab = (label) => workbench.locator(`.tabs-container .tab[aria-label*="${label}"]`).first();
@@ -393,29 +402,61 @@ const scenarios = [
       step('Reloaded the window');
 
       const after = await reviewPage(workbench, 'text=stream notes as newline-delimited JSON');
-      await after.waitForSelector('#view-code[aria-selected=true]', { timeout: 10_000 });
-      // The hidden list hides the order switch too.
-      await after.waitForSelector('#order-guide[aria-pressed=true]', { state: 'attached', timeout: 5_000 });
+      await after.waitForSelector('#tab-guide[aria-selected=true]', { timeout: 10_000 });
       await after.waitForSelector('#files-layout.list-hidden', { timeout: 5_000 });
       await workbench.screenshot({ path: join(out, 'reload-pr.png') });
       step(`The PR page opened again in its tab (${prTab}), on Code in Guide order with the list hidden`);
 
       await tab('Local ·').click();
       const local = await until('the local page after the reload', async () => {
-        for (const frame of workbench.frames()) if (await frame.$('#view-code') && !await frame.$('text=stream notes as newline-delimited JSON')) return frame;
+        for (const frame of workbench.frames()) if (await frame.$('#tab-files') && !await frame.$('text=stream notes as newline-delimited JSON')) return frame;
         return undefined;
       });
-      await local.waitForSelector('#panel-files:visible #code-bar', { timeout: 5_000 });
-      if (await local.isVisible('#view-code') || await local.isVisible('#view-overview') || await local.isVisible('#finish-review') || await local.isVisible('#panel-overview')) throw new Error('Reload restored local tabs, Overview or Finish review');
+      await local.waitForSelector('#tabs-row #view-menu:visible', { timeout: 5_000 });
+      if (await local.isVisible('#tab-guide') || await local.isVisible('#tab-conversation') || await local.isVisible('#finish-review') || await local.isVisible('#panel-overview')) throw new Error('Reload restored local tabs, Overview or Finish review');
       await workbench.screenshot({ path: join(out, 'reload-local.png') });
       step('The local page opened again in its tab');
+    },
+  },
+  {
+    name: 'merge from the status menu',
+    async run(workbench, step) {
+      // The terminal of the earlier scenario would cover the merge menu's lower half.
+      await palette(workbench, 'View: Close Panel');
+      await palette(workbench, 'Focus on Pull Requests View');
+      await workbench.locator('.monaco-list-row[aria-label*="feat(export): stream notes"]').first().click();
+      const page = await reviewPage(workbench, 'text=stream notes as newline-delimited JSON');
+      await page.click('#tab-conversation');
+      await page.waitForSelector('#finish-review:visible', { timeout: 30_000 });
+      // The demo PR has a failing check and a missing approval, so it is not ready and Merge stays in the status menu.
+      if (await page.isVisible('#merge-head')) throw new Error('The header offers Merge for a PR that is not ready');
+      if (await page.locator('#head .toolbar button.primary:visible').count() !== 1) throw new Error('The header has no single filled button');
+      await page.click('#pick-reviewers');
+      await page.locator('.picker-row', { hasText: 'bob' }).click();
+      await page.click('#reviewed');
+      await page.locator('#reviewers li', { hasText: 'bob' }).locator('text=Review requested').waitFor({ timeout: 10_000 });
+      step('Requesting bob as a reviewer showed him as requested in the demo forge');
+
+      await page.click('#status-button');
+      await page.click('#merge');
+      await page.waitForSelector('#merge-menu #merge-form:visible', { timeout: 5_000 });
+      await page.locator('#merge', { hasText: 'Confirm merge' }).waitFor({ timeout: 5_000 });
+      await workbench.screenshot({ path: join(out, 'pr-merge-confirm.png') });
+      await new Promise((done) => setTimeout(done, 500));
+      await page.click('#merge');
+      await page.locator('#status-button', { hasText: 'Merged' }).waitFor({ timeout: 15_000 });
+      await page.waitForSelector('#merge-head', { state: 'hidden', timeout: 5_000 });
+      await page.waitForSelector('#merge-menu', { state: 'hidden', timeout: 5_000 });
+      await page.locator('#timeline', { hasText: 'merged this pull request' }).waitFor({ timeout: 10_000 });
+      await workbench.screenshot({ path: join(out, 'pr-merged.png') });
+      step('Merge from the status menu confirmed in place, closed the menu and showed the PR as Merged with a timeline event');
     },
   },
   {
     name: 'maximized panel',
     async run(workbench, step) {
       await palette(workbench, 'DiffGuide: Review local changes');
-      const page = await reviewPage(workbench, '#code-bar');
+      const page = await reviewPage(workbench, '#tabs-row #view-menu');
       await page.click('#files .file-head .name');
       // A maximize within the first second of opening the page comes undone as the page opens; this checks a page already open.
       await new Promise((done) => setTimeout(done, 3_000));

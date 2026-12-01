@@ -24,6 +24,8 @@ let pdfLibrary: Promise<typeof PdfJs> | undefined;
 const frameHeight = new Map<string, number>();
 export const frameTops = new Map<string, Record<string, number>>();
 const frameAnchors = new Map<string, Anchor[]>();
+/** Pins whose card stays open after a click, by anchor key, until clicked again. */
+const openPins = new Set<string>();
 /** HTML files whose preview runs the file's own scripts, until the page reloads. */
 const scriptedFrames = new Set<string>();
 
@@ -154,15 +156,24 @@ export function previewNode(file: FileDiff, threads: readonly Thread[], placed: 
     const margin = el('div', 'html-margin');
     margin.dataset.path = file.path;
     const anchors: Anchor[] = [];
-    // Cards grow in place (unfolded messages, streamed answers), so restack them whenever one changes size.
-    const restack = new ResizeObserver(() => { layoutMargin(frame, frameTops.get(file.path) ?? {}); });
+    // Each thread is a pin beside the page; its card opens over the page on hover, and stays open after a click.
     const attach = (card: HTMLElement, anchor: Anchor): void => {
+      const pin = button('', () => {
+        if (!openPins.delete(anchor.key)) openPins.add(anchor.key);
+        pin.classList.toggle('open', openPins.has(anchor.key));
+        pin.setAttribute('aria-expanded', String(openPins.has(anchor.key)));
+      }, 'pin ' + anchor.source);
+      pin.dataset.anchor = anchor.key;
+      pin.classList.toggle('open', anchor.source === 'draft' || openPins.has(anchor.key));
+      pin.setAttribute('aria-expanded', String(pin.classList.contains('open')));
+      pin.setAttribute('aria-label', anchor.source === 'draft' ? 'New comment' : 'Thread on ' + range(anchor.start, anchor.end));
       card.dataset.anchor = anchor.key;
       anchors.push(anchor);
-      margin.append(card);
-      restack.observe(card);
-      card.addEventListener('mouseenter', () => frame.contentWindow?.postMessage({ focus: anchor.key }, '*'));
-      card.addEventListener('mouseleave', () => frame.contentWindow?.postMessage({ focus: null }, '*'));
+      margin.append(pin, card);
+      for (const node of [pin, card]) {
+        node.addEventListener('mouseenter', () => frame.contentWindow?.postMessage({ focus: anchor.key }, '*'));
+        node.addEventListener('mouseleave', () => frame.contentWindow?.postMessage({ focus: null }, '*'));
+      }
     };
     for (const thread of threads) {
       if (placed.has(thread.id) || thread.outdated || thread.side !== 'new') continue;
@@ -252,20 +263,22 @@ export function frameMessage(frame: HTMLIFrameElement, raw: unknown): void {
   }
 }
 
-/** Line each margin card up with its element, pushing cards down so they never overlap. */
+/** Line each pin up with its element, numbered top to bottom and pushed down so pins never overlap; each card opens to its pin's left, over the page. */
 export function layoutMargin(frame: HTMLIFrameElement, tops: Record<string, number>): void {
   const margin = frame.nextElementSibling;
   if (!(margin instanceof HTMLElement) || !margin.classList.contains('html-margin')) return;
-  const wanted = (card: HTMLElement): number | undefined => {
-    const top = tops[card.dataset.anchor ?? ''];
+  const wanted = (pin: HTMLElement): number | undefined => {
+    const top = tops[pin.dataset.anchor ?? ''];
     return top !== undefined && Number.isFinite(top) ? top : undefined;
   };
-  const cards = ([...margin.children] as HTMLElement[]).sort((a, b) => (wanted(a) ?? Infinity) - (wanted(b) ?? Infinity));
+  const pins = [...margin.querySelectorAll<HTMLElement>(':scope > .pin')].sort((a, b) => (wanted(a) ?? Infinity) - (wanted(b) ?? Infinity));
   let next = 0;
-  for (const card of cards) {
-    const top = Math.max(wanted(card) ?? next, next);
-    card.style.top = top + 'px';
-    next = top + card.offsetHeight + 8;
-  }
-  margin.style.minHeight = next + 'px';
+  pins.forEach((pin, index) => {
+    const top = Math.max(wanted(pin) ?? next, next);
+    pin.style.top = top + 'px';
+    pin.textContent = pin.classList.contains('draft') ? '+' : String(index + 1);
+    const card = pin.nextElementSibling;
+    if (card instanceof HTMLElement) card.style.top = top + 'px';
+    next = top + 28;
+  });
 }

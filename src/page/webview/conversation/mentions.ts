@@ -8,27 +8,30 @@ import { post } from '../transport.js';
 export const renderedPreviews = new Map<string, { readonly text: string; readonly html?: string }>();
 let mentionsAsked = false;
 
-/** A text box for GitHub with Write and Preview tabs, and @mention completion. */
+/** A text box for GitHub with a quiet Preview toggle in its corner (also Shift+Cmd/Ctrl+V), and @mention completion. */
 export function githubField(key: string, value: string, placeholder: string, onInput: (value: string) => void, onSubmit: () => void, onCancel: () => void): HTMLElement {
   let text = value;
   const wrap = el('div', 'field');
+  const toggle = (): void => {
+    if (previewTabs.has(key)) previewTabs.delete(key);
+    else {
+      previewTabs.add(key);
+      if (text.trim() && renderedPreviews.get(key)?.text !== text) {
+        renderedPreviews.set(key, { text });
+        post({ action: 'markdown', form: key, text });
+      }
+    }
+    draw();
+    if (previewTabs.has(key)) wrap.querySelector<HTMLElement>('.field-preview')?.focus();
+    else wrap.querySelector('textarea')?.focus();
+  };
+  wrap.addEventListener('keydown', (event) => {
+    if ((event.metaKey || event.ctrlKey) && event.shiftKey && event.key.toLowerCase() === 'v') { event.preventDefault(); toggle(); }
+  });
   const draw = (): void => {
     const showing = previewTabs.has(key);
-    const tabs = el('div', 'seg field-tabs');
-    for (const [label, on] of [['Write', false], ['Preview', true]] as const) {
-      const tab = button(label, () => {
-        if (on) previewTabs.add(key);
-        else previewTabs.delete(key);
-        if (on && text.trim() && renderedPreviews.get(key)?.text !== text) {
-          renderedPreviews.set(key, { text });
-          post({ action: 'markdown', form: key, text });
-        }
-        draw();
-        if (!on) wrap.querySelector('textarea')?.focus();
-      });
-      tab.setAttribute('aria-pressed', String(showing === on));
-      tabs.append(tab);
-    }
+    const switcher = button('Preview', toggle, 'quiet field-preview');
+    switcher.setAttribute('aria-pressed', String(showing));
     if (showing) {
       const box = el('div', 'md-preview msg-text');
       box.dataset.preview = key;
@@ -36,11 +39,11 @@ export function githubField(key: string, value: string, placeholder: string, onI
       if (!text.trim()) box.append(el('span', 'muted', 'Nothing to preview.'));
       else if (shown?.html === undefined) box.append(el('span', 'muted', 'Loading preview…'));
       else box.innerHTML = shown.html;
-      wrap.replaceChildren(tabs, box);
+      wrap.replaceChildren(box, switcher);
     } else {
       const area = textarea(key, text, placeholder, (next) => { text = next; onInput(next); }, onSubmit, onCancel);
       attachMentions(area, wrap);
-      wrap.replaceChildren(tabs, area);
+      wrap.replaceChildren(area, switcher);
     }
   };
   draw();

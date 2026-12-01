@@ -43,8 +43,6 @@ export interface Saved {
   readonly listHidden?: boolean;
   /** Width of the file list in pixels, when the user resized it. */
   readonly navWidth?: number | undefined;
-  /** Height of the comments panel under the file list in pixels, when the user resized it. */
-  readonly navThreadsHeight?: number | undefined;
   /** The extension's name for this page, so a window reload can reopen it. */
   readonly pageKey?: string;
 }
@@ -67,7 +65,7 @@ export function setPageKey(key: string): void {
 
 export function save(): void {
   api.setState({ layout: prefs.layout, view: prefs.view, order: prefs.order, peekWidth: prefs.peekWidth, folders: prefs.folders, collapsed: Object.fromEntries(collapsed), previewing: [...previewing], composer: prefs.composer, fileComposer: prefs.fileComposer, showArchived: prefs.showArchived, guideInFiles: prefs.guideInFiles, replies: Object.fromEntries(replies), publishing: Object.fromEntries(publishing),
-    range: prefs.wantedRange ?? received.diffRange, whitespace: prefs.whitespace, filter: prefs.fileFilter, hideViewed: prefs.hideViewed, hiddenTypes: [...hiddenTypes], closedFiles: [...closedFiles], conversationDraft: prefs.conversationDraft, conversationFolded: prefs.conversationFolded, allFiles: prefs.allFiles, listHidden: prefs.listHidden, navWidth: prefs.navWidth, navThreadsHeight: prefs.navThreadsHeight, ...pageKey === undefined ? {} : { pageKey } });
+    range: prefs.wantedRange ?? received.diffRange, whitespace: prefs.whitespace, filter: prefs.fileFilter, hideViewed: prefs.hideViewed, hiddenTypes: [...hiddenTypes], closedFiles: [...closedFiles], conversationDraft: prefs.conversationDraft, conversationFolded: prefs.conversationFolded, allFiles: prefs.allFiles, listHidden: prefs.listHidden, navWidth: prefs.navWidth, ...pageKey === undefined ? {} : { pageKey } });
 }
 /** The open reviewer, assignee or label picker; it saves on close when `selected` differs from `initial`. */
 interface Picker { readonly what: PickTarget; readonly initial: ReadonlySet<string>; readonly selected: Set<string>; readonly node: HTMLElement; readonly list: HTMLElement }
@@ -80,7 +78,6 @@ export interface Prefs {
   allFiles: boolean;
   listHidden: boolean;
   navWidth: number | undefined;
-  navThreadsHeight: number | undefined;
   peekWidth: number | undefined;
   folders: boolean;
   composer: Composer | undefined;
@@ -101,7 +98,6 @@ export const prefs: Prefs = {
   allFiles: saved.allFiles ?? initial.state.localMode === true,
   listHidden: saved.listHidden === true,
   navWidth: saved.navWidth,
-  navThreadsHeight: saved.navThreadsHeight,
   peekWidth: saved.peekWidth,
   folders: saved.folders === true,
   composer: saved.composer,
@@ -116,7 +112,7 @@ export const prefs: Prefs = {
   conversationFolded: saved.conversationFolded === true,
 };
 
-/** Whether the Code tab shows Claude's guide order; local pages have no guide. */
+/** Whether the Guide tab is showing; local pages have no guide. */
 export function guided(): boolean {
   return prefs.view === 'code' && prefs.order === 'guide' && initial.state.localMode !== true;
 }
@@ -182,6 +178,7 @@ export interface Ui {
   stoppingClaude: boolean;
   /** Whether the navigator is folded to its heading in a narrow window. */
   navFolded: boolean;
+  threadsFolded: boolean;
   /** Reviewers picked for the next review; the page updates them before the extension confirms. */
   reviewPicks: readonly Reviewer[] | undefined;
   /** What the next review should look at first; sent with it, then cleared. */
@@ -215,7 +212,9 @@ export const ui: Ui = {
   pickerError: undefined,
   baseBranches: undefined,
   stoppingClaude: false,
-  navFolded: true,
+  // Beside the diffs both lists start open; stacked above them on a narrow page they start folded.
+  navFolded: matchMedia('(max-width: 1000px)').matches,
+  threadsFolded: matchMedia('(max-width: 1000px)').matches,
   reviewPicks: undefined,
   reviewFocus: '',
   draftStartedAt: new Map(),

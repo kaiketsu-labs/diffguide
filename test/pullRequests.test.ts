@@ -226,7 +226,7 @@ test('groups PRs by role, opens a worktree on click and the browser from the inl
   const tree = window.trees.at(-1)?.provider as vscode.TreeDataProvider<unknown>;
 
   const roleRows = await level(tree);
-  assert.deepEqual(roleRows.map(({ item }) => [item.label, item.description]), [['REVIEW REQUESTED', '1'], ['MINE', '0'], ['ALL OPEN', '0']]);
+  assert.deepEqual(roleRows.map(({ item }) => [item.label, item.description]), [['Review requested', '1'], ['Mine', '0'], ['All open', '0']]);
   const [empty] = await level(tree, roleRows[1]?.node);
   assert.equal(empty?.item.label, 'No open PRs');
   const [repository] = await level(tree, roleRows[0]?.node);
@@ -409,7 +409,7 @@ test('lists repositories with PRs, routes actions to the PR\'s own repository an
   assert.deepEqual(connected, ['acme/service-a', 'acme/service-b', 'acme/service-c']);
 
   await commands.executeCommand('diffGuide.groupByRole');
-  assert.deepEqual(await labels(), ['REVIEW REQUESTED', 'MINE', 'ALL OPEN']);
+  assert.deepEqual(await labels(), ['Review requested', 'Mine', 'All open']);
 });
 
 test('reads GitHub repositories from remote URLs and picks the remote GitHub CLI would use', () => {
@@ -676,13 +676,13 @@ test('pins PRs above the role sections in the dragged order and drops them once 
   const tree = fake?.provider as vscode.TreeDataProvider<unknown>;
   const reviewRows = async () => {
     const roles = await level(tree);
-    const review = roles.find(({ item }) => item.label === 'REVIEW REQUESTED');
+    const review = roles.find(({ item }) => item.label === 'Review requested');
     const [repository] = await level(tree, review?.node);
     return repository === undefined ? [] : await level(tree, repository.node);
   };
   const shown = async () => {
     const roles = await level(tree);
-    const pinned = roles[0]?.item.label === 'BOOKMARKS' ? await level(tree, roles[0].node) : [];
+    const pinned = roles[0]?.item.label === 'Bookmarks' ? await level(tree, roles[0].node) : [];
     return {
       roles: roles.map(({ item }) => `${String(item.label)} ${String(item.description)}`),
       pinned: pinned.map(({ item }) => `${String(item.label)} · ${String(item.description)} · ${String(item.contextValue)}`),
@@ -693,7 +693,7 @@ test('pins PRs above the role sections in the dragged order and drops them once 
   await commands.executeCommand('diffGuide.pinPullRequest', three?.node);
   await commands.executeCommand('diffGuide.pinPullRequest', one?.node);
   assert.deepEqual(await shown(), {
-    roles: ['BOOKMARKS 2', 'REVIEW REQUESTED 1', 'MINE 0', 'ALL OPEN 0'],
+    roles: ['Bookmarks 2', 'Review requested 1', 'Mine 0', 'All open 0'],
     pinned: ['Three · #3 · app · review · octo · diffGuide.pullRequest.pinned', 'One · #1 · app · review · octo · diffGuide.pullRequest.pinned'],
   });
   assert.deepEqual((await reviewRows()).map(({ item }) => item.label), ['Two']);
@@ -708,10 +708,10 @@ test('pins PRs above the role sections in the dragged order and drops them once 
   assert.deepEqual((await shown()).pinned.map((row) => row.split(' · ')[0]), ['One', 'Three']);
   await drag([two?.node], (await level(tree))[0]?.node);
   assert.deepEqual((await shown()).pinned.map((row) => row.split(' · ')[0]), ['One', 'Three', 'Two']);
-  assert.deepEqual((await shown()).roles, ['BOOKMARKS 3', 'REVIEW REQUESTED 0', 'MINE 0', 'ALL OPEN 0']);
+  assert.deepEqual((await shown()).roles, ['Bookmarks 3', 'Review requested 0', 'Mine 0', 'All open 0']);
 
   await commands.executeCommand('diffGuide.unpinPullRequest', (await level(tree, (await level(tree))[0]?.node))[2]?.node);
-  assert.deepEqual((await shown()).roles, ['BOOKMARKS 2', 'REVIEW REQUESTED 1', 'MINE 0', 'ALL OPEN 0']);
+  assert.deepEqual((await shown()).roles, ['Bookmarks 2', 'Review requested 1', 'Mine 0', 'All open 0']);
 
   reviewRequested = [pr(2, 'Two')];
   open = new Set([1]);
@@ -719,14 +719,14 @@ test('pins PRs above the role sections in the dragged order and drops them once 
   await level(tree);
   await settle();
   assert.deepEqual(await shown(), {
-    roles: ['BOOKMARKS 1', 'REVIEW REQUESTED 1', 'MINE 0', 'ALL OPEN 0'],
+    roles: ['Bookmarks 1', 'Review requested 1', 'Mine 0', 'All open 0'],
     pinned: ['Still open 1 · #1 · app · review · octo · diffGuide.pullRequest.pinned'],
   });
   assert.deepEqual(asked, [[1, 3]]);
 
   await commands.executeCommand('diffGuide.markPullRequestMerged', 'acme/app#1');
   await settle();
-  assert.deepEqual((await shown()).roles, ['REVIEW REQUESTED 1', 'MINE 0', 'ALL OPEN 0']);
+  assert.deepEqual((await shown()).roles, ['Review requested 1', 'Mine 0', 'All open 0']);
 });
 
 test('reads a PR from a GitHub link with any tab, comment anchor or query, or from owner/repo#57', () => {

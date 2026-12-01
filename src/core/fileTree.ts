@@ -36,3 +36,8 @@ export function fileTree<T extends { readonly path: string }>(files: readonly T[
     files: [...root.files].sort((a, b) => a.path.localeCompare(b.path)),
   };
 }
+
+/** The tree's files in the order its rows list them: each folder's subfolders first, then its own files. */
+export function treeOrder<T extends { readonly path: string }>(folder: FileFolder<T>): T[] {
+  return [...folder.folders.flatMap(treeOrder), ...folder.files];
+}

@@ -107,7 +107,9 @@ async function renderScene(name) {
     if (step.fill) await page.fill(...step.fill);
     if (step.press) await page.keyboard.press(step.press);
     if (step.scroll !== undefined) await page.evaluate((y) => window.scrollTo(0, y), step.scroll);
+    if (step.center) await page.evaluate((selector) => document.querySelector(selector)?.scrollIntoView({ block: 'center' }), step.center);
     if (step.scrollTo) await page.evaluate((selector) => document.querySelector(selector)?.scrollIntoView({ block: 'start' }), step.scrollTo);
+    if (step.focus) await page.focus(step.focus);
     if (step.hover) await page.hover(step.hover);
     await page.waitForTimeout(step.wait ?? 200);
     if (step.expect) {
@@ -144,17 +146,59 @@ async function renderScene(name) {
       }, step.inside);
       if (!inner || !outer || inner.left < outer.left - 1 || inner.right > outer.right + 1) errors.push(`expected ${step.inside[0]} (${inner?.left}-${inner?.right}) inside ${step.inside[1]} (${outer?.left}-${outer?.right})`);
     }
+    if (step.flush) {
+      const [a, b] = await page.evaluate((selectors) => selectors.slice(0, 2).map((s) => document.querySelector(s)?.getBoundingClientRect().right), step.flush);
+      if (a === undefined || b === undefined || Math.abs(a - b) > step.flush[2]) errors.push(`expected ${step.flush[0]} (right ${a}) to end within ${step.flush[2]} px of ${step.flush[1]} (right ${b})`);
+    }
+    if (step.same) {
+      const [a, b] = await page.evaluate(([x, y, property]) => [x, y].map((s) => { const found = document.querySelector(s); return found ? getComputedStyle(found).getPropertyValue(property) : undefined; }), step.same);
+      if (a === undefined || a !== b) errors.push(`expected ${step.same[0]} and ${step.same[1]} to share ${step.same[2]}, got ${a} and ${b}`);
+    }
+    if (step.differs) {
+      const [a, b] = await page.evaluate(([x, y, property]) => [x, y].map((s) => { const found = document.querySelector(s); return found ? getComputedStyle(found).getPropertyValue(property) : undefined; }), step.differs);
+      if (a === undefined || b === undefined || a === b) errors.push(`expected ${step.differs[0]} and ${step.differs[1]} to differ in ${step.differs[2]}, got ${a} and ${b}`);
+    }
+    if (step.apart) {
+      const gaps = await page.evaluate(([selector]) => { const rects = [...document.querySelectorAll(selector)].filter((node) => node.getClientRects().length).map((node) => node.getBoundingClientRect()); return rects.slice(1).map((rect, index) => rect.top - rects[index].bottom); }, step.apart);
+      if (gaps.length === 0 || gaps.some((gap) => gap < step.apart[1])) errors.push(`expected ${step.apart[0]} to be at least two rows, each ${step.apart[1]} px below the one before, got gaps [${gaps.join(', ')}]`);
+    }
+    if (step.single) {
+      const worst = await page.evaluate(([rows, filled]) => Math.max(0, ...[...document.querySelectorAll(rows)].filter((row) => row.getClientRects().length).map((row) => [...row.querySelectorAll(filled)].length)), step.single);
+      if (worst > 1) errors.push(`expected at most one ${step.single[1]} in a ${step.single[0]} row, got ${worst}`);
+    }
     if (step.tallest) {
       const height = await page.evaluate((s) => document.querySelector(s)?.getBoundingClientRect().height, step.tallest[0]);
       if (height === undefined || height > step.tallest[1]) errors.push(`expected ${step.tallest[0]} at most ${step.tallest[1]} px tall, got ${height}`);
     }
     if (step.css) {
-      const value = await page.evaluate(([selector, pseudo, property]) => getComputedStyle(document.querySelector(selector), pseudo).getPropertyValue(property), step.css);
+      const value = await page.evaluate(([selector, pseudo, property]) => { const found = document.querySelector(selector); return found ? getComputedStyle(found, pseudo).getPropertyValue(property) : 'no such element'; }, step.css);
       if (value !== step.css[3]) errors.push(`expected ${step.css[0]} ${step.css[1]} ${step.css[2]} to be ${step.css[3]}, got ${value}`);
     }
     if (step.level) {
       const [a, b] = await page.evaluate((selectors) => selectors.map((s) => { const r = document.querySelector(s)?.getBoundingClientRect(); return r && r.top + r.height / 2; }), step.level);
       if (a === undefined || b === undefined || Math.abs(a - b) > 4) errors.push(`expected ${step.level[0]} (middle ${a}) level with ${step.level[1]} (middle ${b})`);
+    }
+    if (step.onScreen) {
+      const box = await page.evaluate((selector) => { const r = document.querySelector(selector)?.getBoundingClientRect(); return r && { top: r.top, bottom: r.bottom, left: r.left, right: r.right, height: window.innerHeight, width: window.innerWidth }; }, step.onScreen);
+      if (!box || box.top < 0 || box.left < 0 || box.bottom > box.height + 0.5 || box.right > box.width + 0.5) errors.push(`expected ${step.onScreen} on screen, got ${JSON.stringify(box)}`);
+    }
+    if (step.noScroll) {
+      const [wide, shown] = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
+      if (wide > shown) errors.push(`expected no sideways scroll, but the page is ${wide} px wide in a ${shown} px window`);
+    }
+    if (step.baseline) {
+      // A zero-size inline-block sits on the text baseline, so its bottom edge is where the text's letters rest.
+      const [a, b] = await page.evaluate((selectors) => selectors.map((s) => {
+        const node = document.querySelector(s);
+        if (!node) return undefined;
+        const probe = document.createElement('span');
+        probe.style.cssText = 'display:inline-block;width:0;height:0';
+        node.append(probe);
+        const bottom = probe.getBoundingClientRect().bottom;
+        probe.remove();
+        return bottom;
+      }), step.baseline);
+      if (a === undefined || b === undefined || Math.abs(a - b) > 1) errors.push(`expected ${step.baseline[0]} (baseline ${a}) on one baseline with ${step.baseline[1]} (baseline ${b})`);
     }
     if (step.highlight) {
       const text = await page.evaluate((name) => [...(CSS.highlights.get(name) ?? [])].filter((range) => range.startContainer.isConnected).map((range) => range.toString()).join('|'), step.highlight[0]);
@@ -167,6 +211,29 @@ async function renderScene(name) {
     if (step.absent && await page.$(step.absent)) errors.push(`expected no ${step.absent}`);
     if (step.shot) { await page.screenshot({ path: join(out, step.shot), fullPage: step.full === true }); shots.push(join(out, step.shot)); }
   }
+  // Every scene: no element shows the same icon twice in a row.
+  const doubled = await page.evaluate(() => [...document.querySelectorAll('svg')].filter((svg) => { const before = svg.previousElementSibling; return before?.tagName.toLowerCase() === 'svg' && before.outerHTML === svg.outerHTML && svg.getClientRects().length > 0; }).map((svg) => { const parent = svg.parentElement; return `${parent?.tagName.toLowerCase()}${parent?.className && typeof parent.className === 'string' ? '.' + parent.className.trim().split(/\s+/).join('.') : ''} "${parent?.textContent?.trim().slice(0, 30)}"`; }));
+  if (doubled.length) errors.push(`expected each icon once, got doubled icons in ${[...new Set(doubled)].slice(0, 5).join(', ')}`);
+  // Every scene: a separator dot needs text right after it on its line, or it dangles.
+  const dangling = await page.evaluate(() => [...document.querySelectorAll('body *')].filter((node) => node.children.length === 0 && node.getClientRects().length > 0 && /(^|\s)·$/u.test(node.textContent?.trim() ?? '')).filter((node) => {
+    const dot = node.getBoundingClientRect();
+    const scope = node.parentElement?.parentElement ?? document.body;
+    const walker = document.createTreeWalker(scope, NodeFilter.SHOW_TEXT);
+    walker.currentNode = node.lastChild ?? node;
+    for (let text = walker.nextNode(); text; text = walker.nextNode()) {
+      if (!text.textContent?.trim()) continue;
+      const range = document.createRange();
+      range.selectNodeContents(text);
+      const box = [...range.getClientRects()].find((rect) => rect.width > 0);
+      if (!box) continue;
+      return Math.abs(box.top - dot.top) > 4 || box.left - dot.right > 24;
+    }
+    return true;
+  }).map((node) => `${node.tagName.toLowerCase()}${node.className && typeof node.className === 'string' ? '.' + node.className.trim().split(/\s+/).join('.') : ''} "${node.parentElement?.textContent?.trim().slice(0, 30)}"`));
+  if (dangling.length) errors.push(`expected no dangling separator dot, got ${[...new Set(dangling)].slice(0, 5).join(', ')}`);
+  // Every scene: no text in capitals by CSS, so headings read in sentence case.
+  const capitals = await page.evaluate(() => [...document.querySelectorAll('*')].filter((node) => getComputedStyle(node).textTransform === 'uppercase' && node.textContent?.trim()).map((node) => `${node.tagName.toLowerCase()}${node.id ? '#' + node.id : ''}${node.className && typeof node.className === 'string' ? '.' + node.className.trim().split(/\s+/).join('.') : ''}`));
+  if (capitals.length) errors.push(`expected no uppercase text, got ${[...new Set(capitals)].slice(0, 5).join(', ')}`);
   await writeFile(join(out, `${name}.posted.json`), JSON.stringify(await page.evaluate(() => window.__posted), null, 1));
   await page.close();
   const elapsed = performance.now() - started;

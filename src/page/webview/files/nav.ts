@@ -5,7 +5,7 @@ import type { FileDiff } from '../../../core/unifiedDiff.js';
 import { icons } from '../../icons.js';
 import type { FileIcon } from '../../protocol.js';
 import { $, button, chevronMark, el, icon, setTip, titled } from '../dom.js';
-import { closedFiles, collapsed, guided, hiddenTypes, prefs, received, save, ui } from '../state.js';
+import { closedFiles, collapsed, hiddenTypes, prefs, received, save, ui } from '../state.js';
 import { allThreads, inFiles } from '../threads/model.js';
 import { post } from '../transport.js';
 import type { Thread } from '../types.js';
@@ -14,7 +14,16 @@ import { renderFiles } from './render.js';
 
 /** CSS font families of the icon theme's fonts already added to the page, by font id. */
 const iconFonts = new Map<string, string>();
-export const changeLetters: Record<FileDiff['change'], string> = { added: 'A', modified: 'M', deleted: 'D', renamed: 'R', unchanged: '' };
+/** Git letters of the unusual changes; a modified file, the usual one, shows none. */
+export const changeLetters: Record<FileDiff['change'], string> = { added: 'A', modified: '', deleted: 'D', renamed: 'R', unchanged: '' };
+
+/** A file's Git letter, or nothing for a modified or unchanged file. */
+export function changeBadge(file: FileDiff): HTMLElement[] {
+  if (changeLetters[file.change] === '') return [];
+  const badge = el('span', 'badge ' + file.change, changeLetters[file.change]);
+  badge.title = file.change;
+  return [badge];
+}
 
 /** Folders opened or folded in the file navigator by hand, apart from the file list's own folders. */
 const navFolders = new Map<string, boolean>();
@@ -35,8 +44,8 @@ export function renderFileNav(changes: readonly FileDiff[], opened: readonly Fil
   const query = prefs.fileFilter.trim().toLowerCase();
   const entries: NavEntry[] = prefs.allFiles ? repositoryEntries().filter((entry) => entry.file ? changes.includes(entry.file) || opened.includes(entry.file)
     : (!query || entry.path.toLowerCase().includes(query)) && !hiddenTypes.has(fileType(entry.path))) : [];
-  if (prefs.allFiles) head.append(chevronMark(ui.navFolded), (changes.length < total ? changes.length + ' of ' + total : total) + ' changed', el('span', 'muted', entries.length + (entries.length === 1 ? ' file' : ' files')));
-  else head.append(chevronMark(ui.navFolded), (changes.length < total ? changes.length + ' of ' + total : changes.length) + (total === 1 ? ' file' : ' files'));
+  const shown = changes.length < total ? changes.length + ' of ' + total : String(total);
+  head.append(chevronMark(ui.navFolded), 'Files', el('span', 'muted', prefs.allFiles ? shown + ' changed · ' + entries.length + ' in all' : shown));
   head.addEventListener('click', () => { ui.navFolded = !ui.navFolded; renderFileNav(changes, opened, threadsByFile); });
   const list = el('ul', 'nav-list');
   const redraw = (): void => { renderFileNav(changes, opened, threadsByFile); };
@@ -100,11 +109,9 @@ function navFile(entry: NavEntry, depth: number, threads: readonly Thread[], clo
     count.title = open + (open === 1 ? ' open comment' : ' open comments');
     row.append(count);
   }
-  if (file && file.change !== 'unchanged') {
-    const badge = el('span', 'badge ' + file.change, changeLetters[file.change]);
-    badge.title = file.change;
-    row.append(badge);
-  }
+  // An empty badge keeps the count and the Viewed mark in one column on rows without a letter.
+  const badge = file ? changeBadge(file) : [];
+  row.append(...badge.length ? badge : [el('span', 'badge')]);
   const done = el('span', 'nav-done');
   if (isViewed) {
     done.title = 'Viewed';
@@ -146,25 +153,24 @@ export function markEndingFiles(): void {
   }
 }
 
-/** The file or guide step the navigator last highlighted. */
+/** The file the navigator last highlighted. */
 let navTop: string | undefined;
 
-/** Highlight the navigator row of the file or guide step at the top of the view, the first one until any reaches it, and scroll the navigator to it when that changes; `rebuilt` after the rows were redrawn. */
+/** Highlight the navigator row of the file at the top of the view, the first one until any reaches it, and scroll the navigator to it when that changes; `rebuilt` after the rows were redrawn. */
 export function markCurrentNavFile(rebuilt = true): void {
   const line = (Number.parseFloat(document.body.style.getPropertyValue('--bar-height')) || 46) + 36;
-  const steps = guided() && received.current?.analysis.result !== undefined;
   let top: string | undefined;
-  for (const box of $('files').querySelectorAll<HTMLElement>(steps ? '.step-wrap[data-key]' : '.file[data-path]')) {
+  for (const box of $('files').querySelectorAll<HTMLElement>('.file[data-path]')) {
     if (top !== undefined && box.getBoundingClientRect().top > line) break;
-    top = steps ? box.dataset.key : box.dataset.path;
+    top = box.dataset.path;
   }
   const moved = top !== navTop;
   if (!moved && !rebuilt) return;
   navTop = top;
-  const nav = $('file-nav');
+  const nav = $('nav-scroll');
   let currentRow: HTMLElement | undefined;
-  for (const row of nav.querySelectorAll<HTMLElement>('.nav-file')) {
-    const isTop = top !== undefined && (steps ? row.dataset.navStep : row.dataset.navPath) === top;
+  for (const row of nav.querySelectorAll<HTMLElement>('#file-nav .nav-file')) {
+    const isTop = top !== undefined && row.dataset.navPath === top;
     row.setAttribute('aria-current', String(isTop));
     if (isTop) currentRow = row;
   }
@@ -257,9 +263,4 @@ export function openFolders(path: string): void {
 export function showNavWidth(): void {
   if (prefs.navWidth === undefined) document.body.style.removeProperty('--nav-width');
   else document.body.style.setProperty('--nav-width', prefs.navWidth + 'px');
-}
-/** Drag the line between the file list and the comments panel to share their height; double-click restores the default. */
-export function showNavThreadsHeight(): void {
-  if (prefs.navThreadsHeight === undefined) document.body.style.removeProperty('--nav-threads-height');
-  else document.body.style.setProperty('--nav-threads-height', prefs.navThreadsHeight + 'px');
 }

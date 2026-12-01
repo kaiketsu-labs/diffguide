@@ -2,7 +2,7 @@
 import type { ChangeRequestDetails, PickerOptions } from '../../core/forge.js';
 import { icons } from '../icons.js';
 import type { PickTarget } from '../protocol.js';
-import { $, button, el, icon, labels } from './dom.js';
+import { $, button, el, icon, labels, placeMenu, popIn, popOut } from './dom.js';
 import { received, ui } from './state.js';
 import { changePullRequest } from './status.js';
 import { post } from './transport.js';
@@ -59,6 +59,7 @@ export function openPicker(what: PickTarget): void {
   ui.picker = { what, initial, selected: new Set(initial), node, list };
   search.addEventListener('input', () => renderPicker(search.value));
   renderPicker('');
+  popIn(node, $('pick-' + what));
   search.focus();
   post({ action: 'picker-options' });
 }
@@ -110,7 +111,7 @@ export function closePicker(save: boolean): void {
   if (!ui.picker) return;
   const { what, initial, selected, node } = ui.picker;
   ui.picker = undefined;
-  node.remove();
+  popOut(node, () => { node.remove(); });
   $('pick-' + what).removeAttribute('aria-pressed');
   if (!save || (selected.size === initial.size && [...selected].every((key) => initial.has(key)))) return;
   const keys = [...selected];
@@ -183,19 +184,19 @@ export function openToolbarMenu(anchor: string, rows: HTMLElement[], className =
   $(anchor).after(node);
   $(anchor).setAttribute('aria-expanded', 'true');
   ui.toolbarMenu = { anchor, node };
-  keepInWindow(node);
+  popIn(node, $(anchor));
   (node.querySelector<HTMLElement>('input:checked, [aria-checked=true]') ?? node.querySelector<HTMLElement>('input, button'))?.focus();
 }
 
-/** Open a left-aligned menu leftward when it would run past the window's right edge, which would scroll the page sideways. */
+/** Place the open menu again after its content changed size. */
 export function keepInWindow(node: HTMLElement): void {
-  node.classList.remove('flip');
-  if (node.getBoundingClientRect().right > document.documentElement.clientWidth) node.classList.add('flip');
+  if (ui.toolbarMenu?.node === node) placeMenu(node, $(ui.toolbarMenu.anchor));
 }
 
 export function closeToolbarMenu(): void {
   if (!ui.toolbarMenu) return;
-  ui.toolbarMenu.node.remove();
+  const { node } = ui.toolbarMenu;
+  popOut(node, () => { node.remove(); });
   $(ui.toolbarMenu.anchor).setAttribute('aria-expanded', 'false');
   ui.toolbarMenu = undefined;
 }

@@ -6,7 +6,9 @@ import type { ExtensionMessage, PageMessage } from '../../protocol.js';
 import { watchAnswer } from '../answers.js';
 import { commentBody, commentTools } from '../conversation/comment.js';
 import { githubField } from '../conversation/mentions.js';
+import { nameLine } from '../conversation/message.js';
 import { $, agentButton, button, chevronMark, el, icon, iconButton, keepInView, personAvatar, setTip, timeLabel, titled } from '../dom.js';
+import { closeToolbarMenu, menuRow, openToolbarMenu } from '../menus.js';
 import { renderFiles } from '../files/render.js';
 import { linkCodeRefs } from '../files/refs.js';
 import { hoverSpan, range } from '../files/selection.js';
@@ -52,12 +54,12 @@ export function avatar(entry: Message, author: string): HTMLElement {
   return personAvatar(url, name, author);
 }
 
-/** Avatar on the left, text beside it. GitHub messages name their author; local ones are You or Claude, which the avatar already says. */
+/** A message: a name line, then the text under it. GitHub messages add their time, edits and tools; local ones name the mode (Ask, Implement) and the time. */
 function message(entry: Message, thread?: Thread): HTMLElement {
   const author = 'avatarUrl' in entry ? entry.author : entry.author === 'claude' ? 'Claude' : 'You';
-  const item = el('div', 'msg');
+  const fromAgent = author === 'Claude';
+  const item = el('div', fromAgent ? 'msg from-agent' : 'msg');
   const main = el('div', 'msg-main');
-  item.append(avatar(entry, author), main);
   if ('avatarUrl' in entry && thread?.source === 'github') {
     const place: CommentPlace = {
       kind: 'reviewComment',
@@ -71,41 +73,25 @@ function message(entry: Message, thread?: Thread): HTMLElement {
       },
     };
     const comment = { ...entry, bodyHtml: entry.html };
-    const head = el('div', 'msg-head');
-    head.append(el('b', '', author), ...timeLabel(entry.createdAt), ...entry.edited ? [el('span', 'edited', '· edited')] : []);
-    const meta = el('span', 'msg-meta');
-    if (entry.pending) meta.append(el('span', 'chip pending', 'Pending'));
-    meta.append(commentTools(comment, place));
-    head.append(meta);
-    main.append(head, ...commentBody(comment, place));
+    const parts = [...entry.pending ? [el('span', 'chip pending', 'Pending')] : [], ...timeLabel(entry.createdAt), ...entry.edited ? ['edited'] : []];
+    main.append(...commentBody(comment, place));
     const suggest = suggestionRow(thread, entry);
     if (suggest) main.append(suggest);
+    item.append(nameLine(avatar(entry, author), author, parts, { tools: commentTools(comment, place) }), main);
     return item;
   }
-  if (!('avatarUrl' in entry)) {
-    const meta = el('span', 'msg-meta');
-    if ('intent' in entry && entry.intent !== undefined) meta.append(intentChip(entry.intent));
-    meta.append(...timeLabel(entry.createdAt));
-    if (meta.childElementCount > 0) main.append(meta);
-  }
+  const parts = [...'intent' in entry && entry.intent !== undefined ? [intentLabels[entry.intent]] : [], ...timeLabel(entry.createdAt)];
   const body = el('div', 'msg-text');
   body.innerHTML = entry.html;
   linkCodeRefs(body);
   main.append(body);
+  // Local threads hold only you and Claude, and the avatar already says which.
+  item.append(nameLine(avatar(entry, author), undefined, parts, { agent: fromAgent }), main);
   return item;
 }
 
-const intentLabels: Readonly<Record<ReviewIntent, readonly [string, string]>> = {
-  ask: ['Ask', icons.agentAsk], implement: ['Implement', icons.agentImplement], summarize: ['Summarize', icons.agentAsk],
-};
-
-/** Which button sent a human message: Ask or Implement. */
-function intentChip(intent: ReviewIntent): HTMLElement {
-  const [label, svg] = intentLabels[intent];
-  const chip = el('span', 'chip intent');
-  chip.append(icon(svg), label);
-  return chip;
-}
+/** Which button sent a human message. */
+const intentLabels: Readonly<Record<ReviewIntent, string>> = { ask: 'Ask', implement: 'Implement', summarize: 'Summarize' };
 
 /** Who can see a thread: Local stays with you and Claude, On GitHub is on the PR, Guide is Claude's note from its guide. */
 export const kindMarks: Record<ThreadKind, string> = { github: icons.github, local: icons.local, analysis: icons.agentGuide, review: icons.agentReview };
@@ -125,37 +111,48 @@ export function strip<K extends keyof HTMLElementTagNameMap>(tag: K, kind: Threa
   return node;
 }
 
+/** A thread's one-line head: its source and status as text on the left, such as "Local · answered", the kind in its color and the status in grey, and its place on the right. Only a thread about a whole file or PR, or one outside the diff's lines, names its place. */
+function threadHead(thread: Thread, note: string, status: readonly string[], place: string): HTMLElement {
+  const node = el('summary', 'strip');
+  const source = kindLabel(threadKind(thread));
+  source.title = note;
+  const at = el('span', 'muted at' + (thread.scope === undefined ? ' line' : ''), place);
+  node.append(source, ...status.filter((part) => part !== '').map((part) => el('span', 'muted state', '· ' + part.toLowerCase())), el('span', 'gap'), at);
+  return node;
+}
+
 export function threadBox(thread: Thread): HTMLElement {
+  return drawThread(thread, false);
+}
+
+/** A guide chapter's conversation: the thread without its strip or Claude's note (the chapter shows it), and an Ask field in place of its buttons. */
+export function chapterThread(thread: Thread): HTMLElement {
+  return drawThread(thread, true);
+}
+
+function drawThread(thread: Thread, chapter: boolean): HTMLElement {
   const github = thread.source === 'github';
   const fromAnalysis = thread.source === 'local' && thread.origin === 'analysis';
   const finding = thread.source === 'local' && thread.origin === 'review' ? thread.finding : undefined;
   const fromClaude = fromAnalysis || (thread.source === 'local' && thread.origin === 'review');
-  const box = el('details', 'thread ' + thread.source + (thread.pending ? ' pending' : '') + (fromAnalysis ? ' analysis' : '') + (thread.source === 'local' && thread.origin === 'review' ? ' review' : ''));
+  const box = el('details', 'thread ' + thread.source + (thread.pending ? ' pending' : '') + (fromAnalysis ? ' analysis' : '') + (thread.source === 'local' && thread.origin === 'review' ? ' review' : '') + (thread.resolved ? ' resolved' : ''));
   box.id = 'thread-' + thread.id;
-  box.open = threadOpen.get(thread.id) ?? !thread.resolved;
+  box.open = chapter || (threadOpen.get(thread.id) ?? !thread.resolved);
   box.addEventListener('toggle', () => {
     if (box.open === !thread.resolved) threadOpen.delete(thread.id); else threadOpen.set(thread.id, box.open);
   });
-  const status = github ? thread.status.split(' · ').filter((part) => part !== 'Open' && part !== 'Pending')
+  const status = github ? thread.status.split(' · ')
     : thread.status.split(' · ').filter((part) => !fromClaude || part !== 'Answered');
-  const summary = strip('summary', threadKind(thread),
+  const summary = threadHead(thread,
     github ? (thread.pending ? 'Only you see it until you submit your review.' : 'Everyone on the PR sees it.') : fromAnalysis ? 'From Claude\'s guide. Reply to ask about it.' : fromClaude ? 'From Claude\'s code review. Reply to ask about it.' : 'Only you and Claude see it.',
-    status, thread.scope === 'pullRequest' ? 'Whole PR' : thread.scope === 'file' ? 'Whole file' : (thread.side === 'old' ? 'Base · ' : '') + range(thread.startLine, thread.endLine, thread.source === 'local' && thread.marked !== undefined ? thread.columns : undefined), thread.source === 'local' ? thread.title : undefined);
+    status, thread.scope === 'pullRequest' ? 'Whole PR' : thread.scope === 'file' ? 'Whole file' : (thread.side === 'old' ? 'Base · ' : '') + range(thread.startLine, thread.endLine, thread.source === 'local' && thread.marked !== undefined ? thread.columns : undefined));
   box.addEventListener('mouseenter', () => { hoverSpan(thread.id); });
   box.addEventListener('mouseleave', () => { hoverSpan(undefined); });
   summary.addEventListener('click', () => { if (box.open) keepInView(box, summary); });
   if (finding !== undefined) {
-    summary.querySelector('.source')?.after(...agentTags(finding.reviewers));
-    summary.querySelector('.gap')?.after(...findingMarks(finding));
+    summary.querySelector('.gap')?.after(...agentTags(finding.reviewers), ...findingMarks(finding));
   }
-  if (thread.url) {
-    const open = el('button', 'icon-button');
-    open.append(icon(icons.github));
-    open.setAttribute('aria-label', 'Open on GitHub');
-    open.dataset.tip = 'Open on GitHub';
-    open.addEventListener('click', (event) => { event.preventDefault(); event.stopPropagation(); post({ action: 'github', id: thread.id }); });
-    summary.append(open);
-  }
+  summary.hidden = chapter;
   box.append(summary);
   const folded = thread.messages.length > foldThreadsAbove ? thread.messages.length - unfoldedMessages : 0;
   const foldedItems: HTMLElement[] = [];
@@ -163,6 +160,7 @@ export function threadBox(thread: Thread): HTMLElement {
   const startedBy = (time: string): Thread[] => nested.splice(0, nested.filter((local) => started(local) <= Date.parse(time)).length);
   thread.messages.forEach((entry, index) => {
     box.append(...startedBy(entry.createdAt).map(threadBox));
+    if (chapter && index === 0) return;
     const item = message(entry, thread);
     if (thread.source === 'local' && thread.newAnswer !== undefined && index === thread.messages.length - 1) watchAnswer(item, thread);
     if (index < folded) {
@@ -253,19 +251,27 @@ export function threadBox(thread: Thread): HTMLElement {
       for (const each of [implement, ask]) { each.disabled = busySending; actions.append(each); }
     } else {
       primary.title = 'Agent answers without editing';
-      const implement = agentButton('implement', 'Implement', () => submit('implement'));
-      implement.title = 'Agent changes the code. Without a note, it implements what the thread discussed';
-      implement.disabled = busySending;
       needText.push(primary);
       onReply(reply);
-      actions.append(implement);
+      // A chapter's questions are about understanding, so only code threads offer Implement.
+      if (!chapter) {
+        const implement = agentButton('implement', 'Implement', () => submit('implement'));
+        implement.title = 'Agent changes the code. Without a note, it implements what the thread discussed';
+        implement.disabled = busySending;
+        actions.append(implement);
+      }
     }
     actions.append(primary);
     box.append(actions, ...draftingLog(thread));
     return box;
   }
+  if (chapter) {
+    if (!thread.resolved) box.append(button('Ask about this chapter', () => { replies.set(thread.id, ''); ui.focusNext = key; save(); redrawThread(thread); }, 'ask-chapter'));
+    return box;
+  }
   if (thread.source === 'local' && isArchived(thread)) {
-    actions.append(el('span', 'gap'), iconButton(icons.unarchive, 'Unarchive', () => setArchived(thread, false)));
+    actions.classList.add('rest');
+    actions.append(iconButton(icons.unarchive, 'Unarchive', () => setArchived(thread, false), 'quiet'));
     box.append(actions);
     return box;
   }
@@ -274,20 +280,40 @@ export function threadBox(thread: Thread): HTMLElement {
     box.append(publishBox(thread, draft));
     return box;
   }
-  actions.append(el('span', 'gap'), ...thread.url || received.current?.localMode ? [] : [thread.source === 'local' ? toGitHubButton(thread) : titled(iconButton(icons.github, 'Publish', () => post({ action: 'publish', id: thread.id }), 'quiet'), 'Publish to GitHub')]);
-  if (thread.source === 'local') {
-    const archive = iconButton(icons.archive, 'Archive', () => setArchived(thread, true), 'quiet');
-    archive.title = 'Hide this thread. Show archived threads in the filter menu brings it back';
-    actions.append(archive);
-  }
+  actions.classList.add('rest');
+  const more = threadMenu(thread);
+  if (more) actions.append(more);
   actions.append(iconButton(thread.resolved ? icons.reopen : icons.check, thread.resolved ? 'Reopen' : 'Resolve', () => {
     // A jump to the thread pins it open; resolving should still fold it.
     if (!thread.resolved) threadOpen.delete(thread.id);
     post({ action: github ? 'github-resolve' : 'resolve', id: thread.id, resolved: !thread.resolved });
-  }));
-  if (!thread.resolved) actions.append(iconButton(icons.reply, 'Reply', () => { replies.set(thread.id, ''); ui.focusNext = key; save(); redrawThread(thread); }));
+  }, 'resolve'));
+  if (!thread.resolved) actions.append(iconButton(icons.reply, 'Reply', () => { replies.set(thread.id, ''); ui.focusNext = key; save(); redrawThread(thread); }, 'reply'));
   box.append(actions);
   return box;
+}
+
+/** The ··· menu of a thread's less common actions: Publish or Reply on GitHub, and Archive. Nothing when it has none. */
+function threadMenu(thread: Thread): HTMLElement | undefined {
+  const rows: { readonly label: string; readonly svg: string; readonly run: () => void }[] = [];
+  if (thread.source === 'local' && !thread.url && !received.current?.localMode) rows.push(publishRow(thread));
+  else if (thread.source !== 'local' && !thread.url && !received.current?.localMode) rows.push({ label: 'Publish to GitHub', svg: icons.github, run: () => post({ action: 'publish', id: thread.id }) });
+  if (thread.source === 'local') rows.push({ label: 'Archive', svg: icons.archive, run: () => setArchived(thread, true) });
+  if (thread.url) rows.unshift({ label: 'Open on GitHub', svg: icons.github, run: () => post({ action: 'github', id: thread.id }) });
+  if (rows.length === 0) return undefined;
+  const id = 'thread-more-' + thread.id;
+  const more = button('', () => {
+    openToolbarMenu(id, rows.map((row) => menuRow([row.label], false, () => { closeToolbarMenu(); row.run(); }, true, row.svg)), 'thread-menu');
+  }, 'quiet more');
+  more.id = id;
+  more.append(icon(icons.more));
+  more.title = 'More';
+  more.setAttribute('aria-label', 'More about this thread');
+  more.setAttribute('aria-haspopup', 'true');
+  more.setAttribute('aria-expanded', 'false');
+  const anchor = el('span', 'menu-anchor');
+  anchor.append(more);
+  return anchor;
 }
 
 /** Stop Claude's run on this PR; every Stop button on the page turns disabled until it ends. */
@@ -349,11 +375,11 @@ export function restoreComment(restored: NonNullable<ExtensionMessage['restored'
   renderFiles([before, restored.path]);
 }
 
-/** Reply in the GitHub thread this local thread sits in, else open the box that posts it on the diff. */
-function toGitHubButton(thread: Thread & { readonly source: 'local' }): HTMLButtonElement {
+/** The menu row that replies in the GitHub thread this local thread sits in, else opens the box that posts it on the diff. */
+function publishRow(thread: Thread & { readonly source: 'local' }): { readonly label: string; readonly svg: string; readonly run: () => void } {
   const parent = received.current?.github?.find((github) => github.id === thread.linkedTo);
   if (thread.linkedTo !== undefined && thread.scope !== 'pullRequest') {
-    return titled(iconButton(icons.github, 'Reply', () => {
+    return { label: 'Reply on GitHub', svg: icons.github, run: () => {
       if (parent === undefined || parent.resolved) {
         if (parent) threadOpen.set(parent.id, true);
         post({ action: 'publish', id: thread.id });
@@ -363,9 +389,9 @@ function toGitHubButton(thread: Thread & { readonly source: 'local' }): HTMLButt
       ui.focusNext = 'reply:' + parent.id;
       save();
       renderFiles([parent.path]);
-    }, 'quiet'), 'Reply on GitHub');
+    } };
   }
-  return titled(iconButton(icons.github, 'Publish', () => { publishing.set(thread.id, thread.draft ?? ''); ui.focusNext = 'publish:' + thread.id; save(); redrawThread(thread); }, 'quiet'), 'Publish to GitHub');
+  return { label: 'Publish to GitHub', svg: icons.github, run: () => { publishing.set(thread.id, thread.draft ?? ''); ui.focusNext = 'publish:' + thread.id; save(); redrawThread(thread); } };
 }
 
 /**

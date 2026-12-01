@@ -1,7 +1,8 @@
 /** Merge form, merge checklist and branch update menus. */
 import type { ChangeRequestConversation, ChangeRequestDetails, MergeMethod } from '../../../core/forge.js';
+import type { OverviewState } from '../../protocol.js';
 import { isWriter } from '../conversation/comment.js';
-import { $, el, setLabel, stateIcon, type StateShape } from '../dom.js';
+import { $, el, popIn, popOut, setLabel, stateIcon, type StateShape } from '../dom.js';
 import { closeToolbarMenu, menuRow, openToolbarMenu } from '../menus.js';
 import { commitsOf } from '../range.js';
 import { received, ui } from '../state.js';
@@ -10,6 +11,55 @@ import { changePullRequest } from '../status.js';
 /** The open merge form; its button confirms on the next click, after `openedAt` plus a double-click's time. */
 let mergeForm: { readonly auto: boolean; readonly openedAt: number } | undefined;
 export const methodLabels: Record<MergeMethod, string> = { squash: 'Squash and merge', merge: 'Create a merge commit', rebase: 'Rebase and merge' };
+
+/** Whether the viewer could merge right now: open, not a draft, a method allowed, no conflicts, not blocked and not queued. */
+export function mergeable(state: OverviewState): boolean {
+  const { details } = state;
+  const merge = state.conversation?.merge;
+  return details !== undefined && merge !== undefined && details.open && !details.draft && details.mergeMethods.length > 0 && details.mergeable !== 'no'
+    && merge.queuePosition === undefined && !(merge.state === 'blocked' && !merge.canBypass && !merge.mergeQueue);
+}
+
+/** The author's PR is ready: it can merge, its checks do not fail and nobody asked for changes. Merging is then their next step. */
+export function mergeReady(state: OverviewState): boolean {
+  const { details } = state;
+  return details !== undefined && details.viewerIsAuthor && mergeable(state) && state.conversation?.merge.state === 'clean'
+    && !details.checks.some((check) => check.state === 'failure') && !details.reviewers.some((reviewer) => reviewer.state === 'changes');
+}
+
+/** The header's Merge button, only for the author of a PR that is ready, and then the one filled button of the row; otherwise Finish review is filled and merging stays in the status menu. */
+export function renderMergeHead(state: OverviewState): void {
+  const ready = mergeReady(state);
+  $('merge-head').hidden = !ready;
+  $('merge-head').classList.toggle('primary', ready);
+  $('finish-review').classList.toggle('primary', !ready);
+}
+
+/** Fade the checks list's bottom edge while more rows wait below it, so a row cut by the scroll edge reads as a scroll hint. */
+export function fadeChecks(): void {
+  const list = $('checks');
+  list.classList.toggle('more', list.scrollTop + list.clientHeight < list.scrollHeight - 1);
+}
+
+/** Show or hide the merge menu; the header's Merge button opens it with the commit fields already out. */
+export function toggleMergeMenu(startMerge = false): void {
+  const menu = $('merge-menu');
+  if (!menu.hidden) { closeMergeMenu(); return; }
+  menu.hidden = false;
+  popIn(menu, $('status-button'));
+  $('status-button').setAttribute('aria-expanded', 'true');
+  fadeChecks();
+  if (startMerge) openMergeForm(false);
+  else $('status-button').focus();
+}
+
+export function closeMergeMenu(): void {
+  const menu = $('merge-menu');
+  if (menu.hidden) return;
+  popOut(menu, () => { menu.hidden = true; });
+  $('status-button').setAttribute('aria-expanded', 'false');
+  closeMergeForm();
+}
 
 /** Default merge commit wording, as the repository's settings tell GitHub to fill it in. */
 function mergeDefaults(method: MergeMethod): { readonly headline: string; readonly body: string } {
@@ -56,8 +106,8 @@ export function drawMergeButtons(): void {
   const merge = received.current?.conversation?.merge;
   const form = mergeForm;
   const mergeButton = $('merge');
-  setLabel(mergeButton, form?.auto === false ? 'Confirm ' + methodLabels[ui.mergeMethod].toLowerCase() : merge?.mergeQueue ? 'Merge when ready' : 'Merge');
-  mergeButton.classList.remove('primary');
+  setLabel(mergeButton, form?.auto === false ? 'Confirm merge' : merge?.mergeQueue ? 'Merge when ready' : 'Merge');
+  mergeButton.classList.toggle('primary', form?.auto === false);
   mergeButton.hidden = form?.auto === true;
   const auto = $('auto-merge');
   setLabel(auto, form?.auto ? 'Confirm auto-merge' : 'Enable auto-merge');
@@ -96,7 +146,7 @@ export function openUpdateMenu(): void {
   ], 'update-menu');
 }
 
-/** GitHub's merge box checklist: reviews, checks and branch protection. */
+/** GitHub's merge box checklist beyond reviews and checks, which have their own sections: conflicts, branch rules and auto-merge. */
 export function mergeChecklist(details: ChangeRequestDetails, conversation: ChangeRequestConversation): HTMLLIElement[] {
   const rows: HTMLLIElement[] = [];
   const add = (tone: string, shape: StateShape, text: string): void => {
@@ -105,12 +155,34 @@ export function mergeChecklist(details: ChangeRequestDetails, conversation: Chan
     rows.push(row);
   };
   const { merge } = conversation;
-  if (merge.reviewDecision === 'approved') add('ok', 'done', 'Approved');
-  else if (merge.reviewDecision === 'changes') add('bad', 'failed', 'Changes requested');
-  else if (merge.reviewDecision === 'required') add('wait', 'active', 'Review required');
   if (details.mergeable === 'no') add('bad', 'failed', 'Conflicts with the base branch');
   else if (details.mergeable === 'unknown') add('wait', 'active', 'Checking for conflicts');
   if (merge.state === 'blocked') add('bad', 'failed', 'Merging is blocked' + (merge.canBypass ? '. You may merge anyway, bypassing the rules.' : '.'));
   if (merge.state !== 'clean' && !merge.autoMergeAllowed && merge.autoMerge === undefined && !merge.mergeQueue && isWriter(conversation)) add('muted', 'idle', 'Auto-merge is off in this repository\'s settings.');
   return rows;
+}
+
+/** The merge card's first line: whether the PR can merge, and why not in one sentence. */
+export function mergeSummary(details: ChangeRequestDetails, conversation: ChangeRequestConversation): { readonly tone: 'ok' | 'bad' | 'wait'; readonly title: string; readonly reason: string } {
+  const { merge } = conversation;
+  const count = (state: string): number => details.checks.filter((check) => check.state === state).length;
+  const plural = (n: number, word: string): string => n + ' ' + word + (n === 1 ? '' : 's');
+  const blocking = [
+    ...details.mergeable === 'no' ? ['it conflicts with the base branch'] : [],
+    ...merge.reviewDecision === 'changes' ? ['changes were requested'] : [],
+    ...count('failure') ? [plural(count('failure'), 'check') + (count('failure') === 1 ? ' is' : ' are') + ' failing'] : [],
+    ...merge.reviewDecision === 'required' ? ['a review is required'] : [],
+  ];
+  const waiting = [
+    ...count('pending') ? [plural(count('pending'), 'check') + ' still running'] : [],
+    ...details.mergeable === 'unknown' ? ['GitHub is checking for conflicts'] : [],
+  ];
+  const sentence = (parts: readonly string[]): string => {
+    const text = parts.length > 1 ? parts.slice(0, -1).join(', ') + ' and ' + parts.at(-1) : parts[0] ?? '';
+    return text.charAt(0).toUpperCase() + text.slice(1) + '.';
+  };
+  if (blocking.length) return { tone: 'bad', title: 'Can\'t merge yet', reason: sentence([...blocking, ...waiting]) };
+  if (merge.state === 'blocked' && !merge.canBypass) return { tone: 'bad', title: 'Can\'t merge yet', reason: 'Branch rules block merging.' };
+  if (waiting.length) return { tone: 'wait', title: 'Waiting', reason: sentence(waiting) };
+  return { tone: 'ok', title: 'Ready to merge', reason: count('success') ? 'All checks passed.' : 'Nothing blocks merging.' };
 }

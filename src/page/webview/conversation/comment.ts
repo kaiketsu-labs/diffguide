@@ -22,8 +22,8 @@ const reactionEmoji: Record<ReactionContent, string> = { THUMBS_UP: '👍', THUM
 const reactionNames: Record<ReactionContent, string> = { THUMBS_UP: '+1', THUMBS_DOWN: '-1', LAUGH: 'Laugh', HOORAY: 'Hooray', CONFUSED: 'Confused', HEART: 'Heart', ROCKET: 'Rocket', EYES: 'Eyes' };
 export const isWriter = (conversation: ChangeRequestConversation | undefined): boolean => conversation !== undefined && ['admin', 'maintain', 'write'].includes(conversation.permission);
 
-/** Reaction chips that toggle the viewer's own reaction, and a button that opens the eight GitHub reactions. */
-export function reactionsRow(subject: string, reactions: readonly ReactionCount[], canReact: boolean, redraw: () => void): HTMLElement {
+/** The reactions already given, as chips that toggle the viewer's own, and the eight GitHub reactions while the add button's popup is open. */
+export function reactionsRow(subject: string, reactions: readonly ReactionCount[], canReact: boolean): HTMLElement {
   const row = el('div', 'reactions');
   for (const reaction of reactions) {
     const chip = button(reactionEmoji[reaction.content] + ' ' + reaction.count, () => react(subject, reaction.content, !reaction.viewerReacted), 'reaction');
@@ -32,8 +32,7 @@ export function reactionsRow(subject: string, reactions: readonly ReactionCount[
     chip.disabled = !canReact;
     row.append(chip);
   }
-  if (!canReact) return row;
-  if (ui.emojiFor === subject) {
+  if (canReact && ui.emojiFor === subject) {
     const pop = el('span', 'emoji-pop');
     for (const content of Object.keys(reactionEmoji) as ReactionContent[]) {
       const on = reactions.some((reaction) => reaction.content === content && reaction.viewerReacted);
@@ -43,14 +42,15 @@ export function reactionsRow(subject: string, reactions: readonly ReactionCount[
       pop.append(option);
     }
     row.append(pop);
-  } else {
-    const add = button('', () => { ui.emojiFor = subject; redraw(); }, 'reaction add');
-    add.append(icon(icons.reaction));
-    add.title = 'Add reaction';
-    add.setAttribute('aria-label', 'Add reaction');
-    row.append(add);
   }
   return row;
+}
+
+/** The add-reaction button, which sits with a comment's hover tools instead of under every comment. */
+export function addReactionButton(subject: string, redraw: () => void): HTMLButtonElement {
+  const add = toolButton(icons.reaction, 'Add reaction', () => { ui.emojiFor = ui.emojiFor === subject ? undefined : subject; redraw(); });
+  add.classList.add('add-reaction');
+  return add;
 }
 
 function react(subject: string, content: ReactionContent, on: boolean): void {
@@ -74,6 +74,7 @@ export function toolButton(svg: string, tip: string, onClick: () => void): HTMLB
 /** Quote, edit, hide and delete, as far as the viewer may. */
 export function commentTools(comment: ConversationComment, place: CommentPlace): HTMLElement {
   const tools = el('span', 'msg-tools');
+  if (comment.canReact && !hiddenComment(comment) && !edits.has(comment.id)) tools.append(addReactionButton(comment.id, place.redraw));
   if (place.kind !== 'reviewComment' && comment.body.trim() && !hiddenComment(comment) && !commentAsks.has(comment.id)) {
     tools.append(toolButton(icons.agentAsk, 'Ask the agent about this comment', () => { commentAsks.set(comment.id, ''); ui.focusNext = 'comment-ask:' + comment.id; place.redraw(); }));
   }
@@ -129,7 +130,7 @@ export function commentBody(comment: ConversationComment, place: CommentPlace): 
     body.innerHTML = comment.bodyHtml;
     nodes.push(body);
   }
-  nodes.push(reactionsRow(comment.id, comment.reactions, comment.canReact, place.redraw));
+  nodes.push(reactionsRow(comment.id, comment.reactions, comment.canReact));
   if (ui.asking?.key === 'delete:' + comment.id) nodes.push(askRow(ui.asking));
   return nodes;
 }
