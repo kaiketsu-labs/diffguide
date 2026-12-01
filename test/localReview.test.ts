@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { githubFeatures } from '../src/core/forge.js';
 import { execFile } from 'node:child_process';
 import { mkdir, mkdtemp, realpath, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -362,7 +363,7 @@ test('offers the branch\'s open PR and hands the tab to its review page', async 
 
   const before = window.panels.length;
   await showPullRequestOverview('o/r#31', async () => ({ title: '#31 Retry backoff', author: 'me', headBranch: 'main', baseBranch: 'develop', url: pullRequest.url,
-    viewed: [], read: [], claude: { text: '', running: false, retry: false }, analysis: { running: false, stale: false }, threads: [] }),
+    features: githubFeatures, viewed: [], read: [], claude: { text: '', running: false, retry: false }, analysis: { running: false, stale: false }, threads: [] }),
   () => ({ dispose: () => undefined }), { readFiles: async () => ({ files: [], selection: { range: { kind: 'all' }, whitespace: false }, atHead: true }), pollGitHub: async () => ({ reload: false, files: false }) } as unknown as OverviewActions,
   Uri.file('/extension') as unknown as vscode.Uri, undefined, undefined, review.key);
   assert.equal(window.panels.length, before);

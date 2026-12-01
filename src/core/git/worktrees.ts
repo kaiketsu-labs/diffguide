@@ -41,9 +41,14 @@ export function git(cwd: string, args: readonly string[], env?: NodeJS.ProcessEn
   });
 }
 
+/** `owner/name`, or `group/sub/name` on GitLab, with no part that could climb out of a folder. */
+export function isRepositoryName(repository: string): boolean {
+  return /^[\w.-]+(?:\/[\w.-]+)+$/u.test(repository) && repository.split('/').every((part) => part !== '.' && part !== '..');
+}
+
 /** Reject repository names and branches that could escape storage or be read as Git options. */
 function checkNames(repository: string, branch: string): void {
-  if (!/^[\w.-]+\/[\w.-]+$/u.test(repository) || repository.split('/').some((part) => part === '.' || part === '..')) {
+  if (!isRepositoryName(repository)) {
     throw new Error(`Unsupported repository name: ${repository}`);
   }
   checkBranch(branch);
@@ -92,7 +97,7 @@ export async function excludeFromGit(sourceRoot: string): Promise<void> {
 
 /** Folder that holds the worktree for one PR. */
 export function worktreePath(storageRoot: string, repository: string, number: number): string {
-  return join(storageRoot, repository.replace('/', '__'), `pr-${number}`);
+  return join(storageRoot, repository.replaceAll('/', '__'), `pr-${number}`);
 }
 
 /** Metadata file kept outside the checkout so it never shows up as a change. */

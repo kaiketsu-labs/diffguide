@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
-import { parsePullRequestLink } from '../../forges/github/remotes.js';
 import { removeWorktreeQuestion } from '../../page/removeWorktree.js';
 import { pollWhileFocused } from './autoSync.js';
+import { parseChangeRequestLink } from './forges.js';
 import { legendProvider, pinMime, pullRequestKey, rowDecorationProvider, type Node, type PullRequestCheckout, type PullRequestNode, type RepositoryNode } from './pullRequestItems.js';
 import { PullRequestTree } from './pullRequestTree.js';
 
@@ -79,7 +79,7 @@ export function registerPullRequestView(
     vscode.commands.registerCommand('diffGuide.openPullRequestLink', async () => {
       const link = await vscode.window.showInputBox({
         title: 'Open PR in DiffGuide', prompt: 'GitHub PR link, or owner/repo#57', placeHolder: 'https://github.com/owner/repo/pull/57',
-        validateInput: (value) => !value.trim() || parsePullRequestLink(value) !== undefined ? undefined : 'Paste a GitHub PR link, such as https://github.com/owner/repo/pull/57',
+        validateInput: (value) => !value.trim() || parseChangeRequestLink(value) !== undefined ? undefined : 'Paste a GitHub PR or GitLab MR link, such as https://github.com/owner/repo/pull/57',
       });
       if (link === undefined || !link.trim()) return;
       try {

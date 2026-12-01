@@ -201,6 +201,12 @@
         "icon": "$(account)"
       },
       {
+        "command": "diffGuide.signInToGitLab",
+        "title": "Sign in to GitLab",
+        "category": "DiffGuide",
+        "icon": "$(account)"
+      },
+      {
         "command": "diffGuide.filterByAuthor",
         "title": "Filter by author",
         "category": "DiffGuide",
@@ -364,6 +370,11 @@
         "view": "diffGuide.pullRequests",
         "contents": "Sign in to your GitHub Enterprise host to see your pull requests.\n[Sign in to GitHub Enterprise](command:diffGuide.signInToGitHub)",
         "when": "diffGuide.gitHubSignIn == github-enterprise"
+      },
+      {
+        "view": "diffGuide.pullRequests",
+        "contents": "Sign in to GitLab to see your merge requests. DiffGuide also uses GITLAB_TOKEN or GitLab CLI's sign-in when it finds them.\n[Sign in to GitLab](command:diffGuide.signInToGitLab)",
+        "when": "diffGuide.gitHubSignIn == gitlab"
       }
     ],
     "keybindings": [
@@ -597,6 +608,12 @@
           "type": "boolean",
           "default": false,
           "description": "Show sample pull requests instead of querying GitHub. For development and testing only."
+        },
+        "diffGuide.gitlabHosts": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": [],
+          "description": "Self-managed GitLab hosts, such as gitlab.example.com. Repositories with a remote on gitlab.com, on these hosts or on the GITLAB_HOST host use GitLab."
         }
       }
     },

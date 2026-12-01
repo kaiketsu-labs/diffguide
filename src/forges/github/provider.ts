@@ -1,4 +1,5 @@
 import type { ChangeRequestComment, ChangeRequestConversation, ChangeRequestDetails, ChangeRequestEdit, ChangeRequestFile, ChangeRequestSummary, ChangeRequestVersion, CommentKind, Forge, ForgeRepository, LinkedChangeRequestState, ListVersion, MergeMessage, MergeMethod, PickerOptions, Polled, ReactionContent, RemoteThread, ReviewerSet, ReviewEvent } from '../../core/forge.js';
+import { githubFeatures } from '../../core/forge.js';
 import { git } from '../../core/git/worktrees.js';
 import { endpointsFor, githubPoll, githubRequest } from './githubApi.js';
 import { canWrite, httpsUrl, list, object, parseConversation, parseDetails, parseLinkedState, parsePickerOptions, parsePullRequestFiles, parsePullRequestList, parseReviewThreads, searchNode, text } from './parse.js';
@@ -99,6 +100,7 @@ export function groupSearchResults(mine: readonly unknown[], reviewRequested: re
 
 /** Query pull requests through the user's GitHub sign-in in VS Code. */
 export class GitHubApiProvider implements Forge {
+  readonly features = githubFeatures;
   /** One search per GitHub host serves every repository's PR lists. */
   static readonly #searches = new Map<string, Promise<SearchResults>>();
   /** One provider per repository keeps its remotes, PR ids and Viewed flags until `forget`. */

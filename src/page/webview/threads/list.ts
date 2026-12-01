@@ -5,11 +5,11 @@ import { $, chevronMark, el, icon, timeLabel } from '../dom.js';
 import { filteredFiles, filtersOn } from '../files/filters.js';
 import { jump } from '../files/table.js';
 import { threadKind } from '../review/review.js';
-import { guided, prefs, received, ui } from '../state.js';
+import { guided, hostName, prefs, received, ui } from '../state.js';
 import { post } from '../transport.js';
 import type { Thread, ThreadKind } from '../types.js';
 import { allThreads, inFiles, standalone } from './model.js';
-import { avatar, kindLabel, kindLabels, kindMarks } from './threadBox.js';
+import { avatar, kindLabel, kindMark, kindName } from './threadBox.js';
 
 /** The Threads section of the file list: threads on files the filters leave by title, open ones first, each in page order; a click jumps to the thread. Each starts with its kind's icon, grey once resolved. */
 export function renderNavThreads(): void {
@@ -23,15 +23,15 @@ export function renderNavThreads(): void {
   const loadError = received.current?.githubError;
   panel.hidden = threads.length === 0 && loadError === undefined;
   const list = el('ul', 'nav-list');
-  if (loadError !== undefined) list.append(el('li', 'bad', 'Could not load GitHub comments: ' + loadError));
+  if (loadError !== undefined) list.append(el('li', 'bad', `Could not load ${hostName()} comments: ` + loadError));
   for (const thread of threads) {
     const kind = threadKind(thread);
     const row = el('button', 'nav-file nav-thread ' + kind + (thread.resolved ? ' resolved' : ''));
     hoverPreview(row, thread);
     const mark = el('span', 'nav-kind');
-    mark.append(icon(kindMarks[kind]));
+    mark.append(icon(kindMark(kind)));
     row.append(mark, el('span', 'nav-name', threadTitle(thread)));
-    row.title = kindLabels[kind] + ' · ' + thread.location;
+    row.title = kindName(kind) + ' · ' + thread.location;
     row.addEventListener('click', () => { jump(thread); });
     const item = el('li');
     item.append(row);
@@ -86,7 +86,7 @@ export function threadRow(thread: Thread, kind: ThreadKind, nested = false): HTM
   item.append(where, text, state);
   if (thread.url) {
     const link = el('a', 'open', '↗');
-    link.title = 'Open on GitHub';
+    link.title = `Open on ${hostName()}`;
     link.addEventListener('click', (event) => { event.stopPropagation(); post({ action: 'github', id: thread.id }); });
     item.append(link);
   }

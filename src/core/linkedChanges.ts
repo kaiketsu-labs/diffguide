@@ -18,7 +18,7 @@ export interface StoredLinks {
 }
 
 const emptyLinks: StoredLinks = { added: [], removed: [], worked: [] };
-const repositoryPattern = /^[\w.-]+\/[\w.-]+$/u;
+const repositoryPattern = /^[\w.-]+(?:\/[\w.-]+)+$/u;
 /** `owner/name` without `.` or `..` parts, so a stored name cannot leave worktree storage. */
 const repositoryName = { test: (name: string): boolean => repositoryPattern.test(name) && name.split('/').every((part) => part !== '.' && part !== '..') };
 

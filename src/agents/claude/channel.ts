@@ -6,6 +6,7 @@ import { BridgeClient, BridgeError, BridgeProtocolError, isIdentifier, isText, p
 import type { AgentUpdate } from '../../core/contracts.js';
 import { readCustomInstructions } from '../../core/customInstructions.js';
 import { maximumReplyLength, maximumTitleLength } from '../../core/limits.js';
+import { isRepositoryName } from '../../core/git/worktrees.js';
 import { ownsSession } from '../../core/sessionBinding.js';
 import { buildReviewPrompt, reviewInstructions, reviewReplyInstructions } from './eventPrompt.js';
 
@@ -167,7 +168,7 @@ async function main(): Promise<void> {
         const argsRecord = record(request.params.arguments ?? {});
         const repository = argsRecord?.repository;
         const purpose = argsRecord?.purpose;
-        if (typeof repository !== 'string' || !/^[\w.-]+\/[\w.-]+$/u.test(repository)) return result('Name the repository as owner/name.', true);
+        if (typeof repository !== 'string' || !isRepositoryName(repository)) return result('Name the repository as owner/name.', true);
         if (purpose !== 'read' && purpose !== 'edit') return result('Set purpose to read or edit.', true);
         return result(JSON.stringify(await bridge.request('/linked-repository', { repository, purpose }, linkedRepositoryTimeoutMs)));
       }

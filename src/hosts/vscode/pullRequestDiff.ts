@@ -4,7 +4,7 @@ import * as path from 'node:path';
 import * as vscode from 'vscode';
 import type { ChangeRequestSummary } from '../../core/forge.js';
 import { isWorkspaceRelativePath, readGitBase } from '../../core/git/git.js';
-import { readPullRequestBase, readWorktree, worktreePath } from '../../core/git/worktrees.js';
+import { isRepositoryName, readPullRequestBase, readWorktree, worktreePath } from '../../core/git/worktrees.js';
 
 const scheme = 'diffguide-pr';
 
@@ -50,7 +50,7 @@ export function parsePullRequestFileUri(uri: vscode.Uri): PullRequestFileAddress
   const revision = query.get('rev');
   const relativePath = uri.path.replace(/^\//u, '');
   if (uri.scheme !== scheme || !Number.isSafeInteger(number) || number <= 0 || repository === null
-    || !/^[\w.-]+\/[\w.-]+$/u.test(repository) || !isWorkspaceRelativePath(relativePath)
+    || !isRepositoryName(repository) || !isWorkspaceRelativePath(relativePath)
     || (revision !== null && !/^[a-f\d]{40,64}$/u.test(revision))) {
     return undefined;
   }

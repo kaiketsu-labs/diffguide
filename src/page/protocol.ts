@@ -1,7 +1,7 @@
 import type { AgentChoice, AgentContext, AgentConversation, AgentProgress } from '../core/agent.js';
 import type { LocalChange, LocalCommit } from '../core/conflicts.js';
 import type { Finding, Reviewer, ReviewIntent, WithdrawnComment } from '../core/contracts.js';
-import type { ChangeRequestConversation, ChangeRequestDetails, CommentKind, HideReason, LinkedChangeRequestState, MergeMessage, MergeMethod, PickerOptions, ReactionContent, ReviewEvent } from '../core/forge.js';
+import type { ChangeRequestConversation, ChangeRequestDetails, CommentKind, ForgeFeatures, HideReason, LinkedChangeRequestState, MergeMessage, MergeMethod, PickerOptions, ReactionContent, ReviewEvent } from '../core/forge.js';
 import type { Analysis } from '../core/prAnalysis.js';
 import type { ReviewView } from '../core/review.js';
 import type { LineRange, ReadRange } from '../core/reviewedFiles.js';
@@ -36,6 +36,8 @@ export interface FileIcons { readonly fonts: Readonly<Record<string, string>>; r
 
 /** Everything the review page shows for one PR, apart from the diff itself. */
 export interface OverviewState {
+  /** The code host's name for page copy, and the ways it can update a branch. */
+  readonly features: ForgeFeatures;
   /** Set on the local review page: the workspace's own uncommitted changes, without GitHub. */
   readonly localMode?: true;
   /** On a local review page: your open PR from this branch, which the page can turn into. */

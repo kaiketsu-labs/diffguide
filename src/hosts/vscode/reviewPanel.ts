@@ -404,7 +404,7 @@ export async function showPullRequestOverview(
             } else if (action === 'auto-merge-off' && merge?.canDisableAutoMerge === true) await actions.disableAutoMerge();
             else if (action === 'enqueue' && merge?.mergeQueue === true) await actions.enqueue();
             else if (action === 'dequeue' && merge?.queuePosition !== undefined) await actions.dequeue();
-            else if (action === 'update-branch' && (method === 'merge' || method === 'rebase') && merge?.canUpdateBranch === true) await actions.updateBranch(method);
+            else if (action === 'update-branch' && (method === 'merge' || method === 'rebase') && state.features.updateBranchMethods.includes(method) && merge?.canUpdateBranch === true) await actions.updateBranch(method);
             else if (action === 'discard-review' && state.details?.pendingComments !== undefined) await actions.discardReview();
             else if (action === 'dismiss-review' && typeof login === 'string' && isText(text) && conversation()?.reviewIds[login] !== undefined) {
               await actions.dismissReview(login, text.trim());

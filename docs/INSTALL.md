@@ -19,6 +19,18 @@ DiffGuide is a preview on the [VS Code Marketplace](https://marketplace.visualst
 
 VS Code also supports `code --install-extension /path/to/diffguide-VERSION.vsix`. See the [official VSIX installation instructions](https://code.visualstudio.com/api/working-with-extensions/publishing-extension#packaging-extensions).
 
+## Use GitLab
+
+DiffGuide reviews GitLab merge requests when a repository's remote points at gitlab.com. For a self-managed GitLab, add its host to the **diffGuide.gitlabHosts** setting, such as `gitlab.example.com`, or set `GITLAB_HOST`.
+
+VS Code has no built-in GitLab sign-in, so DiffGuide looks for a token in this order:
+
+1. The `GITLAB_TOKEN` environment variable, for gitlab.com or the `GITLAB_HOST` host.
+2. A personal access token you saved with **DiffGuide: Sign in to GitLab**. Create it on GitLab under **User settings → Access tokens** with the `api` scope. DiffGuide keeps it in VS Code's secret storage.
+3. The [GitLab CLI](https://gitlab.com/gitlab-org/cli) sign-in (`glab auth login`).
+
+Some GitHub features have no GitLab counterpart, so the page leaves them out: Viewed marks stay in DiffGuide (GitLab keeps its own only in the browser), and comments cannot be hidden. Requesting changes needs GitLab Premium or Ultimate. Update branch only rebases.
+
 ## Connect Claude
 
 Click **Connect Claude** on the local review page, or run **DiffGuide: Connect Claude** from the Command Palette. **Resume a conversation…** shows this project's recent conversations with names, branches and a **Running** indicator. Search by name or branch; **All conversations…** opens Claude's own picker. **New conversation** starts a fresh conversation. The launcher never silently chooses the latest session.

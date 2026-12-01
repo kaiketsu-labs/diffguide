@@ -5,6 +5,7 @@ import type { MergeMethod, PickerOptions } from '../../core/forge.js';
 import type { GuideGroup } from '../../core/prAnalysis.js';
 import type { MarkedRange } from '../../core/readLines.js';
 import type { FileDiff } from '../../core/unifiedDiff.js';
+import { icons } from '../icons.js';
 import type { DiffRange, DiffSide, FileIcons, OverviewState, PickTarget } from '../protocol.js';
 import { $ } from './dom.js';
 import { api } from './transport.js';
@@ -147,6 +148,11 @@ export const received: Received = {
   connectView: 'choices',
   conversations: undefined,
 };
+
+/** The code host's name for page copy; GitHub until the first state arrives. */
+export const hostName = (): string => received.current?.features.name ?? 'GitHub';
+/** The code host's mark. */
+export const hostIcon = (): string => hostName() === 'GitHub' ? icons.github : icons.gitlab;
 
 export interface Ui {
   /** The open menu under a Files toolbar button: the range or the file filter. */

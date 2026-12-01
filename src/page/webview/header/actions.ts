@@ -4,7 +4,7 @@ import { removeWorktreeQuestion } from '../../removeWorktree.js';
 import { $, button, el, icon } from '../dom.js';
 import { askInMenu, closeToolbarMenu, menuRow, openToolbarMenu } from '../menus.js';
 import { showCommits, showUnpushed } from '../range.js';
-import { received, ui } from '../state.js';
+import { hostIcon, hostName, received, ui } from '../state.js';
 import { changePullRequest, refreshPage } from '../status.js';
 import { post } from '../transport.js';
 
@@ -20,7 +20,7 @@ export function openPageMenu(): void {
   if (!state) return;
   const rows: HTMLElement[] = [];
   if (state.localMode !== true) {
-    rows.push(action('pr', 'Open on GitHub', icons.github, () => post({ action: 'pr' })));
+    rows.push(action('pr', `Open on ${hostName()}`, hostIcon(), () => post({ action: 'pr' })));
     if (state.claude.link === undefined) rows.push(
       action('remove-worktree', 'Remove worktree', icons.trash, () => askInMenu('page-menu-button', removeWorktreeQuestion(state.number, state.unpushed?.length ?? 0), 'Remove worktree', () => post({ action: 'remove-worktree' }))),
       action('terminal', 'Open in terminal', icons.terminal, () => post({ action: 'terminal' })),
@@ -42,7 +42,7 @@ function openLinkForm(): void {
   const form = el('div', 'link-form');
   const input = el('input');
   input.type = 'text';
-  input.placeholder = 'owner/repo#12 or GitHub URL';
+  input.placeholder = 'owner/repo#12 or link';
   input.setAttribute('aria-label', 'PR to link');
   const submit = (): void => { if (input.value.trim()) post({ action: 'link', link: input.value.trim() }); };
   input.addEventListener('keydown', (event) => {

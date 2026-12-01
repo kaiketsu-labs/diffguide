@@ -75,6 +75,7 @@ export function githubPageActions(context: PageContext): GitHubPageActions {
       context.reload(true);
     },
     updateBranch: async (method) => {
+      if (!provider.features.updateBranchMethods.includes(method)) throw new Error(`${provider.features.name} cannot update a branch with ${method}.`);
       await provider.updateBranch(number, method);
       context.reload(true);
     },

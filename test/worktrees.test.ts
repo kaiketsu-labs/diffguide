@@ -270,6 +270,11 @@ test('rejects PR file addresses that escape the worktree or use a moving revisio
   assert.equal(parsePullRequestFileUri(pullRequestFileUri({ ...address, relativePath: '../secret' })), undefined);
   assert.equal(parsePullRequestFileUri(pullRequestFileUri({ ...address, revision: 'HEAD' })), undefined);
   assert.equal(parsePullRequestFileUri(pullRequestFileUri({ ...address, repository: '../../etc' })), undefined);
+  const nested = { ...address, repository: 'group/sub/app' };
+  assert.deepEqual(parsePullRequestFileUri(pullRequestFileUri(nested)), nested);
+  assert.equal(parsePullRequestFileUri(pullRequestFileUri({ ...address, repository: 'group/../app' })), undefined);
+  assert.equal(worktreePath('/store', 'group/sub/app', 5), '/store/group__sub__app/pr-5');
+  assert.equal(worktreePath('/store', 'acme/app', 5), '/store/acme__app/pr-5');
 });
 
 test('retries creating the review data folder on a transient EIO and explains a lasting one', async () => {

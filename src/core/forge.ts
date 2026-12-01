@@ -241,8 +241,19 @@ export type MergeMethod = 'merge' | 'squash' | 'rebase';
 /** GitHub's reasons for hiding a comment. */
 export type HideReason = 'OUTDATED' | 'RESOLVED' | 'DUPLICATE' | 'OFF_TOPIC' | 'LOW_QUALITY' | 'SPAM' | 'ABUSE';
 
+/** What differs between code hosts beyond the data they return; controls the data already hides, such as Hide for `canHide: false`, need no flag. */
+export interface ForgeFeatures {
+  /** The code host's name in UI copy, such as "Open on GitLab". */
+  readonly name: 'GitHub' | 'GitLab';
+  /** Ways the code host can bring the base branch into the head branch. */
+  readonly updateBranchMethods: readonly ('merge' | 'rebase')[];
+}
+
+export const githubFeatures: ForgeFeatures = { name: 'GitHub', updateBranchMethods: ['merge', 'rebase'] };
+
 /** Pull request queries and the user's own review actions, implemented once per code host CLI. */
 export interface Forge {
+  readonly features: ForgeFeatures;
   readRepository(): Promise<ForgeRepository>;
   listMine(): Promise<readonly ChangeRequestSummary[]>;
   listReviewRequested(): Promise<readonly ChangeRequestSummary[]>;

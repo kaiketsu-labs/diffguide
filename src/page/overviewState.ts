@@ -2,7 +2,7 @@ import { type AgentActivity, type AgentContext, type AgentProgress, agentStatus 
 import { highlightedText } from '../core/anchors.js';
 import { conflictFixLabel, type WorktreeCommit } from '../core/conflicts.js';
 import type { ReviewIntent, ReviewStore, ReviewThread } from '../core/contracts.js';
-import type { ChangeRequestConversation, ChangeRequestDetails, ChangeRequestSummary, RemoteThread } from '../core/forge.js';
+import type { ChangeRequestConversation, ChangeRequestDetails, ChangeRequestSummary, ForgeFeatures, RemoteThread } from '../core/forge.js';
 import { type Publication, publishableText } from '../core/pullRequestComments.js';
 import type { ReviewView } from '../core/review.js';
 import type { ReadRange } from '../core/reviewedFiles.js';
@@ -72,10 +72,10 @@ function summaryState(pullRequest: ChangeRequestSummary): Pick<OverviewState, 't
 }
 
 /** A PR's page while its worktree is made: the summary, with the files and GitHub's answers still to come. */
-export function openingOverviewState(pullRequest: ChangeRequestSummary): OverviewState {
+export function openingOverviewState(pullRequest: ChangeRequestSummary, features: ForgeFeatures): OverviewState {
   const claude = agentStatus({ running: false, threads: new Set(), skipped: 0 });
   return {
-    ...summaryState(pullRequest), viewed: [], read: [], reviewedPending: true, opening: true,
+    ...summaryState(pullRequest), features, viewed: [], read: [], reviewedPending: true, opening: true,
     claude: { text: claude.text, running: false, retry: claude.retry }, analysis: { running: false, stale: false }, threads: [],
   };
 }
@@ -85,7 +85,7 @@ export function buildOverviewState(
   pullRequest: ChangeRequestSummary, opened: OpenedReview, viewed: readonly string[], read: readonly ReadRange[], total: number | undefined,
   details?: ChangeRequestDetails | Error, remote?: readonly RemoteThread[] | Error, analysis: AnalysisView = { running: false, stale: false },
   conversation?: ChangeRequestConversation | Error, claudeContext?: AgentContext, review?: ReviewView,
-): OverviewState {
+): Omit<OverviewState, 'features'> {
   const { session, runner } = opened;
   const claude = agentStatus(runner.activity);
   const intents = eventIntents(session.store.events);

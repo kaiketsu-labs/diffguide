@@ -4,7 +4,7 @@ import { icons } from '../../icons.js';
 import { $, button, el, icon } from '../dom.js';
 import { askInline, askRow, closeToolbarMenu, menuRow, openToolbarMenu } from '../menus.js';
 import { previewTabs } from '../messages.js';
-import { ui } from '../state.js';
+import { hostName, ui } from '../state.js';
 import { sending } from '../threads/threadBox.js';
 import { post } from '../transport.js';
 import type { CommentPlace } from '../types.js';
@@ -92,7 +92,7 @@ export function commentTools(comment: ConversationComment, place: CommentPlace):
   }
   if (comment.canDelete) {
     const send = (): void => post(place.kind === 'reviewComment' ? { action: 'github-delete', id: comment.id } : { action: 'delete-issue-comment', id: comment.id });
-    const remove = toolButton(icons.trash, 'Delete on GitHub', () => askInline({ key: 'delete:' + comment.id, question: 'Delete this comment on GitHub? Everyone on the PR loses it.', label: 'Delete', send, redraw: place.redraw }));
+    const remove = toolButton(icons.trash, `Delete on ${hostName()}`, () => askInline({ key: 'delete:' + comment.id, question: `Delete this comment on ${hostName()}? Everyone on the PR loses it.`, label: 'Delete', send, redraw: place.redraw }));
     remove.classList.add('delete');
     tools.append(remove);
   }

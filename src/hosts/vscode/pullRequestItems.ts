@@ -1,13 +1,12 @@
 import * as vscode from 'vscode';
 import type { ChangeRequestSummary, Forge, ForgeRepository, ReviewVerdict } from '../../core/forge.js';
 import type { PullRequestRole } from '../../core/git/worktrees.js';
-import type { GitHubSignInRequired } from '../../forges/github/githubApi.js';
 import { workingIcon } from './claudeStatus.js';
 import type { PullRequestWorktrees } from './pullRequestWorktrees.js';
 
 export type Listing =
   | { readonly kind: 'ready'; readonly folder: string; readonly provider: Forge; readonly worktrees: PullRequestWorktrees; readonly repository: ForgeRepository; readonly mine: readonly ChangeRequestSummary[]; readonly reviewRequested: readonly ChangeRequestSummary[]; readonly openCount?: number }
-  | { readonly kind: 'failed'; readonly folder: string; readonly message: string; readonly signIn?: GitHubSignInRequired['provider'] };
+  | { readonly kind: 'failed'; readonly folder: string; readonly message: string; /** A GitHub sign-in provider, or `gitlab:<host>`. */ readonly signIn?: string };
 
 export type Ready = Extract<Listing, { kind: 'ready' }>;
 
