@@ -9,7 +9,7 @@ import { markViewed, selectedReadIds, unmarkRead } from '../files/marks.js';
 import { changeBadge, iconNode, localMark } from '../files/nav.js';
 import { mediaNode, previewKind, previewNode, previewOnly } from '../files/preview.js';
 import { headActions, previewSwitch, renderFiles, textAction, wholeFileBlock } from '../files/render.js';
-import { table } from '../files/table.js';
+import { table } from '../files/DiffTable.js';
 import { collapsed, prefs, previewing, received, save, ui } from '../state.js';
 import { chapterThread } from '../threads/threadBox.js';
 import { post } from '../transport.js';

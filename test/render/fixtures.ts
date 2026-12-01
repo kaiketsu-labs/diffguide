@@ -919,6 +919,9 @@ export const scenes: Readonly<Record<string, Scene>> = {
     // A selection across a removed and an added line spans both sides, so it offers nothing.
     { click: '.file[data-path="src/auth/user.ts"] .thread.draft button:has-text("Cancel")' },
     { drag: ['.file[data-path="src/auth/user.ts"] tr.del td.code', '.file[data-path="src/auth/user.ts"] td.code[data-line="5"]'], absent: '#selection-comment:visible' },
+    // Pressing a line number picks that line for a comment.
+    { click: '.file[data-path="src/auth/user.ts"] td.num.pick[data-side="new"]:text-is("2")', expect: '.file[data-path="src/auth/user.ts"] .thread.draft', text: 'New comment' },
+    { expect: '.file[data-path="src/auth/user.ts"] td.code.sel[data-line="2"]' }, { absent: '.file[data-path="src/auth/user.ts"] td.code.sel[data-line="3"]' },
   ], { saved: { view: 'code' } }),
   'find-typing': scene(pullRequest, [
     { press: 'ControlOrMeta+F' },
