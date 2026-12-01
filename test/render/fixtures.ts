@@ -332,7 +332,8 @@ const hoverChecks = (width: number): Step[] => [
   { hover: '#title' }, { after: ['#edit-title', '#title'] }, { after: ['#head .toolbar', '#edit-title'] }, { css: ['#edit-title', '', 'opacity', '1'] }, ...width > 760 ? [{ after: ['#byline', '#edit-title'] } as Step] : [],
   { shot: `header-hover-title-${width}.png` },
   { hover: '#byline .base-ref .ref' }, { click: '#change-base', expect: '.base-menu' }, { inside: ['.base-menu', 'body'] }, { shot: `header-menu-base-${width}.png` }, { press: 'Escape' },
-  { press: 'Shift+Tab' }, { expect: '#change-base:focus-visible' }, { shot: `header-focus-pencil-${width}.png` }, { press: 'Shift+Tab' }, { expect: '#byline .base-ref .ref:focus-visible' }, { css: ['#byline .base-ref .ref .copy', '', 'opacity', '1'] }, { shot: `header-focus-${width}.png` },
+  // Escape gives focus back to the pencil that opened the menu.
+  { expect: '#change-base:focus-visible' }, { shot: `header-focus-pencil-${width}.png` }, { press: 'Shift+Tab' }, { expect: '#byline .base-ref .ref:focus-visible' }, { css: ['#byline .base-ref .ref .copy', '', 'opacity', '1'] }, { shot: `header-focus-${width}.png` },
 ];
 const headerFits = (width: number): Scene => scene(longHeader, [
   { css: ['#byline', '', 'padding-right', '0px'] }, { tallest: ['#claude-chip', 30] }, { inside: ['#claude-chip .chip-new', '#claude-chip'] }, { inside: ['#claude-chip', '#claude-chip'] },
@@ -708,6 +709,14 @@ export const scenes: Readonly<Record<string, Scene>> = {
   'files-tab-view-menu-760': filesTabScene(760, [
     { click: '#view-menu', expect: '.toolbar-menu .picker-list > .layout-seg:first-child' }, { inside: ['#diff-controls .toolbar-menu', 'body'] }, { onScreen: '#diff-controls .toolbar-menu' }, { below: ['#diff-controls .toolbar-menu', '#tabs-row'] }, { noScroll: true }, { shot: 'files-tab-view-menu-760.png' },
   ]),
+  // Keyboard and screen reader contract of a toolbar menu: dialog role, expanded state, arrows between rows, Escape back to the button.
+  'files-tab-view-menu-keyboard': filesTabScene(1280, [
+    { click: '#view-menu', expect: '#view-menu[aria-expanded=true]' }, { expect: '#diff-controls .toolbar-menu[role=dialog]' },
+    { focus: '.toolbar-menu .picker-row:has-text("Hide whitespace changes") input' },
+    { press: 'ArrowDown', expect: '.toolbar-menu .picker-row:has-text("Group files by folder") input:focus' },
+    { press: 'ArrowUp', expect: '.toolbar-menu .picker-row:has-text("Hide whitespace changes") input:focus' },
+    { press: 'Escape', absent: '#diff-controls .toolbar-menu' }, { expect: '#view-menu:focus' }, { expect: '#view-menu[aria-expanded=false]' },
+  ]),
   // A range other than all changes names itself on the button, or on its icon's tip when the row is tight.
   ...Object.fromEntries(widths.map((width): [string, Scene] => [`tabs-range-${width}`, { ...filesTabScene(width, [
     { expect: '#range.on' }, ...tabsRowChecks(), ...width >= 1100 ? [{ expect: '#range .range-text', text: 'Since your last review' } as Step] : [{ css: ['#range .range-text', '', 'display', 'none'] } as Step],
@@ -820,6 +829,14 @@ export const scenes: Readonly<Record<string, Scene>> = {
   ], { saved: { view: 'overview' } }),
   'overview-pick-labels': scene(pullRequest, [
     { click: '#pick-labels', expect: '#details-box .picker input[placeholder="Filter labels"]' },
+  ], { saved: { view: 'overview' } }),
+  // Keyboard and screen reader contract of the picker: dialog role, expanded state, arrows into and between rows, Escape back to the button.
+  'overview-pick-keyboard': scene({ ...pullRequest, details: { ...pullRequest.details!, labels: [{ name: 'bug', color: 'd73a4a' }, { name: 'enhancement', color: 'a2eeef' }] } }, [
+    { click: '#pick-labels', expect: '#pick-labels[aria-expanded=true]' }, { expect: '#details-box .picker[role=dialog]' }, { expect: '.picker input[type=text]:focus' },
+    { press: 'ArrowDown', expect: '.picker .picker-row:nth-child(1) input:focus' },
+    { press: 'ArrowDown', expect: '.picker .picker-row:nth-child(2) input:focus' },
+    { press: 'ArrowUp', expect: '.picker .picker-row:nth-child(1) input:focus' },
+    { press: 'Escape', absent: '#details-box .picker' }, { expect: '#pick-labels:focus' }, { expect: '#pick-labels[aria-expanded=false]' },
   ], { saved: { view: 'overview' } }),
   'overview-pick-milestone': scene(pullRequest, [
     { click: '#pick-milestone', expect: '#details-box .picker input[placeholder="Filter milestones"]' },
