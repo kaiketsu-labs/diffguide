@@ -23,6 +23,8 @@ export interface Place {
   readonly anchor?: Element;
   /** Where the menu's DOM goes; the trigger's parent by default. */
   readonly container?: HTMLElement;
+  /** Show the popup in the page's flow inside `container`, pushing content aside, instead of floating next to the anchor. */
+  readonly inline?: boolean;
   /** Which edges of menu and anchor line up; `end` by default. */
   readonly align?: 'start' | 'end';
   /** Space between anchor and menu in pixels; 4 by default. */
@@ -96,6 +98,7 @@ interface Base {
   readonly trigger: HTMLElement;
   readonly anchor: Element;
   readonly container: HTMLElement;
+  readonly inline: boolean;
   readonly align: 'start' | 'end';
   readonly gap: number;
   readonly className: string;
@@ -133,7 +136,7 @@ function draw(): void {
 function base(place: Place, kept = false, others: readonly HTMLElement[] = []): Base {
   const trigger = document.getElementById(place.trigger) as HTMLElement;
   return {
-    key: ++lastKey, trigger, anchor: place.anchor ?? trigger.closest('.menu-anchor') ?? trigger, container: place.container ?? trigger.parentElement ?? document.body,
+    key: ++lastKey, trigger, anchor: place.anchor ?? trigger.closest('.menu-anchor') ?? trigger, container: place.container ?? trigger.parentElement ?? document.body, inline: place.inline === true,
     align: place.align ?? 'end', gap: place.gap ?? 4, className: place.className ?? '', id: place.id, onClose: place.onClose, others, kept, open: true, returnFocus: false, popup: null,
   };
 }
@@ -279,7 +282,7 @@ const keepPopup = (surface: Surface) => (node: HTMLElement | null): void => { if
 
 function Surface({ surface }: { readonly surface: Surface }): ReactNode {
   const shared = { open: surface.open, onOpenChange: (open: boolean, details: { reason: string; event?: Event }) => { closeAsked(surface, open, details.reason, details.event); }, onOpenChangeComplete: (open: boolean) => { if (!open) closed(surface); } };
-  const position = { className: 'menu-pos', anchor: surface.anchor, side: 'bottom' as const, align: surface.align, sideOffset: surface.gap };
+  const position = { className: surface.inline ? 'menu-pos inline' : 'menu-pos', anchor: surface.anchor, side: 'bottom' as const, align: surface.align, sideOffset: surface.gap };
   if (surface.part === 'menu') {
     return <BaseMenu.Root {...shared} modal={false}>
       <BaseMenu.Portal container={surface.container} className="menu-portal">
