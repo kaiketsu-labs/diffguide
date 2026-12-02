@@ -181,6 +181,8 @@ const scenarios = [
 
       await page.click('#page-menu-button');
       await page.click('#refresh');
+      // The closed menu fades out for 90 ms; reopened sooner, both menus hold #pr.
+      await page.waitForSelector('#page-menu', { state: 'detached', timeout: 5_000 });
       await page.locator('#notice', { hasText: 'Refreshed.' }).waitFor({ timeout: 30_000 });
       await until('the More button to settle', async () => !await page.$('#page-menu-button.busy'), 5_000);
       step('Refresh said Refreshed. and the button settled');
@@ -295,12 +297,21 @@ const scenarios = [
 
       // Host refreshes cannot replace a controlled page state while its UI is under test.
       await page.evaluate(() => window.addEventListener('message', (event) => {
-        if (event.data?.state && !event.data.qa && window.__qaState) window.postMessage({ state: window.__qaState, qa: true }, '*');
+        if (event.data?.qa) return;
+        if (event.data?.state && window.__qaState) window.postMessage({ state: window.__qaState, qa: true }, '*');
+        // The PR's own diff, or its colors, can arrive after a scene and would replace the scene's files.
+        if (event.data?.files && window.__qaFiles) window.postMessage({ ...window.__qaFiles, qa: true }, '*');
       }, true));
       const sendScene = async (name) => {
         const messages = scenes[name].messages.map((message) => name === 'claude' || !message.state ? message
           : { ...message, state: { ...message.state, threads: message.state.threads.map(({ newAnswer, ...thread }) => thread) } });
-        await page.evaluate((messages) => { for (const message of messages) { if (message.state) window.__qaState = message.state; window.postMessage({ ...message, qa: true }, '*'); } }, messages);
+        await page.evaluate((messages) => {
+          for (const message of messages) {
+            if (message.state) window.__qaState = message.state;
+            if (message.files) window.__qaFiles = message;
+            window.postMessage({ ...message, qa: true }, '*');
+          }
+        }, messages);
       };
       await sendScene('finishReview');
       await page.click('#finish-review');
@@ -328,8 +339,9 @@ const scenarios = [
       await sendScene('code-guide');
       await page.click('#tab-guide');
       await page.waitForSelector('.folded-body[hidden="until-found"]', { state: 'attached' });
-      const lineCount = await page.locator('#files tr:is(.context,.add,.del)').count();
-      if (lineCount !== 78) throw new Error(`Guide retained ${lineCount} lines instead of 78`);
+      let lineCount;
+      await until('the guide to show 78 lines', async () => (lineCount = await page.locator('#files tr:is(.context,.add,.del)').count()) === 78, 5_000)
+        .catch(() => { throw new Error(`Guide retained ${lineCount} lines instead of 78`); });
       const target = await page.locator('.folded-body[hidden="until-found"]').first().evaluate((body) => {
         const cell = body.querySelector('td.code');
         return cell.textContent.trim();
