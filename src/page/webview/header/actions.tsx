@@ -1,13 +1,17 @@
 /** Header menus for the PR and its unpushed commits. */
+import { type ReactNode, useLayoutEffect } from 'react';
 import { icons } from '../../icons.js';
+import type { OverviewState } from '../../protocol.js';
 import { removeWorktreeQuestion } from '../../removeWorktree.js';
-import { $, button, el, icon } from '../dom.js';
+import { button, el } from '../dom.js';
 import { closeMenu, type MenuEntry, openMenu, openPanel } from '../Menu.js';
 import { askInMenu } from '../menus.js';
 import { showCommits, showUnpushed } from '../range.js';
 import { hostIcon, hostName, received, ui } from '../state.js';
 import { changePullRequest, refreshPage } from '../status.js';
 import { post } from '../transport.js';
+import { Icon } from './parts.js';
+import { notifyHeader } from './store.js';
 
 function action(id: string, label: string, svg: string, run: () => void): MenuEntry {
   return { kind: 'action', id, label: [label], svg, run };
@@ -69,27 +73,30 @@ export function openUnpushedMenu(): void {
   ] });
 }
 
+/** The state a push finished on; the button stays hidden until the next state recounts the commits. */
+let pushedOn: OverviewState | undefined;
+
 /** Push, with its menu of the unpushed commits, beside Claude's chip while the branch has any; only editors can push, so others get the menu alone. */
-export function renderPush(): void {
-  const unpushed = received.current?.unpushed?.length ?? 0;
-  const push = $<HTMLButtonElement>('push');
-  $('push-split').hidden = !ui.pushing && unpushed === 0;
-  push.hidden = !ui.pushing && received.current?.details?.canEdit !== true;
-  push.disabled = ui.pushing;
-  const menu = $<HTMLButtonElement>('push-menu');
-  menu.disabled = ui.pushing;
-  menu.replaceChildren(...push.hidden ? [unpushed + ' unpushed', icon(icons.chevronDown)] : [icon(icons.chevronDown)]);
-  push.classList.toggle('busy', ui.pushing);
-  push.replaceChildren(icon(ui.pushing ? icons.sync : icons.push), el('span', 'push-label', ui.pushing ? 'Pushing…' : 'Push'), ui.pushing ? '' : ' ' + unpushed);
-  push.setAttribute('aria-label', ui.pushing ? 'Pushing' : `Push ${unpushed} unpushed commits`);
-  fitPush();
+export function PushSplit({ state }: { readonly state: OverviewState }): ReactNode {
+  const unpushed = state.unpushed?.length ?? 0;
+  const pushOnly = ui.pushing || state.details?.canEdit === true;
+  useLayoutEffect(fitPush);
+  return <span id="push-split" className="menu-anchor split pr-only" hidden={(!ui.pushing && unpushed === 0) || pushedOn === state}>
+    <button id="push" className={ui.pushing ? 'small busy' : 'small'} hidden={!pushOnly} disabled={ui.pushing} aria-label={ui.pushing ? 'Pushing' : `Push ${unpushed} unpushed commits`} onClick={pushCommits}>
+      <Icon svg={ui.pushing ? icons.sync : icons.push} /><span className="push-label">{ui.pushing ? 'Pushing…' : 'Push'}</span>{ui.pushing ? '' : ' ' + unpushed}
+    </button>
+    <button id="push-menu" className="small split-menu" aria-label="Unpushed commits" aria-haspopup="true" aria-expanded="false" disabled={ui.pushing} onClick={openUnpushedMenu}>
+      {pushOnly ? null : unpushed + ' unpushed'}<Icon svg={icons.chevronDown} />
+    </button>
+  </span>;
 }
 
 /** Drop Push's label when the toolbar runs out of room, before Claude's chip shrinks under Finish review. */
 export function fitPush(): void {
-  const push = $('push');
-  const split = $('push-split');
-  const toolbar = split.parentElement as HTMLElement;
+  const push = document.getElementById('push');
+  const split = document.getElementById('push-split');
+  const toolbar = split?.parentElement;
+  if (!push || !split || !toolbar) return;
   push.classList.remove('icon-only');
   // The toolbar is end-aligned, so it overflows to the left, which scrollWidth does not count.
   if (!split.hidden && split.getBoundingClientRect().left < toolbar.getBoundingClientRect().left) push.classList.add('icon-only');
@@ -97,7 +104,7 @@ export function fitPush(): void {
 
 export function pushCommits(): void {
   ui.pushing = true;
-  renderPush();
+  notifyHeader();
   post({ action: 'push' });
 }
 
@@ -105,6 +112,6 @@ export function pushCommits(): void {
 export function pushEnded(pushed: boolean): void {
   if (!ui.pushing) return;
   ui.pushing = false;
-  renderPush();
-  if (pushed) $('push-split').hidden = true;
+  pushedOn = pushed ? received.current : undefined;
+  notifyHeader();
 }

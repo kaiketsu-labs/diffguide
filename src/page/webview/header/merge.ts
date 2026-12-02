@@ -1,16 +1,18 @@
-/** Merge form, merge checklist and branch update menus. */
+/** What the merge menu says and does: the merge form, merge methods, branch update and the checklist. */
 import type { ChangeRequestConversation, ChangeRequestDetails, MergeMethod } from '../../../core/forge.js';
 import type { OverviewState } from '../../protocol.js';
 import { isWriter } from '../conversation/comment.js';
-import { icons } from '../../icons.js';
-import { $, el, icon, setLabel, stateIcon, type StateShape } from '../dom.js';
+import { $, detailsLoading, el, type StateShape } from '../dom.js';
 import { keptPanel, openMenu } from '../Menu.js';
 import { commitsOf } from '../range.js';
 import { hostName, received, ui } from '../state.js';
 import { changePullRequest } from '../status.js';
+import { notifyHeader } from './store.js';
 
-/** The open merge form; its button confirms on the next click, after `openedAt` plus a double-click's time. */
-let mergeForm: { readonly auto: boolean; readonly openedAt: number } | undefined;
+/** The open merge form with the commit wording it started from; its button confirms on the next click, after `openedAt` plus a double-click's time. */
+export interface MergeForm { readonly auto: boolean; readonly openedAt: number; readonly headline: string; readonly body: string }
+let mergeForm: MergeForm | undefined;
+export const openMergeFormState = (): MergeForm | undefined => mergeForm;
 export const methodLabels: Record<MergeMethod, string> = { squash: 'Squash and merge', merge: 'Create a merge commit', rebase: 'Rebase and merge' };
 
 /** Whether the viewer could merge right now: open, not a draft, a method allowed, no conflicts, not blocked and not queued. */
@@ -28,18 +30,11 @@ export function mergeReady(state: OverviewState): boolean {
     && !details.checks.some((check) => check.state === 'failure') && !details.reviewers.some((reviewer) => reviewer.state === 'changes');
 }
 
-/** The header's Merge button, only for the author of a PR that is ready, and then the one filled button of the row; otherwise Finish review is filled and merging stays in the status menu. */
-export function renderMergeHead(state: OverviewState): void {
-  const ready = mergeReady(state);
-  $('merge-head').hidden = !ready;
-  $('merge-head').classList.toggle('primary', ready);
-  $('finish-review').classList.toggle('primary', !ready);
-}
-
-/** Fade the checks list's bottom edge while more rows wait below it, so a row cut by the scroll edge reads as a scroll hint. */
-export function fadeChecks(): void {
-  const list = $('checks');
-  list.classList.toggle('more', list.scrollTop + list.clientHeight < list.scrollHeight - 1);
+/** Whether the Merge button in the menu has to wait: for the extension, for GitHub's details, for conflicts or for rules that block it. */
+export function mergeBlocked(state: OverviewState | undefined): boolean {
+  const merge = state?.conversation?.merge;
+  const mergeLoading = merge === undefined && state?.conversationError === undefined;
+  return ui.busy || detailsLoading(state) || mergeLoading || state?.details?.mergeable === 'no' || (merge?.state === 'blocked' && !merge.canBypass && !merge.mergeQueue);
 }
 
 /** The merge menu under the status button; it stays in the page so the page can fill it while closed. */
@@ -50,8 +45,8 @@ export function toggleMergeMenu(startMerge = false): void {
   showMergeMenu ??= keptPanel({ trigger: 'status-button', node: $('merge-menu'), others: [$('merge-head')], focus: false, onClose: closeMergeForm });
   showMergeMenu();
   if ($('status-button').getAttribute('aria-expanded') !== 'true') return;
-  fadeChecks();
   if (startMerge) openMergeForm(false);
+  else notifyHeader();
 }
 
 export function closeMergeMenu(): void {
@@ -81,38 +76,21 @@ function mergeDefaults(method: MergeMethod): { readonly headline: string; readon
 
 /** Open the commit fields above the merge row; the clicked button turns into its own confirm button. */
 function openMergeForm(auto: boolean): void {
-  mergeForm = { auto, openedAt: Date.now() };
-  const { headline, body } = mergeDefaults(ui.mergeMethod);
-  const title = $<HTMLInputElement>('merge-headline');
-  $<HTMLTextAreaElement>('merge-body').value = body;
-  title.value = headline;
-  $('merge-form').hidden = ui.mergeMethod === 'rebase';
-  $<HTMLInputElement>('merge-delete').checked = false;
-  drawMergeButtons();
-  (ui.mergeMethod === 'rebase' ? $(auto ? 'auto-merge' : 'merge') : title).focus();
+  mergeForm = { auto, openedAt: Date.now(), ...mergeDefaults(ui.mergeMethod) };
+  notifyHeader();
+  (ui.mergeMethod === 'rebase' ? $(auto ? 'auto-merge' : 'merge') : $('merge-headline')).focus();
 }
 
 export function closeMergeForm(): void {
   mergeForm = undefined;
-  $('merge-form').hidden = true;
-  drawMergeButtons();
+  notifyHeader();
 }
 
-/** The merge row's buttons, as the open form and GitHub's merge state allow. */
-export function drawMergeButtons(): void {
-  const merge = received.current?.conversation?.merge;
-  const form = mergeForm;
-  const mergeButton = $('merge');
-  setLabel(mergeButton, form?.auto === false ? 'Confirm merge' : merge?.mergeQueue ? 'Merge when ready' : 'Merge');
-  mergeButton.classList.toggle('primary', form?.auto === false);
-  mergeButton.hidden = form?.auto === true;
-  const auto = $('auto-merge');
-  setLabel(auto, form?.auto ? 'Confirm auto-merge' : 'Enable auto-merge');
-  auto.className = form?.auto ? '' : 'quiet';
-  auto.hidden = form ? !form.auto : !merge?.canEnableAutoMerge || merge.autoMerge !== undefined || merge.state === 'clean' || merge.mergeQueue;
-  $('merge-cancel').hidden = !form;
-  $('merge-delete-label').hidden = form?.auto !== false || received.current?.details?.branchDeletable !== true;
-  $('method-text').textContent = methodLabels[ui.mergeMethod];
+/** Keep the merge method and the open form valid for the PR's new state; the caller draws. */
+export function keepMergeState(details: ChangeRequestDetails): void {
+  const queued = received.current?.conversation?.merge.queuePosition !== undefined;
+  if (!details.mergeMethods.includes(ui.mergeMethod)) ui.mergeMethod = details.mergeMethods[0] ?? 'squash';
+  if (!details.open || details.draft || queued) mergeForm = undefined;
 }
 
 /** Open the merge form on the first click and merge on the second; a double-click's second click does nothing. */
@@ -129,20 +107,13 @@ export function openMethodMenu(): void {
     kind: 'radio', label: [methodLabels[method]], checked: method === ui.mergeMethod, pick: () => {
       ui.mergeMethod = method;
       if (mergeForm) openMergeForm(mergeForm.auto);
-      else drawMergeButtons();
+      else notifyHeader();
     },
   })) });
 }
 
 /** The ways the code host can update the branch; the button runs the only one directly. */
-const updateMethods = (): readonly ('merge' | 'rebase')[] => received.current?.features.updateBranchMethods ?? [];
-
-/** Labels the Update branch button for the only method the code host offers, else for the menu. */
-export function drawUpdateButton(): void {
-  const [only, ...more] = updateMethods();
-  $('update-branch').replaceChildren(icon(icons.sync), only !== undefined && more.length === 0 ? 'Update with ' + only : 'Update branch');
-  $('update-branch').setAttribute('aria-haspopup', String(more.length > 0));
-}
+export const updateMethods = (): readonly ('merge' | 'rebase')[] => received.current?.features.updateBranchMethods ?? [];
 
 export function openUpdateMenu(): void {
   const update = (method: 'merge' | 'rebase'): void => { changePullRequest({ action: 'update-branch', method }); };
@@ -155,18 +126,13 @@ export function openUpdateMenu(): void {
 }
 
 /** GitHub's merge box checklist beyond reviews and checks, which have their own sections: conflicts, branch rules and auto-merge. */
-export function mergeChecklist(details: ChangeRequestDetails, conversation: ChangeRequestConversation): HTMLLIElement[] {
-  const rows: HTMLLIElement[] = [];
-  const add = (tone: string, shape: StateShape, text: string): void => {
-    const row = el('li');
-    row.append(stateIcon(shape, tone), el('span', '', text));
-    rows.push(row);
-  };
+export function mergeChecklist(details: ChangeRequestDetails, conversation: ChangeRequestConversation): { readonly tone: string; readonly shape: StateShape; readonly text: string }[] {
+  const rows: { tone: string; shape: StateShape; text: string }[] = [];
   const { merge } = conversation;
-  if (details.mergeable === 'no') add('bad', 'failed', 'Conflicts with the base branch');
-  else if (details.mergeable === 'unknown') add('wait', 'active', 'Checking for conflicts');
-  if (merge.state === 'blocked') add('bad', 'failed', 'Merging is blocked' + (merge.canBypass ? '. You may merge anyway, bypassing the rules.' : '.'));
-  if (merge.state !== 'clean' && !merge.autoMergeAllowed && merge.autoMerge === undefined && !merge.mergeQueue && isWriter(conversation)) add('muted', 'idle', 'Auto-merge is off in this repository\'s settings.');
+  if (details.mergeable === 'no') rows.push({ tone: 'bad', shape: 'failed', text: 'Conflicts with the base branch' });
+  else if (details.mergeable === 'unknown') rows.push({ tone: 'wait', shape: 'active', text: 'Checking for conflicts' });
+  if (merge.state === 'blocked') rows.push({ tone: 'bad', shape: 'failed', text: 'Merging is blocked' + (merge.canBypass ? '. You may merge anyway, bypassing the rules.' : '.') });
+  if (merge.state !== 'clean' && !merge.autoMergeAllowed && merge.autoMerge === undefined && !merge.mergeQueue && isWriter(conversation)) rows.push({ tone: 'muted', shape: 'idle', text: 'Auto-merge is off in this repository\'s settings.' });
   return rows;
 }
 

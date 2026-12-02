@@ -3,7 +3,7 @@ import { icons } from '../icons.js';
 import type { CheckState, ReviewerState } from './types.js';
 
 export const $ = <T extends HTMLElement = HTMLElement>(id: string): T => document.getElementById(id) as T;
-const stateShapes = { done: icons.check, failed: icons.close, active: icons.dot, idle: icons.circle } as const;
+export const stateShapes = { done: icons.check, failed: icons.close, active: icons.dot, idle: icons.circle } as const;
 export type StateShape = keyof typeof stateShapes;
 export const labels: Record<ReviewerState | CheckState, readonly [StateShape, string, string]> = {
   approved: ['done', 'ok', 'Approved'], changes: ['failed', 'bad', 'Requested changes'], commented: ['active', 'muted', 'Commented'],
@@ -66,10 +66,15 @@ export function setPublishIcon(svg: string): void {
   labelIcons.Publish = svg;
 }
 
+/** The icon a button labeled `label` leads with, by its first two words or else the first. */
+export function labelIcon(label: string): string | undefined {
+  const words = label.split(' ');
+  return labelIcons[words.slice(0, 2).join(' ')] ?? labelIcons[words[0] ?? ''];
+}
+
 /** Sets a button's label, led by its icon from `labelIcons`. */
 export function setLabel(node: HTMLElement, label: string): void {
-  const words = label.split(' ');
-  const svg = labelIcons[words.slice(0, 2).join(' ')] ?? labelIcons[words[0] ?? ''];
+  const svg = labelIcon(label);
   node.replaceChildren(...svg === undefined ? [] : [icon(svg)], label);
 }
 

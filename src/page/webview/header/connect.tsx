@@ -1,12 +1,16 @@
 /** Agent context size and the connect menu. */
 import { icons } from '../../icons.js';
 import type { OverviewState } from '../../protocol.js';
-import { $, button, el, icon, relativeTime } from '../dom.js';
+import { type ReactNode, useState } from 'react';
+import { flushSync } from 'react-dom';
+import { createRoot } from 'react-dom/client';
+import { el, icon, relativeTime } from '../dom.js';
 import { closeMenu, isMenuOpen, type MenuEntry, openMenu, openPanel, openSearchMenu, redrawMenus } from '../Menu.js';
 import { askInMenu } from '../menus.js';
 import { received } from '../state.js';
 import { showNotice } from '../status.js';
 import { post } from '../transport.js';
+import { Icon } from './parts.js';
 
 /** Tokens in a few digits, such as 62k or 1.2M. */
 export function tokenCount(tokens: number): string {
@@ -17,20 +21,19 @@ export function tokenCount(tokens: number): string {
 const largeContext = 0.5;
 
 /** How full the PR's Claude conversation is, as a meter that opens the menu to start fresh or compact. */
-export function renderContextButton(claude: OverviewState['claude']): void {
+export function ContextButton({ claude }: { readonly claude: OverviewState['claude'] }): ReactNode {
   const { context } = claude;
-  const button = $('context');
-  button.parentElement?.toggleAttribute('hidden', context === undefined);
-  if (context === undefined) { closeMenu('context'); return; }
-  const share = context.window ? Math.min(1, context.tokens / context.window) : undefined;
-  const bar = el('span', 'bar');
-  const fill = el('span');
-  fill.style.width = (share ?? 0) * 100 + '%';
-  bar.append(fill);
-  button.replaceChildren(...share === undefined ? [] : [bar], tokenCount(context.tokens) + ' tokens');
-  button.classList.toggle('large', share !== undefined && share >= largeContext);
-  button.setAttribute('aria-label', 'Claude\'s context: ' + context.tokens + ' tokens' + (context.window ? ' of ' + context.window : ''));
-  button.dataset.tip = 'Claude\'s context after its last run' + (context.window ? ', of ' + tokenCount(context.window) + ' tokens' : '') + '. Every run re-reads it';
+  const share = context?.window ? Math.min(1, context.tokens / context.window) : undefined;
+  return <span className="menu-anchor" hidden={context === undefined}>
+    <button id="context" className={'quiet small context-button' + (share !== undefined && share >= largeContext ? ' large' : '')} aria-haspopup="true" aria-expanded="false" onClick={openContextMenu}
+      {...context === undefined ? {} : {
+        'aria-label': 'Claude\'s context: ' + context.tokens + ' tokens' + (context.window ? ' of ' + context.window : ''),
+        'data-tip': 'Claude\'s context after its last run' + (context.window ? ', of ' + tokenCount(context.window) + ' tokens' : '') + '. Every run re-reads it',
+      }}>
+      {share === undefined ? null : <span className="bar"><span style={{ width: share * 100 + '%' }} /></span>}
+      {context === undefined ? null : tokenCount(context.tokens) + ' tokens'}
+    </button>
+  </span>;
 }
 
 export function openContextMenu(): void {
@@ -56,15 +59,19 @@ function contextEntries(): MenuEntry[] {
 }
 
 /** The Claude button where you connect a conversation yourself; the terminal button is for a PR's own Claude. */
-export function renderConnectButton(link: OverviewState['claude']['link']): void {
-  const connect = $('connect');
-  connect.parentElement?.toggleAttribute('hidden', link === undefined);
+export function ConnectButton({ link }: { readonly link: OverviewState['claude']['link'] }): ReactNode {
+  return <span className="menu-anchor" hidden={link === undefined}>
+    <button id="connect" className="range-button" aria-haspopup="true" aria-expanded="false" onClick={openConnectMenu}>
+      {link === undefined ? null : <><span className="range-text">{link.terminal ? 'Open in terminal' : link.delivering ? 'Switch conversation' : 'Connect Claude'}</span><Icon svg={icons.chevronDown} /></>}
+    </button>
+  </span>;
+}
+
+/** The menus that depend on Claude's connection follow its state: the context menu goes with the meter, the connect menu closes once connected. */
+export function followConnection(claude: OverviewState['claude']): void {
+  const { link } = claude;
+  if (claude.context === undefined) closeMenu('context');
   if (link === undefined) return;
-  const label = link.terminal ? 'Open in terminal' : link.delivering ? 'Switch conversation' : 'Connect Claude';
-  if (connect.dataset.label !== label) {
-    connect.dataset.label = label;
-    connect.replaceChildren(el('span', 'range-text', label), icon(icons.chevronDown));
-  }
   if (received.connectView === 'running' && link.delivering) {
     received.connectView = 'choices';
     closeMenu('connect');
@@ -134,25 +141,28 @@ function openResumeMenu(): void {
 
 /** The steps that connect a running Claude, which change as the extension prepares them. */
 const connectPanel = el('div', 'picker toolbar-menu connect-menu');
+const connectSteps = createRoot(connectPanel);
+
+function Command({ text, which }: { readonly text: string; readonly which: 'reload' | 'connect' }): ReactNode {
+  const [copied, setCopied] = useState(false);
+  return <div className="row connect-command">
+    <code className="gap">{text}</code>
+    <button className="small" onClick={() => { post({ action: 'copy-connect', command: which }); setCopied(true); }}>{copied ? 'Copied' : 'Copy'}</button>
+  </div>;
+}
+
+function ConnectSteps(): ReactNode {
+  return <div className="picker-list">{received.connectView === 'preparing' ? <div className="muted picker-note">Preparing Claude…</div> : <>
+    <p className="ask-text">In the Claude terminal, run:</p>
+    <Command text="/reload-plugins --force" which="reload" />
+    <Command text="/diffguide:connect" which="connect" />
+    <div className="muted picker-note">Waiting for connection…</div>
+  </>}</div>;
+}
 
 export function renderConnectMenu(): void {
   if (received.connectView === 'choices' || received.connectView === 'resume') { redrawMenus(); return; }
-  if (received.connectView === 'preparing') {
-    const list = el('div', 'picker-list');
-    list.append(el('div', 'muted picker-note', 'Preparing Claude…'));
-    connectPanel.replaceChildren(list);
-    return;
-  }
-  const command = (text: string, which: 'reload' | 'connect'): HTMLElement => {
-    const row = el('div', 'row connect-command');
-    const copy = button('Copy', () => { post({ action: 'copy-connect', command: which }); copy.textContent = 'Copied'; }, 'small');
-    row.append(el('code', 'gap', text), copy);
-    return row;
-  };
-  const list = el('div', 'picker-list');
-  list.append(el('p', 'ask-text', 'In the Claude terminal, run:'), command('/reload-plugins --force', 'reload'), command('/diffguide:connect', 'connect'),
-    el('div', 'muted picker-note', 'Waiting for connection…'));
-  connectPanel.replaceChildren(list);
+  flushSync(() => { connectSteps.render(<ConnectSteps />); });
 }
 
 /** Close the connect steps when preparing them failed. */

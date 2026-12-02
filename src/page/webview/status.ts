@@ -2,7 +2,8 @@
 import type { AgentProgress, AgentStep } from '../../core/agent.js';
 import type { ExtensionMessage, OverviewState, PageMessage } from '../protocol.js';
 import { icons } from '../icons.js';
-import { $, button, checkStates, detailsLoading, el, icon, labels, stateIcon } from './dom.js';
+import { $, button, checkStates, el, icon, labels, stateIcon } from './dom.js';
+import { notifyHeader } from './header/store.js';
 import { orbCanvas, stepMotion } from './orb.js';
 import { hostName, received, ui } from './state.js';
 import { post } from './transport.js';
@@ -81,12 +82,7 @@ export function status(key: ReviewerState | CheckState, name: string, url?: stri
 
 export function setBusy(value: boolean): void {
   ui.busy = value;
-  const loading = detailsLoading(received.current);
-  const submit = document.querySelector<HTMLButtonElement>('#submit-review');
-  if (submit) submit.disabled = value || loading;
-  const merge = received.current?.conversation?.merge;
-  const mergeLoading = merge === undefined && received.current?.conversationError === undefined;
-  $<HTMLButtonElement>('merge').disabled = value || loading || mergeLoading || received.current?.details?.mergeable === 'no' || (merge?.state === 'blocked' && !merge.canBypass && !merge.mergeQueue);
+  notifyHeader();
   for (const action of document.querySelectorAll<HTMLButtonElement>('[data-pr-action]')) action.disabled = value;
 }
 
