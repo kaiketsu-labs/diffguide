@@ -2,43 +2,46 @@
 import { icons } from '../../icons.js';
 import { removeWorktreeQuestion } from '../../removeWorktree.js';
 import { $, button, el, icon } from '../dom.js';
-import { askInMenu, closeToolbarMenu, menuRow, openToolbarMenu } from '../menus.js';
+import { closeMenu, type MenuEntry, openMenu, openPanel } from '../Menu.js';
+import { askInMenu } from '../menus.js';
 import { showCommits, showUnpushed } from '../range.js';
 import { hostIcon, hostName, received, ui } from '../state.js';
 import { changePullRequest, refreshPage } from '../status.js';
 import { post } from '../transport.js';
 
-function action(id: string, label: string, svg: string, pick: () => void): HTMLElement {
-  const row = menuRow([label], false, () => { closeToolbarMenu(); pick(); }, true, svg);
-  row.id = id;
-  return row;
+function action(id: string, label: string, svg: string, run: () => void): MenuEntry {
+  return { kind: 'action', id, label: [label], svg, run };
 }
 
 /** PR actions with labels, then Refresh; the connected conversation stays in Claude's menu. Local pages only have Refresh. */
 export function openPageMenu(): void {
+  openMenu({ trigger: 'page-menu-button', id: 'page-menu', entries: pageEntries });
+}
+
+function pageEntries(): MenuEntry[] {
   const state = received.current;
-  if (!state) return;
-  const rows: HTMLElement[] = [];
+  if (!state) return [];
+  const entries: MenuEntry[] = [];
   if (state.localMode !== true) {
-    rows.push(action('pr', `Open on ${hostName()}`, hostIcon(), () => post({ action: 'pr' })));
-    if (state.claude.link === undefined) rows.push(
-      action('remove-worktree', 'Remove worktree', icons.trash, () => askInMenu('page-menu-button', removeWorktreeQuestion(state.number, state.unpushed?.length ?? 0), 'Remove worktree', () => post({ action: 'remove-worktree' }))),
+    entries.push(action('pr', `Open on ${hostName()}`, hostIcon(), () => post({ action: 'pr' })));
+    if (state.claude.link === undefined) entries.push(
+      action('remove-worktree', 'Remove worktree', icons.trash, () => askInMenu('page-menu-button', removeWorktreeQuestion(state.number, state.unpushed?.length ?? 0), 'Remove worktree', () => post({ action: 'remove-worktree' }), true)),
       action('terminal', 'Open in terminal', icons.terminal, () => post({ action: 'terminal' })),
     );
-    rows.push(action('link-pr', 'Link a PR…', icons.link, openLinkForm), el('div', 'menu-divider'));
+    entries.push(action('link-pr', 'Link a PR…', icons.link, openLinkForm), { kind: 'divider' });
     const { details } = state;
     if (details?.canEdit === true && details.open) {
       const number = state.number === undefined ? 'this PR' : '#' + state.number;
-      if (!details.draft) rows.push(action('draft', 'Convert to draft', icons.draftPullRequest, () => changePullRequest({ action: 'draft', draft: true })));
-      rows.push(action('close-pr', 'Close pull request', icons.closePullRequest, () => askInMenu('page-menu-button', 'Close ' + number + ' without merging? You can reopen it later.', 'Close pull request', () => changePullRequest({ action: 'close' }))), el('div', 'menu-divider'));
+      if (!details.draft) entries.push(action('draft', 'Convert to draft', icons.draftPullRequest, () => changePullRequest({ action: 'draft', draft: true })));
+      entries.push(action('close-pr', 'Close pull request', icons.closePullRequest, () => askInMenu('page-menu-button', 'Close ' + number + ' without merging? You can reopen it later.', 'Close pull request', () => changePullRequest({ action: 'close' }), true)), { kind: 'divider' });
     }
   }
-  rows.push(action('refresh', 'Refresh', icons.refresh, refreshPage));
-  openToolbarMenu('page-menu-button', rows);
-  if (ui.toolbarMenu) ui.toolbarMenu.node.id = 'page-menu';
+  entries.push(action('refresh', 'Refresh', icons.refresh, refreshPage));
+  return entries;
 }
 
 function openLinkForm(): void {
+  const close = (): void => { closeMenu('page-menu-button'); };
   const form = el('div', 'link-form');
   const input = el('input');
   input.type = 'text';
@@ -47,27 +50,23 @@ function openLinkForm(): void {
   const submit = (): void => { if (input.value.trim()) post({ action: 'link', link: input.value.trim() }); };
   input.addEventListener('keydown', (event) => {
     if (event.key === 'Enter') { event.preventDefault(); submit(); }
-    else if (event.key === 'Escape') closeToolbarMenu();
   });
-  form.append(input, button('Cancel', closeToolbarMenu, 'quiet'), button('Link', submit, 'primary'));
-  openToolbarMenu('page-menu-button', [el('b', '', 'Link a PR'), form]);
-  if (ui.toolbarMenu) ui.toolbarMenu.node.id = 'page-menu';
-  input.focus();
+  form.append(input, button('Cancel', close, 'quiet'), button('Link', submit, 'primary'));
+  const node = el('div', 'picker toolbar-menu');
+  node.id = 'page-menu';
+  const list = el('div', 'picker-list');
+  list.append(el('b', '', 'Link a PR'), form);
+  node.append(list);
+  openPanel({ trigger: 'page-menu-button', node, focus: input }, true);
 }
 
 /** The commits GitHub does not have yet, each opening its own changes, and all of them together. */
 export function openUnpushedMenu(): void {
-  const commits = received.current?.unpushed ?? [];
-  openToolbarMenu('push-menu', [
+  openMenu({ trigger: 'push-menu', id: 'unpushed-menu', entries: () => [
     action('show-unpushed', 'Show changes', icons.show, showUnpushed),
-    el('div', 'menu-divider'),
-    ...commits.map((commit) => {
-      const row = menuRow([commit.subject, el('span', 'muted', commit.oid.slice(0, 7))], false, () => { closeToolbarMenu(); showCommits(commit.oid, commit.oid); }, true, icons.commit);
-      row.title = commit.subject;
-      return row;
-    }),
-  ]);
-  if (ui.toolbarMenu) ui.toolbarMenu.node.id = 'unpushed-menu';
+    { kind: 'divider' },
+    ...(received.current?.unpushed ?? []).map((commit): MenuEntry => ({ kind: 'action', label: [commit.subject, el('span', 'muted', commit.oid.slice(0, 7))], svg: icons.commit, title: commit.subject, run: () => showCommits(commit.oid, commit.oid) })),
+  ] });
 }
 
 /** Push, with its menu of the unpushed commits, beside Claude's chip while the branch has any; only editors can push, so others get the menu alone. */

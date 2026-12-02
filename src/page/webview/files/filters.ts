@@ -2,9 +2,9 @@
 import type { FileDiff } from '../../../core/unifiedDiff.js';
 import { icons } from '../../icons.js';
 import type { DiffSide } from '../../protocol.js';
-import { $, button, el, setTip } from '../dom.js';
+import { $, el, icon, setTip } from '../dom.js';
 import { guideState } from '../guide/model.js';
-import { closeToolbarMenu, menuRow, openToolbarMenu } from '../menus.js';
+import { closeMenu, type MenuEntry, openMenu } from '../Menu.js';
 import { requestFiles } from '../range.js';
 import { collapsed, guided, hiddenTypes, prefs, received, save } from '../state.js';
 import { renderNavThreads } from '../threads/list.js';
@@ -65,17 +65,19 @@ export function showListToggle(): void {
 }
 
 export function openFilterMenu(): void {
+  openMenu({ trigger: 'filter-menu', entries: filterEntries });
+}
+
+function filterEntries(): MenuEntry[] {
   const types = [...new Set((received.files ?? []).map((file) => fileType(file.path)))].sort();
-  const rows = types.map((type) => menuRow([type, el('span', 'muted', String((received.files ?? []).filter((file) => fileType(file.path) === type).length))], !hiddenTypes.has(type),
-    (on) => { if (on) hiddenTypes.delete(type); else hiddenTypes.add(type); applyFilters(); }));
-  rows.push(menuRow(['Hide viewed files'], prefs.hideViewed, (on) => { prefs.hideViewed = on; applyFilters(); }));
   const archived = (received.current?.threads ?? []).filter(isArchived).length;
-  rows.push(menuRow(['Show archived threads', el('span', 'muted', String(archived))], prefs.showArchived, (on) => { prefs.showArchived = on; save(); renderFiles(); renderNavThreads(); }));
-  const reset = button('Clear filters', () => { clearFilters(); closeToolbarMenu(); }, 'small');
-  reset.disabled = !filtersOn();
-  const foot = el('div', 'menu-foot');
-  foot.append(reset);
-  openToolbarMenu('filter-menu', [...rows, foot]);
+  return [
+    ...types.map((type): MenuEntry => ({ kind: 'check', label: [type, el('span', 'muted', String((received.files ?? []).filter((file) => fileType(file.path) === type).length))], checked: !hiddenTypes.has(type),
+      change: (on) => { if (on) hiddenTypes.delete(type); else hiddenTypes.add(type); applyFilters(); } })),
+    { kind: 'check', label: ['Hide viewed files'], checked: prefs.hideViewed, change: (on) => { prefs.hideViewed = on; applyFilters(); } },
+    { kind: 'check', label: ['Show archived threads', el('span', 'muted', String(archived))], checked: prefs.showArchived, change: (on) => { prefs.showArchived = on; save(); renderFiles(); renderNavThreads(); } },
+    { kind: 'button', label: [icon(icons.close), 'Clear filters'], className: 'small', wrap: 'menu-foot', disabled: !filtersOn(), run: clearFilters },
+  ];
 }
 
 /** Whether every file, or every guide step, is collapsed, so the fold button expands them. */
@@ -103,43 +105,36 @@ function foldAll(): void {
 }
 
 /** The Unified and Split choice, a segmented row; it keeps the menu open and redraws the diffs. */
-function layoutRow(): HTMLElement {
-  const row = el('div', 'seg layout-seg');
-  row.setAttribute('role', 'group');
-  row.setAttribute('aria-label', 'Diff layout');
-  const choices = (['unified', 'split'] as const).map((name) => {
-    const choice = button(name === 'unified' ? 'Unified' : 'Split', () => {
-      prefs.layout = name;
-      save();
-      for (const other of choices) other.setAttribute('aria-pressed', String(other === choice));
-      renderFiles();
-    });
-    choice.setAttribute('aria-pressed', String(prefs.layout === name));
-    return choice;
-  });
-  row.append(...choices);
-  return row;
+function layoutRow(): MenuEntry {
+  return { kind: 'segments', label: 'Diff layout', className: 'seg layout-seg', choices: (['unified', 'split'] as const).map((name) => ({
+    label: name === 'unified' ? 'Unified' : 'Split', checked: prefs.layout === name, pick: () => { prefs.layout = name; save(); renderFiles(); },
+  })) };
 }
 
 /** Display settings you set once: layout, whitespace, folders and where comments show. */
 export function openViewMenu(): void {
   drawPendingDiffs();
+  openMenu({ trigger: 'view-menu', entries: viewEntries });
+}
+
+function viewEntries(): MenuEntry[] {
   const commentsOpen = document.querySelector('details.thread[open]') !== null;
   const notes = (received.current?.threads ?? []).filter((thread) => thread.origin === 'analysis' && (prefs.showArchived || !isArchived(thread))).length;
-  const rows = [
+  const check = (label: (Node | string)[], checked: boolean, svg: string, change: (on: boolean) => void, close = false): MenuEntry => ({ kind: 'check', label, checked, svg, change, close });
+  return [
     layoutRow(),
-    ...!guided() ? [menuRow(['Hide whitespace changes'], prefs.whitespace, (on) => { closeToolbarMenu(); requestFiles(received.diffRange, on); }, false, icons.whitespace)] : [],
-    ...!guided() ? [menuRow(['Group files by folder'], prefs.folders, (on) => { prefs.folders = on; save(); renderFiles(); }, false, icons.tree)] : [],
-    ...!guided() ? [menuRow(['All files', el('span', 'muted', 'Show unchanged files too')], prefs.allFiles, (on) => { prefs.allFiles = on; save(); renderFiles(); }, false, icons.file)] : [],
-    ...!guided() ? [menuRow(['Show guide comments', el('span', 'muted', String(notes))], prefs.guideInFiles, (on) => { prefs.guideInFiles = on; save(); renderFiles(); renderNavThreads(); }, false, icons.agentGuide)] : [],
-    ...!chaptersShown() ? [menuRow(['File list'], !prefs.listHidden, (on) => { prefs.listHidden = !on; save(); showListToggle(); }, false, icons.fileList)] : [],
-    menuRow([guided() ? 'Collapse all steps' : 'Collapse all files'], allFolded(), foldAll, false, icons.collapseAll),
-    menuRow(['Collapse all comments'], !commentsOpen, (on) => { for (const thread of allThreads()) threadOpen.set(thread.id, !on); renderFiles(); }, false, icons.comment),
+    ...!guided() ? [check(['Hide whitespace changes'], prefs.whitespace, icons.whitespace, (on) => { requestFiles(received.diffRange, on); }, true)] : [],
+    ...!guided() ? [check(['Group files by folder'], prefs.folders, icons.tree, (on) => { prefs.folders = on; save(); renderFiles(); })] : [],
+    ...!guided() ? [check(['All files', el('span', 'muted', 'Show unchanged files too')], prefs.allFiles, icons.file, (on) => { prefs.allFiles = on; save(); renderFiles(); })] : [],
+    ...!guided() ? [check(['Show guide comments', el('span', 'muted', String(notes))], prefs.guideInFiles, icons.agentGuide, (on) => { prefs.guideInFiles = on; save(); renderFiles(); renderNavThreads(); })] : [],
+    ...!chaptersShown() ? [check(['File list'], !prefs.listHidden, icons.fileList, (on) => { prefs.listHidden = !on; save(); showListToggle(); })] : [],
+    check([guided() ? 'Collapse all steps' : 'Collapse all files'], allFolded(), icons.collapseAll, foldAll),
+    check(['Collapse all comments'], !commentsOpen, icons.comment, (on) => { for (const thread of allThreads()) threadOpen.set(thread.id, !on); renderFiles(); }),
   ];
-  openToolbarMenu('view-menu', rows);
 }
 
 function clearFilters(): void {
+  closeMenu('filter-menu');
   prefs.fileFilter = '';
   $<HTMLInputElement>('file-filter').value = '';
   hiddenTypes.clear();

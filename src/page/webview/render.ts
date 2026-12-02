@@ -15,7 +15,7 @@ import { renderMergeHead } from './header/merge.js';
 import { branchRef, copyRef, mergeStatus, openedLine, pullRequestChip, pullRequestFacts, renderLinked, renderState, showHeadStatus } from './header/pullRequest.js';
 import { baseRef, renderReviewers } from './header/reviewers.js';
 import { renderSync } from './header/sync.js';
-import { closeToolbarMenu } from './menus.js';
+import { closeMenu, isMenuOpen } from './Menu.js';
 import { renderRangeControls, requestFiles, sameRange } from './range.js';
 import { showReview } from './review/review.js';
 import { collapsed, guided, hostIcon, hostName, prefs, received, save, ui } from './state.js';
@@ -68,8 +68,8 @@ function placeholderRow(width: number): HTMLElement {
 
 export function render(state: OverviewState): void {
   noteWorking(received.current, state);
-  if (ui.toolbarMenu?.anchor === 'push-menu' && (received.current?.details?.canEdit !== state.details?.canEdit || received.current?.unpushed?.length !== state.unpushed?.length)) closeToolbarMenu();
-  if (ui.toolbarMenu?.anchor === 'page-menu-button' && (received.current?.claude.link === undefined) !== (state.claude.link === undefined)) closeToolbarMenu();
+  if (isMenuOpen('push-menu') && (received.current?.details?.canEdit !== state.details?.canEdit || received.current?.unpushed?.length !== state.unpushed?.length)) closeMenu('push-menu');
+  if (isMenuOpen('page-menu-button') && (received.current?.claude.link === undefined) !== (state.claude.link === undefined)) closeMenu('page-menu-button');
   received.current = state;
   setPublishIcon(hostIcon());
   queueMicrotask(renderAnswers);
@@ -81,7 +81,7 @@ export function render(state: OverviewState): void {
   const byline = JSON.stringify([state.headBranch, state.baseBranch, canChangeBase, state.branchPullRequest]);
   if ($('byline').dataset.stamp !== byline) {
     $('byline').dataset.stamp = byline;
-    if (ui.toolbarMenu?.anchor === 'change-base') closeToolbarMenu();
+    closeMenu('change-base');
     if (state.localMode && !state.headBranch) $('byline').replaceChildren('Files in this folder, outside Git');
     else if (state.localMode) $('byline').replaceChildren('on ', branchRef(state.headBranch), ...state.branchPullRequest ? [pullRequestChip(state.branchPullRequest)] : []);
     else $('byline').replaceChildren(branchRef(state.headBranch), el('span', 'to', '→'), canChangeBase ? baseRef(branchRef(state.baseBranch)) : branchRef(state.baseBranch));
@@ -138,11 +138,11 @@ export function render(state: OverviewState): void {
   $('awaiting-note').textContent = awaiting + (awaiting === 1 ? ' workflow waits' : ' workflows wait') + ' for approval to run.';
   const descriptionReactions = $('description-reactions');
   const description = state.conversation?.description;
-  const drawReactions = (): void => {
-    descriptionReactions.replaceChildren(...description ? [reactionsRow(description.id, description.reactions, description.canReact)] : []);
-    $('description-react').replaceChildren(...description?.canReact ? [addReactionButton(description.id, drawReactions)] : []);
-  };
-  drawReactions();
+  descriptionReactions.replaceChildren(...description ? [reactionsRow(description.id, description.reactions, description.canReact)] : []);
+  // Kept while the description stays, so the reactions it opened stay under it.
+  const react = $('description-react');
+  if (!description?.canReact) react.replaceChildren();
+  else if (react.firstElementChild?.id !== 'react-' + description.id) react.replaceChildren(addReactionButton(description.id, () => received.current?.conversation?.description?.reactions ?? []));
   renderConversation(state);
   renderRangeControls();
   renderBatch();
@@ -178,7 +178,7 @@ export function render(state: OverviewState): void {
   }
   renderClaude(state);
   const unpushed = state.unpushed?.length ?? 0;
-  if (!unpushed && ui.toolbarMenu?.anchor === 'push-menu') closeToolbarMenu();
+  if (!unpushed) closeMenu('push-menu');
   renderPush();
   renderNavThreads();
   renderLinked(state);
@@ -224,7 +224,7 @@ let shownLocalPaths = '';
 export function setView(next: View, order: Order = prefs.order): void {
   prefs.view = next;
   prefs.order = order;
-  closeToolbarMenu();
+  closeMenu();
   if (guided() && (received.diffRange.kind !== 'all' || prefs.whitespace)) requestFiles({ kind: 'all' }, false);
   save();
   renderFiles();
