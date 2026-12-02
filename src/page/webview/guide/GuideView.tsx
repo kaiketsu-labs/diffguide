@@ -1,5 +1,5 @@
 /** The Guide tab, drawn by React into `#files`: a summary, then each severity group's chapters with the note beside the diff. Diff tables are `DiffTable`, as in the Files tab. */
-import { Fragment, type ReactNode, memo, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { Fragment, type ReactNode, memo, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
 import { type Analysis, type GuideGroup, type GuideStep, noteSegments, type StepSpan } from '../../../core/prAnalysis.js';
 import { rangeReadIds } from '../../../core/readLines.js';
@@ -277,8 +277,13 @@ function FoldedLines({ id, count, children }: { readonly id: string; readonly co
     node?.addEventListener('beforematch', reveal);
     return () => { node?.removeEventListener('beforematch', reveal); };
   }, [id]);
+  // React 19 only knows hidden as a boolean, which would hide the lines from find-in-page.
+  useLayoutEffect(() => {
+    if (open) body.current?.removeAttribute('hidden');
+    else body.current?.setAttribute('hidden', 'until-found');
+  }, [open]);
   return <div className="folded-lines">
     {open ? null : <IconButton className="fold-lines" svg={icons.unfold} label={count + (count === 1 ? ' unchanged line' : ' unchanged lines')} onClick={() => { unfolded.add(id); setOpen(true); }} />}
-    <div ref={body} className="folded-body" hidden={open ? undefined : 'until-found' as unknown as boolean}>{children}</div>
+    <div ref={body} className="folded-body">{children}</div>
   </div>;
 }
