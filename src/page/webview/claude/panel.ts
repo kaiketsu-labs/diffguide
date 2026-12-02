@@ -1,23 +1,22 @@
 /** Claude's chip in the header and its menu: state, live steps, review and new answers. */
 import type { OverviewState } from '../../protocol.js';
-import { $, el, popIn, popOut } from '../dom.js';
+import { $, el } from '../dom.js';
 import { renderConnectButton, renderContextButton } from '../header/connect.js';
+import { keptPanel } from '../Menu.js';
 import { reviewStatus } from '../review/review.js';
 import { ui } from '../state.js';
 import { elapsed, runMotion, stepLog } from '../status.js';
 
+/** Claude's menu under its chip; it stays in the page so the page can fill it while closed. */
+let showClaudeMenu: ((open?: boolean) => void) | undefined;
+
 export function toggleClaudeMenu(): void {
-  const menu = $('claude-menu');
-  if (!menu.hidden) { closeClaudeMenu(); return; }
-  menu.hidden = false;
-  popIn(menu, $('claude-chip'));
-  $('claude-chip').setAttribute('aria-expanded', 'true');
+  showClaudeMenu ??= keptPanel({ trigger: 'claude-chip', node: $('claude-menu'), focus: false });
+  showClaudeMenu();
 }
 
 export function closeClaudeMenu(): void {
-  const menu = $('claude-menu');
-  popOut(menu, () => { menu.hidden = true; });
-  $('claude-chip').setAttribute('aria-expanded', 'false');
+  showClaudeMenu?.(false);
 }
 
 /** The extension's status text without its leading "Claude", which the chip and the menu already name: "Claude idle" reads "Idle". */

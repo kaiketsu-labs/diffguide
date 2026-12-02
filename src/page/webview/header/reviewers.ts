@@ -3,7 +3,8 @@ import { icons } from '../../icons.js';
 import type { OverviewState } from '../../protocol.js';
 import { isWriter, toolButton } from '../conversation/comment.js';
 import { $, button, detailsLoading, el, placeholders } from '../dom.js';
-import { askInMenu, menuRow, openToolbarMenu } from '../menus.js';
+import { isMenuOpen, openSearchMenu, redrawMenus } from '../Menu.js';
+import { askInMenu } from '../menus.js';
 import { received, ui } from '../state.js';
 import { changePullRequest, status } from '../status.js';
 import { textarea } from '../threads/composer.js';
@@ -83,30 +84,23 @@ function dismissForm(form: { readonly login: string; text: string }): HTMLElemen
   return item;
 }
 
-/** The base branch menu: a filter over the branches the PR could merge into; GitHub's list arrives after it opens. */
+/** The base branch menu: a filter over the branches the PR could merge into; GitHub's list arrives after it opens. Picking one asks first. */
 function openBaseMenu(): void {
   if (ui.busy) return;
-  const search = el('input');
-  search.type = 'text';
-  search.placeholder = 'Filter branches';
-  search.setAttribute('aria-label', 'Filter branches');
-  search.addEventListener('input', () => renderBaseMenu());
-  openToolbarMenu('change-base', [search, el('div', 'muted picker-note', 'Loading…')], 'base-menu');
-  if (ui.toolbarMenu?.anchor !== 'change-base') return;
-  search.focus();
-  ui.baseBranches = undefined;
-  post({ action: 'branches' });
+  if (!isMenuOpen('change-base')) ui.baseBranches = undefined;
+  openSearchMenu({
+    trigger: 'change-base', align: 'start', className: 'toolbar-menu base-menu', placeholder: 'Filter branches',
+    items: (query) => {
+      const typed = query.trim().toLowerCase();
+      const names = typeof ui.baseBranches === 'string' || ui.baseBranches === undefined ? [] : ui.baseBranches.filter((name) => name.toLowerCase().includes(typed));
+      return names.slice(0, 200).map((name) => ({ key: name, label: [name] }));
+    },
+    note: (query, shown) => typeof ui.baseBranches === 'string' ? 'Could not load branches: ' + ui.baseBranches : ui.baseBranches === undefined ? 'Loading…' : shown ? '' : query.trim() ? 'No matches.' : 'No other branches.',
+    pick: (name) => { askInMenu('change-base', 'Change the base branch to ' + name + '? The diff and checks follow.', 'Change base', () => changePullRequest({ action: 'change-base', branch: name }), true, 'start'); },
+  });
+  if (isMenuOpen('change-base')) post({ action: 'branches' });
 }
 
 export function renderBaseMenu(): void {
-  const list = ui.toolbarMenu?.anchor === 'change-base' ? ui.toolbarMenu.node.querySelector('.picker-list') : null;
-  const search = list?.querySelector('input');
-  if (!list || !search) return;
-  const query = search.value.trim().toLowerCase();
-  const names = typeof ui.baseBranches === 'string' || ui.baseBranches === undefined ? [] : ui.baseBranches.filter((name) => name.toLowerCase().includes(query));
-  const rows = names.slice(0, 200).map((name) => menuRow([name], false, (on) => {
-    if (on) askInMenu('change-base', 'Change the base branch to ' + name + '? The diff and checks follow.', 'Change base', () => changePullRequest({ action: 'change-base', branch: name }));
-  }, true));
-  const note = typeof ui.baseBranches === 'string' ? 'Could not load branches: ' + ui.baseBranches : ui.baseBranches === undefined ? 'Loading…' : names.length ? '' : query ? 'No matches.' : 'No other branches.';
-  list.replaceChildren(search, ...rows, ...note ? [el('div', 'muted picker-note', note)] : []);
+  redrawMenus();
 }

@@ -1,7 +1,8 @@
 /** The Finish review form: a dropdown under Finish review with its own submit button that names the verdict. */
 import type { ReviewEvent } from '../../../core/forge.js';
 import { icons } from '../../icons.js';
-import { $, button, detailsLoading, el, icon, popIn, popOut } from '../dom.js';
+import { $, button, detailsLoading, el, icon } from '../dom.js';
+import { keptPanel } from '../Menu.js';
 import { received, ui } from '../state.js';
 import { changePullRequest, setBusy } from '../status.js';
 import { post } from '../transport.js';
@@ -12,7 +13,8 @@ const confirmLabels: Record<ReviewEvent, string> = { comment: 'Submit comment', 
 let verdict: ReviewEvent = 'comment';
 let discarding = false;
 
-const isOpen = (): boolean => !$('review-box').hidden;
+/** The form under Finish review; it stays in the page so the page can fill it while closed. */
+let showForm: ((open?: boolean) => void) | undefined;
 
 /** Comments in your pending review, or undefined without one. */
 export function pendingCount(): number | undefined {
@@ -22,7 +24,7 @@ export function pendingCount(): number | undefined {
 }
 
 export function toggleReviewForm(): void {
-  if (isOpen()) closeReviewForm();
+  if ($('finish-review').getAttribute('aria-expanded') === 'true') closeReviewForm();
   else openReviewForm();
 }
 
@@ -35,20 +37,18 @@ function submitReview(): void {
 function openReviewForm(): void {
   verdict = 'comment';
   discarding = false;
-  $('review-box').hidden = false;
-  $('finish-review').setAttribute('aria-expanded', 'true');
   showReviewForm();
-  popIn($('review-box'), $('finish-review'));
-  $<HTMLTextAreaElement>('review').focus();
+  showForm ??= keptPanel({ trigger: 'finish-review', node: $('review-box'), focus: $('review'), onClose: formClosed });
+  showForm(true);
 }
 
 /** Close the form; the typed summary stays for next time. */
 export function closeReviewForm(): void {
-  if (!isOpen()) return;
+  showForm?.(false);
+}
+
+function formClosed(): void {
   discarding = false;
-  const box = $('review-box');
-  popOut(box, () => { box.hidden = true; });
-  $('finish-review').setAttribute('aria-expanded', 'false');
   showReviewForm();
 }
 

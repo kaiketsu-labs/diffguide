@@ -699,9 +699,9 @@ export const scenes: Readonly<Record<string, Scene>> = {
   'files-tab-760': filesTabScene(760, treeChecks(760), [...headChecks(760), ...citedChecks(760), ...threadChecks(760)]),
   // Sidebar toggle and collapse-all moved into the View menu.
   'files-tab-view-menu': filesTabScene(1280, [
-    { click: '#view-menu', expect: '.toolbar-menu .picker-list > .layout-seg:first-child' }, { expect: '.toolbar-menu .layout-seg button[aria-pressed=true]', text: 'Unified' }, { expect: '.toolbar-menu .layout-seg button', count: 2 }, { tallest: ['.toolbar-menu .layout-seg', 32] }, { inside: ['#diff-controls .toolbar-menu', 'body'] }, { onScreen: '#diff-controls .toolbar-menu' }, { below: ['#diff-controls .toolbar-menu', '#tabs-row'] },
-    { click: '.toolbar-menu .layout-seg button:text-is("Split")', expect: '.toolbar-menu .layout-seg button[aria-pressed=true]', text: 'Split' }, { expect: '.toolbar-menu' }, { click: '.toolbar-menu .layout-seg button:text-is("Unified")', expect: '.toolbar-menu .layout-seg button[aria-pressed=true]', text: 'Unified' },
-    { expect: '.toolbar-menu .picker-row:has-text("File list")' }, { expect: '.toolbar-menu .picker-row:has-text("Collapse all files")' }, { expect: '.toolbar-menu .picker-row:has-text("Collapse all comments")' }, { inside: ['.toolbar-menu', 'body'] }, { after: ['.toolbar-menu .picker-row:has(input:checked) .check', '.toolbar-menu .picker-row:has(input:checked) .text'] },
+    { click: '#view-menu', expect: '.toolbar-menu .picker-list > .layout-seg:first-child' }, { expect: '.toolbar-menu .layout-seg button[aria-checked=true]', text: 'Unified' }, { expect: '.toolbar-menu .layout-seg button', count: 2 }, { tallest: ['.toolbar-menu .layout-seg', 32] }, { inside: ['#diff-controls .toolbar-menu', 'body'] }, { onScreen: '#diff-controls .toolbar-menu' }, { below: ['#diff-controls .toolbar-menu', '#tabs-row'] },
+    { click: '.toolbar-menu .layout-seg button:text-is("Split")', expect: '.toolbar-menu .layout-seg button[aria-checked=true]', text: 'Split' }, { expect: '.toolbar-menu' }, { click: '.toolbar-menu .layout-seg button:text-is("Unified")', expect: '.toolbar-menu .layout-seg button[aria-checked=true]', text: 'Unified' },
+    { expect: '.toolbar-menu .picker-row:has-text("File list")' }, { expect: '.toolbar-menu .picker-row:has-text("Collapse all files")' }, { expect: '.toolbar-menu .picker-row:has-text("Collapse all comments")' }, { inside: ['.toolbar-menu', 'body'] }, { after: ['.toolbar-menu .picker-row[aria-checked=true] .check', '.toolbar-menu .picker-row[aria-checked=true] .text'] },
     { after: ['#tab-files', '#tab-conversation'] }, { after: ['#tab-guide', '#tab-files'] }, { css: ['#reviewed', '', 'font-variant-numeric', 'tabular-nums'] }, { css: ['#tab-files', '', 'font-weight', '500'] }, { css: ['#files-count', '', 'background-color', 'rgba(0, 0, 0, 0)'] }, { shot: 'files-tab-view-menu.png' },
     { click: '.toolbar-menu .picker-row:has-text("Collapse all files")', expect: '.file.collapsed', count: 7 }, { click: '.toolbar-menu .picker-row:has-text("Collapse all files")', absent: '.file.collapsed' },
     { click: '.toolbar-menu .picker-row:has-text("File list")', expect: '#files-layout.list-hidden' }, { absent: '#nav-col:visible' }, { absent: '#nav-toggle.filtered' },
@@ -709,12 +709,12 @@ export const scenes: Readonly<Record<string, Scene>> = {
   'files-tab-view-menu-760': filesTabScene(760, [
     { click: '#view-menu', expect: '.toolbar-menu .picker-list > .layout-seg:first-child' }, { inside: ['#diff-controls .toolbar-menu', 'body'] }, { onScreen: '#diff-controls .toolbar-menu' }, { below: ['#diff-controls .toolbar-menu', '#tabs-row'] }, { noScroll: true }, { shot: 'files-tab-view-menu-760.png' },
   ]),
-  // Keyboard and screen reader contract of a toolbar menu: dialog role, expanded state, arrows between rows, Escape back to the button.
+  // Keyboard and screen reader contract of a toolbar menu: menu role, expanded state, arrows between rows, Escape back to the button.
   'files-tab-view-menu-keyboard': filesTabScene(1280, [
-    { click: '#view-menu', expect: '#view-menu[aria-expanded=true]' }, { expect: '#diff-controls .toolbar-menu[role=dialog]' },
-    { focus: '.toolbar-menu .picker-row:has-text("Hide whitespace changes") input' },
-    { press: 'ArrowDown', expect: '.toolbar-menu .picker-row:has-text("Group files by folder") input:focus' },
-    { press: 'ArrowUp', expect: '.toolbar-menu .picker-row:has-text("Hide whitespace changes") input:focus' },
+    { click: '#view-menu', expect: '#view-menu[aria-expanded=true]' }, { expect: '#diff-controls .toolbar-menu[role=menu]' },
+    { focus: '.toolbar-menu [role=menuitemcheckbox]:has-text("Hide whitespace changes")' },
+    { press: 'ArrowDown', expect: '.toolbar-menu [role=menuitemcheckbox]:has-text("Group files by folder"):focus' },
+    { press: 'ArrowUp', expect: '.toolbar-menu [role=menuitemcheckbox]:has-text("Hide whitespace changes"):focus' },
     { press: 'Escape', absent: '#diff-controls .toolbar-menu' }, { expect: '#view-menu:focus' }, { expect: '#view-menu[aria-expanded=false]' },
   ]),
   // A range other than all changes names itself on the button, or on its icon's tip when the row is tight.
@@ -830,12 +830,12 @@ export const scenes: Readonly<Record<string, Scene>> = {
   'overview-pick-labels': scene(pullRequest, [
     { click: '#pick-labels', expect: '#details-box .picker input[placeholder="Filter labels"]' },
   ], { saved: { view: 'overview' } }),
-  // Keyboard and screen reader contract of the picker: dialog role, expanded state, arrows into and between rows, Escape back to the button.
+  // Keyboard and screen reader contract of the picker: combobox role, expanded state, focus kept in the search while arrows mark rows, Escape back to the button.
   'overview-pick-keyboard': scene({ ...pullRequest, details: { ...pullRequest.details!, labels: [{ name: 'bug', color: 'd73a4a' }, { name: 'enhancement', color: 'a2eeef' }] } }, [
-    { click: '#pick-labels', expect: '#pick-labels[aria-expanded=true]' }, { expect: '#details-box .picker[role=dialog]' }, { expect: '.picker input[type=text]:focus' },
-    { press: 'ArrowDown', expect: '.picker .picker-row:nth-child(1) input:focus' },
-    { press: 'ArrowDown', expect: '.picker .picker-row:nth-child(2) input:focus' },
-    { press: 'ArrowUp', expect: '.picker .picker-row:nth-child(1) input:focus' },
+    { click: '#pick-labels', expect: '#pick-labels[aria-expanded=true]' }, { expect: '#details-box .picker input[role=combobox]:focus' },
+    { press: 'ArrowDown', expect: '.picker .picker-row:nth-child(1)[data-highlighted]' }, { expect: '.picker input[role=combobox]:focus' }, { expect: '.picker input[aria-activedescendant]' },
+    { press: 'ArrowDown', expect: '.picker .picker-row:nth-child(2)[data-highlighted]' }, { absent: '.picker .picker-row:nth-child(1)[data-highlighted]' },
+    { press: 'ArrowUp', expect: '.picker .picker-row:nth-child(1)[data-highlighted]' },
     { press: 'Escape', absent: '#details-box .picker' }, { expect: '#pick-labels:focus' }, { expect: '#pick-labels[aria-expanded=false]' },
   ], { saved: { view: 'overview' } }),
   'overview-pick-milestone': scene(pullRequest, [

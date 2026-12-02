@@ -3,8 +3,8 @@ import type { ChangeRequestConversation, ChangeRequestDetails, MergeMethod } fro
 import type { OverviewState } from '../../protocol.js';
 import { isWriter } from '../conversation/comment.js';
 import { icons } from '../../icons.js';
-import { $, el, icon, popIn, popOut, setLabel, stateIcon, type StateShape } from '../dom.js';
-import { closeToolbarMenu, menuRow, openToolbarMenu } from '../menus.js';
+import { $, el, icon, setLabel, stateIcon, type StateShape } from '../dom.js';
+import { keptPanel, openMenu } from '../Menu.js';
 import { commitsOf } from '../range.js';
 import { hostName, received, ui } from '../state.js';
 import { changePullRequest } from '../status.js';
@@ -42,24 +42,20 @@ export function fadeChecks(): void {
   list.classList.toggle('more', list.scrollTop + list.clientHeight < list.scrollHeight - 1);
 }
 
+/** The merge menu under the status button; it stays in the page so the page can fill it while closed. */
+let showMergeMenu: ((open?: boolean) => void) | undefined;
+
 /** Show or hide the merge menu; the header's Merge button opens it with the commit fields already out. */
 export function toggleMergeMenu(startMerge = false): void {
-  const menu = $('merge-menu');
-  if (!menu.hidden) { closeMergeMenu(); return; }
-  menu.hidden = false;
-  popIn(menu, $('status-button'));
-  $('status-button').setAttribute('aria-expanded', 'true');
+  showMergeMenu ??= keptPanel({ trigger: 'status-button', node: $('merge-menu'), others: [$('merge-head')], focus: false, onClose: closeMergeForm });
+  showMergeMenu();
+  if ($('status-button').getAttribute('aria-expanded') !== 'true') return;
   fadeChecks();
   if (startMerge) openMergeForm(false);
-  else $('status-button').focus();
 }
 
 export function closeMergeMenu(): void {
-  const menu = $('merge-menu');
-  if (menu.hidden) return;
-  popOut(menu, () => { menu.hidden = true; });
-  $('status-button').setAttribute('aria-expanded', 'false');
-  closeMergeForm();
+  showMergeMenu?.(false);
 }
 
 /** Default merge commit wording, as the repository's settings tell GitHub to fill it in. */
@@ -129,14 +125,13 @@ export function clickMerge(auto: boolean): void {
 }
 
 export function openMethodMenu(): void {
-  const methods = received.current?.details?.mergeMethods ?? [];
-  openToolbarMenu('method', methods.map((method) => menuRow([methodLabels[method]], method === ui.mergeMethod, (on) => {
-    if (!on) return;
-    ui.mergeMethod = method;
-    closeToolbarMenu();
-    if (mergeForm) openMergeForm(mergeForm.auto);
-    else drawMergeButtons();
-  }, true)), 'method-menu');
+  openMenu({ trigger: 'method', align: 'start', className: 'method-menu', entries: () => (received.current?.details?.mergeMethods ?? []).map((method) => ({
+    kind: 'radio', label: [methodLabels[method]], checked: method === ui.mergeMethod, pick: () => {
+      ui.mergeMethod = method;
+      if (mergeForm) openMergeForm(mergeForm.auto);
+      else drawMergeButtons();
+    },
+  })) });
 }
 
 /** The ways the code host can update the branch; the button runs the only one directly. */
@@ -150,13 +145,13 @@ export function drawUpdateButton(): void {
 }
 
 export function openUpdateMenu(): void {
-  const update = (method: 'merge' | 'rebase'): void => { closeToolbarMenu(); changePullRequest({ action: 'update-branch', method }); };
+  const update = (method: 'merge' | 'rebase'): void => { changePullRequest({ action: 'update-branch', method }); };
   const [only, ...more] = updateMethods();
   if (only !== undefined && more.length === 0) { update(only); return; }
-  openToolbarMenu('update-branch', [
-    ...updateMethods().includes('merge') ? [menuRow(['Update with merge commit'], false, (on) => { if (on) update('merge'); }, true)] : [],
-    ...updateMethods().includes('rebase') ? [menuRow([el('span', '', 'Update with rebase'), el('span', 'muted', 'Rewrites commits')], false, (on) => { if (on) update('rebase'); }, true)] : [],
-  ], 'update-menu');
+  openMenu({ trigger: 'update-branch', className: 'update-menu', entries: () => [
+    ...updateMethods().includes('merge') ? [{ kind: 'action', label: ['Update with merge commit'], run: () => update('merge') } as const] : [],
+    ...updateMethods().includes('rebase') ? [{ kind: 'action', label: [el('span', '', 'Update with rebase'), el('span', 'muted', 'Rewrites commits')], run: () => update('rebase') } as const] : [],
+  ] });
 }
 
 /** GitHub's merge box checklist beyond reviews and checks, which have their own sections: conflicts, branch rules and auto-merge. */

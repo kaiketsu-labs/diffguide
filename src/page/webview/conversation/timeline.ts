@@ -28,7 +28,7 @@ let conversationStamp = '';
 /** The Conversation card: comments, reviews, pushes and events, oldest first, and a box for a new comment. */
 export function renderConversation(state: OverviewState, force = false): void {
   const pullRequestThreads = state.threads.filter((thread) => thread.scope === 'pullRequest');
-  const stamp = JSON.stringify([ui.asking?.key, prefs.conversationFolded, ui.conversationAll, state.conversation, state.conversationError, !!state.details, [...edits], [...revealed], ui.emojiFor, [...previewTabs], [...sending].filter((key) => key === 'conversation' || key.startsWith('edit:') || key.startsWith('comment-ask:')),
+  const stamp = JSON.stringify([ui.asking?.key, prefs.conversationFolded, ui.conversationAll, state.conversation, state.conversationError, !!state.details, [...edits], [...revealed], [...previewTabs], [...sending].filter((key) => key === 'conversation' || key.startsWith('edit:') || key.startsWith('comment-ask:')),
     pullRequestThreads, prefs.showArchived, [...commentAsks.keys()], pullRequestThreads.map((thread) => [replies.get(thread.id), publishing.get(thread.id), archiving.get(thread.id)]), state.claude.running,
     (state.github ?? []).map((thread) => [thread.id, thread.location, thread.messages.map((entry) => [entry.id, entry.body])])]);
   if (!force && stamp === conversationStamp) return;

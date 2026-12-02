@@ -8,7 +8,7 @@ import { commentBody, commentTools } from '../conversation/comment.js';
 import { githubField } from '../conversation/mentions.js';
 import { nameLine } from '../conversation/message.js';
 import { $, agentButton, button, chevronMark, el, icon, iconButton, keepInView, personAvatar, setTip, timeLabel, titled } from '../dom.js';
-import { closeToolbarMenu, menuRow, openToolbarMenu } from '../menus.js';
+import { openMenu } from '../Menu.js';
 import { renderFiles } from '../files/render.js';
 import { linkCodeRefs } from '../files/refs.js';
 import { hoverSpan, range } from '../files/selection.js';
@@ -303,7 +303,7 @@ function threadMenu(thread: Thread): HTMLElement | undefined {
   if (rows.length === 0) return undefined;
   const id = 'thread-more-' + thread.id;
   const more = button('', () => {
-    openToolbarMenu(id, rows.map((row) => menuRow([row.label], false, () => { closeToolbarMenu(); row.run(); }, true, row.svg)), 'thread-menu');
+    openMenu({ trigger: id, className: 'thread-menu', entries: () => rows.map((row) => ({ kind: 'action', label: [row.label], svg: row.svg, run: row.run })) });
   }, 'quiet more');
   more.id = id;
   more.append(icon(icons.more));
