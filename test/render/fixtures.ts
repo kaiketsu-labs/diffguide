@@ -1135,7 +1135,7 @@ export const scenes: Readonly<Record<string, Scene>> = {
     { send: { notice: { text: 'Claude needs your input to sync.', show: 'sync-question' } }, expect: '#notice', text: 'Claude needs your input to sync.' },
     { expect: '#sync-ask:not([hidden]) #sync-reply', text: 'Should the doubled delay apply to' },
     { click: '#notice button', absent: '#notice span', shot: 'sync-question.png' },
-    { click: '#sync-cancel', absent: '#sync-ask:not([hidden])' },
+    { click: '#sync-cancel', absent: '#sync-reply' }, { css: ['#sync-ask', '', 'display', 'none'] },
   ], { saved: { view: 'overview' } }),
   // The page shows before GitHub sends the conversation; Merge waits for its merge state.
   conversationLoading: scene(withoutConversation, [
