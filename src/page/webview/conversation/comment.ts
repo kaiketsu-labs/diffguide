@@ -47,7 +47,8 @@ export function addReactionButton(subject: string, reactions: () => readonly Rea
       option.setAttribute('aria-pressed', String(on));
       pop.append(option);
     }
-    openPanel({ trigger: add.id, node: pop });
+    const row = add.closest('.msg, .desc')?.querySelector<HTMLElement>('.reactions');
+    openPanel({ trigger: add.id, node: pop, inline: true, ...row ? { container: row } : {} });
   });
   add.id = 'react-' + subject;
   add.classList.add('add-reaction');
