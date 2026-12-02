@@ -5,10 +5,11 @@ import { type Root, createRoot } from 'react-dom/client';
 import type { ConversationComment, TimelineItem } from '../../../core/forge.js';
 import { icons } from '../../icons.js';
 import type { OverviewState } from '../../protocol.js';
-import { Adopt, Fill, IconButton } from '../bridge.js';
+import { Adopt, Fill, IconButton, Mount } from '../bridge.js';
 import { $, el, personAvatar, timeLabel } from '../dom.js';
 import { showCommits } from '../range.js';
 import { prefs, save, ui } from '../state.js';
+import { textarea } from '../threads/composer.js';
 import { threadRow } from '../threads/list.js';
 import { commentThreads } from '../threads/model.js';
 import { sending, threadBox } from '../threads/threadBox.js';
@@ -117,11 +118,7 @@ function CommentAsk({ comment, place }: { readonly comment: ConversationComment;
   const placeholder = 'Tell the agent what to do, or leave empty';
   return <div className="thread draft">
     <div className="strip"><span className="title">New comment</span><span className="gap" /><span className="muted">Whole PR</span></div>
-    <textarea data-draft={key} aria-label={placeholder} placeholder={placeholder} defaultValue={commentAsks.get(comment.id) ?? ''}
-      onInput={(event) => { commentAsks.set(comment.id, event.currentTarget.value); }}
-      onKeyDown={(event) => {
-        if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) { event.preventDefault(); send('ask'); } else if (event.key === 'Escape') cancel();
-      }} />
+    <Mount make={() => [textarea(key, commentAsks.get(comment.id) ?? '', placeholder, (text) => { commentAsks.set(comment.id, text); }, () => { send('ask'); }, cancel)]} />
     <div className="row actions composer-actions">
       <span className="gap" />
       <IconButton className="quiet" svg={icons.close} label="Cancel" onClick={cancel} />

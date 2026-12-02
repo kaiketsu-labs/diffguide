@@ -506,6 +506,11 @@ const conversationChecks = (width: number): Step[] => [
   { press: 'ControlOrMeta+Shift+V', expect: '#conversation-form .md-preview' }, { expect: '#conversation-form .field-preview[aria-pressed=true]' }, { absent: '#conversation-form textarea' }, { shot: `conversation-preview-${width}.png` },
   { press: 'ControlOrMeta+Shift+V', expect: '#conversation-form textarea' }, { value: ['#conversation-form textarea', 'Looks **good** to me'] }, { absent: '#conversation-form .md-preview' },
   { click: '#conversation-form .field-preview', expect: '#conversation-form .md-preview' }, { click: '#conversation-form .field-preview', absent: '#conversation-form .md-preview' },
+  // Asking the agent about a comment: the field takes focus, Escape drops it, Cmd+Enter sends.
+  { center: timelineComment }, { hover: `${timelineComment} .msg-main` }, { click: `${timelineComment} button[aria-label="Ask the agent about this comment"]`, expect: '.thread.draft textarea:focus' },
+  { press: 'Escape', absent: '.thread.draft' },
+  { hover: `${timelineComment} .msg-main` }, { click: `${timelineComment} button[aria-label="Ask the agent about this comment"]`, expect: '.thread.draft textarea:focus' },
+  { fill: ['.thread.draft textarea', 'Is the batch size fixed?'] }, { press: 'ControlOrMeta+Enter', expect: '.thread.draft button.agent:has-text("Sending")' },
 ];
 const conversationScene = (width: number): Scene => scene(conversationState, conversationChecks(width), { width, height: 900, saved: { view: 'overview' } });
 const conversationScenes: Record<string, Scene> = Object.fromEntries(widths.map((width) => [`conversation-${width}`, conversationScene(width)]));
