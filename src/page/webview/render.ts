@@ -1,26 +1,19 @@
 /** Renders the whole page from the extension's state, and switches tabs. */
 import { buildGuide } from '../../core/prAnalysis.js';
-import { icons } from '../icons.js';
 import type { OverviewState } from '../protocol.js';
-import { renderAnswers } from './answers.js';
-import { renderClaude } from './claude/panel.js';
-import { addReactionButton, isWriter, reactionsRow, toolButton } from './conversation/comment.js';
 import { renderConversation } from './conversation/timeline.js';
-import { $, detailsLoading, el, labels, placeholders, setPublishIcon, stateIcon } from './dom.js';
+import { $, el, setPublishIcon } from './dom.js';
 import { openSearch, showListToggle } from './files/filters.js';
 import { drawPendingDiffs, renderFiles } from './files/render.js';
 import { guideState } from './guide/model.js';
-import { renderPush } from './header/actions.js';
-import { renderMergeHead } from './header/merge.js';
-import { branchRef, copyRef, mergeStatus, openedLine, pullRequestChip, pullRequestFacts, renderLinked, renderState, showHeadStatus } from './header/pullRequest.js';
-import { baseRef, renderReviewers } from './header/reviewers.js';
-import { renderSync } from './header/sync.js';
+import { updateHeader } from './header/Header.js';
+import { notifyHeader } from './header/store.js';
 import { closeMenu, isMenuOpen } from './Menu.js';
 import { renderRangeControls, requestFiles, sameRange } from './range.js';
+import { pendingCount } from './review/finish.js';
 import { showReview } from './review/review.js';
-import { collapsed, guided, hostIcon, hostName, prefs, received, save, ui } from './state.js';
-import { changePullRequest, noteWorking, setBusy, showNotice, status } from './status.js';
-import { closeReviewForm, pendingCount, showReviewForm } from './review/finish.js';
+import { collapsed, guided, hostIcon, prefs, received, save, ui } from './state.js';
+import { noteWorking, setBusy, showNotice } from './status.js';
 import { renderNavThreads, renderPendingList } from './threads/list.js';
 import { archiving } from './threads/model.js';
 import { renderBatch } from './threads/suggestions.js';
@@ -59,90 +52,15 @@ export function onShortcut(event: KeyboardEvent): void {
   else return;
 }
 
-/** A list row holding one placeholder bar. */
-function placeholderRow(width: number): HTMLElement {
-  const row = el('li');
-  row.append(...placeholders(width));
-  return row;
-}
-
 export function render(state: OverviewState): void {
   noteWorking(received.current, state);
   if (isMenuOpen('push-menu') && (received.current?.details?.canEdit !== state.details?.canEdit || received.current?.unpushed?.length !== state.unpushed?.length)) closeMenu('push-menu');
   if (isMenuOpen('page-menu-button') && (received.current?.claude.link === undefined) !== (state.claude.link === undefined)) closeMenu('page-menu-button');
+  const baseChangeable = (shown: OverviewState | undefined): boolean => shown?.details?.canEdit === true && shown.details.open;
+  if (received.current && JSON.stringify([received.current.headBranch, received.current.baseBranch, baseChangeable(received.current)]) !== JSON.stringify([state.headBranch, state.baseBranch, baseChangeable(state)])) closeMenu('change-base');
   received.current = state;
   setPublishIcon(hostIcon());
-  queueMicrotask(renderAnswers);
-  renderSync(state);
   for (const thread of state.threads) if (archiving.get(thread.id) === (thread.archived === true)) archiving.delete(thread.id);
-  $('number').replaceChildren(...state.number === undefined ? [] : [copyRef('#' + state.number, state.url, 'link to the pull request')]);
-  $('title').textContent = state.heading ?? state.title;
-  const canChangeBase = state.details?.canEdit === true && state.details.open;
-  const byline = JSON.stringify([state.headBranch, state.baseBranch, canChangeBase, state.branchPullRequest]);
-  if ($('byline').dataset.stamp !== byline) {
-    $('byline').dataset.stamp = byline;
-    closeMenu('change-base');
-    if (state.localMode && !state.headBranch) $('byline').replaceChildren('Files in this folder, outside Git');
-    else if (state.localMode) $('byline').replaceChildren('on ', branchRef(state.headBranch), ...state.branchPullRequest ? [pullRequestChip(state.branchPullRequest)] : []);
-    else $('byline').replaceChildren(branchRef(state.headBranch), el('span', 'to', '→'), canChangeBase ? baseRef(branchRef(state.baseBranch)) : branchRef(state.baseBranch));
-  }
-  if (!state.localMode) $('facts').replaceChildren(...pullRequestFacts(state));
-  $('opened').replaceChildren(...openedLine(state));
-  const { details } = state;
-  const loading = detailsLoading(state);
-  const body = $('body');
-  if (!details) body.replaceChildren(...state.detailsError ? [el('span', 'muted', `Could not load from ${hostName()}: ` + state.detailsError)] : placeholders(70, 55));
-  else if (!ui.editingBody && details.bodyHtml.trim()) body.innerHTML = details.bodyHtml;
-  else if (!ui.editingBody) body.replaceChildren(el('span', 'muted', 'No description.'));
-  renderReviewers(state);
-  const checks = $('checks');
-  checks.replaceChildren();
-  if (details) {
-    const extras = new Map((state.conversation?.checks ?? []).map((check) => [check.name, check]));
-    const rank = { failure: 0, pending: 1, success: 2, neutral: 3 } as const;
-    const ordered = [...details.checks].sort((left, right) => rank[left.state] - rank[right.state]);
-    const passed = details.checks.filter((check) => check.state === 'success').length;
-    $('checks-head').hidden = details.checks.length === 0;
-    $('checks-count').textContent = passed + ' of ' + details.checks.length + ' passed';
-    $('checks-bar').replaceChildren(...ordered.map((check) => el('i', labels[check.state][1])));
-    for (const check of ordered) {
-      const extra = extras.get(check.name);
-      const tools: HTMLElement[] = [];
-      if (extra?.required) tools.push(el('span', 'required', 'Required'));
-      const runId = extra?.runId;
-      if (check.state === 'failure' && runId !== undefined && isWriter(state.conversation)) {
-        const rerun = toolButton(icons.sync, 'Re-run failed jobs', () => changePullRequest({ action: 'rerun', run: runId }));
-        rerun.dataset.prAction = '';
-        tools.push(rerun);
-      }
-      checks.append(status(check.state, check.name, check.url, tools));
-    }
-    if (!details.checks.length) checks.append(el('li', 'muted', 'No checks.'));
-  } else if (loading) checks.append(placeholderRow(60));
-  for (const id of ['pick-reviewers', 'pick-assignees', 'pick-labels', 'pick-milestone']) $(id).hidden = !details?.canEdit;
-  $('edit-title').hidden = !details?.canEdit || document.getElementById('title-form') !== null;
-  $('title').classList.toggle('editable', details?.canEdit === true);
-  $('milestone').replaceChildren(...details ? [details.milestone ? el('span', '', details.milestone.title) : el('span', 'muted', 'No milestone.')] : loading ? placeholders(40) : []);
-  const linked = state.conversation?.linkedIssues ?? [];
-  $('development').hidden = linked.length === 0;
-  $('linked-issues').replaceChildren(...linked.map((issue) => {
-    const item = el('li', 'row');
-    const link = el('a', '', '#' + issue.number + ' ' + issue.title);
-    link.href = issue.url;
-    item.append(stateIcon(issue.open ? 'idle' : 'done', issue.open ? 'ok' : 'muted'), link);
-    item.title = issue.open ? 'Open; merging this PR closes it' : 'Closed';
-    return item;
-  }));
-  const awaiting = state.conversation?.awaitingApproval.length ?? 0;
-  $('awaiting').hidden = awaiting === 0;
-  $('awaiting-note').textContent = awaiting + (awaiting === 1 ? ' workflow waits' : ' workflows wait') + ' for approval to run.';
-  const descriptionReactions = $('description-reactions');
-  const description = state.conversation?.description;
-  descriptionReactions.replaceChildren(...description ? [reactionsRow(description.id, description.reactions, description.canReact)] : []);
-  // Kept while the description stays, so the reactions it opened stay under it.
-  const react = $('description-react');
-  if (!description?.canReact) react.replaceChildren();
-  else if (react.firstElementChild?.id !== 'react-' + description.id) react.replaceChildren(addReactionButton(description.id, () => received.current?.conversation?.description?.reactions ?? []));
   renderConversation(state);
   renderRangeControls();
   renderBatch();
@@ -151,13 +69,6 @@ export function render(state: OverviewState): void {
     prefs.wantedRange = undefined;
     if (state.conversation && !sameRange(next, received.diffRange)) requestFiles(next, prefs.whitespace);
   }
-  $('edit-body').hidden = !details?.canEdit || ui.editingBody;
-  $('assignees').replaceChildren(...details?.assignees.length ? details.assignees.map((name) => el('li', '', name)) : details ? [el('li', 'muted', 'Nobody assigned.')] : loading ? [placeholderRow(50)] : []);
-  $('labels').replaceChildren(...details?.labels.length ? details.labels.map((label) => {
-    const chip = el('span', 'label', label.name);
-    chip.style.setProperty('--label', '#' + label.color);
-    return chip;
-  }) : details ? [el('span', 'muted', 'No labels.')] : loading ? placeholders(45) : []);
   const reviewed = $('reviewed');
   reviewed.replaceChildren();
   if (state.reviewed) {
@@ -176,25 +87,12 @@ export function render(state: OverviewState): void {
     bar.style.width = '160px';
     reviewed.append(bar);
   }
-  renderClaude(state);
-  const unpushed = state.unpushed?.length ?? 0;
-  if (!unpushed) closeMenu('push-menu');
-  renderPush();
+  ui.author = !state.details || state.details.viewerIsAuthor;
+  updateHeader(state);
+  if (!state.unpushed?.length) closeMenu('push-menu');
   renderNavThreads();
-  renderLinked(state);
-  ui.author = !details || details.viewerIsAuthor;
   setBusy(ui.busy);
   renderPendingList(pendingCount() !== undefined);
-  showReviewForm();
-  showHeadStatus($('status-button'), mergeStatus(state));
-  renderMergeHead(state);
-  $<HTMLTextAreaElement>('review').disabled = loading;
-  $('bar-review').hidden = !details?.open;
-  if (!details?.open) closeReviewForm();
-  $('method').parentElement!.hidden = loading;
-  if (details) {
-    renderState(details);
-  } else if (loading) $('merge-status').replaceChildren(placeholderRow(55), placeholderRow(40));
   const next = new Set(state.viewed);
   for (const path of next) if (!received.viewed.has(path)) collapsed.set(path, true);
   for (const path of received.viewed) if (!next.has(path)) collapsed.set(path, false);
@@ -234,6 +132,9 @@ export function setView(next: View, order: Order = prefs.order): void {
   if (window.scrollY > panelTop) window.scrollTo(0, panelTop);
 }
 
+/** The count of changed files the header showed last, so it draws again only when it changes. */
+let shownChanged: number | undefined;
+
 /** The Files tab's count of changed files (and the local header's), and the Guide tab, which moves while Claude builds the guide and warns when it is out of date. */
 export function showCodeTab(): void {
   const analysis = received.current?.analysis;
@@ -244,7 +145,7 @@ export function showCodeTab(): void {
   $('guide-count').textContent = chapters ? String(chapters) : '';
   const changed = received.files?.filter((file) => file.change !== 'unchanged').length;
   $('files-count').textContent = changed === undefined ? '' : String(changed);
-  if (received.current?.localMode) $('facts').textContent = changed === undefined ? '' : changed + (changed === 1 ? ' file' : ' files');
+  if (received.current?.localMode && changed !== shownChanged) { shownChanged = changed; notifyHeader(); }
   $('nav-tools').classList.toggle('off-view', guided() && analysis?.result !== undefined);
   showListToggle();
 }

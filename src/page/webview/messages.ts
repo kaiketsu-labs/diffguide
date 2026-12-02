@@ -15,8 +15,8 @@ import { contextLines, jump } from './files/table.js';
 import { connectFailed, renderConnectMenu } from './header/connect.js';
 import { pushEnded } from './header/actions.js';
 import { closeMergeMenu } from './header/merge.js';
-import { closeTitleForm, renderLinked } from './header/pullRequest.js';
-import { renderBaseMenu, renderReviewers } from './header/reviewers.js';
+import { closeTitleForm } from './header/pullRequest.js';
+import { closeDismissForm, renderBaseMenu } from './header/reviewers.js';
 import { closeMenu, redrawMenus } from './Menu.js';
 import { closeReviewForm } from './review/finish.js';
 import { peeks, probes, renderPeek, showLink } from './peek.js';
@@ -147,7 +147,7 @@ export function onExtensionMessage(data: ExtensionMessage): void {
   if (data.done === 'merge') closeMergeMenu();
   if (data.done === 'push') pushEnded(true);
   if (data.done === 'title') closeTitleForm();
-  if (data.done === 'dismiss') { ui.dismissing = undefined; if (received.current) renderReviewers(received.current, true); }
+  if (data.done === 'dismiss') closeDismissForm();
   if (data.done === 'suggestions') { batch.clear(); renderBatch(); }
   if (data.done === 'conversation') {
     sending.delete('conversation');
@@ -164,7 +164,7 @@ export function onExtensionMessage(data: ExtensionMessage): void {
     if (received.current) renderConversation(received.current, true);
     renderFiles([allThreads().find((thread) => thread.messages.some((entry) => 'id' in entry && entry.id === id))?.path]);
   }
-  if (data.done === 'link') { closeMenu('page-menu-button'); if (received.current) renderLinked(received.current); }
+  if (data.done === 'link') closeMenu('page-menu-button');
   if (data.done === 'body') { ui.editingBody = false; if (received.current) render(received.current); }
   if (data.done === 'file-composer') {
     sending.delete('file-composer');

@@ -6,7 +6,7 @@ import { icons } from '../../icons.js';
 import { $, agentButton, button, el, icon, setTip, stateIcon, timeLabel, titled } from '../dom.js';
 import { jump } from '../files/table.js';
 import { tokenCount } from '../header/connect.js';
-import { openPanel, rowCheck } from '../Menu.js';
+import { closeMenu, openPanel, rowCheck } from '../Menu.js';
 import { askInMenu } from '../menus.js';
 import { collapsed, received, save, ui } from '../state.js';
 import { elapsed, stepLog } from '../status.js';
@@ -313,15 +313,24 @@ function reviewLane(name: HTMLElement, status: string, busy: boolean, steps: rea
   return node;
 }
 
-/** The Review button, its reviewer menu, and the review's live and finished cards. */
+/** The review's live and finished cards; the Review button and its reviewer menu are drawn with Claude's menu. */
 export function showReview(): void {
   const review = received.current?.review;
-  $('review-tools').hidden = review === undefined;
   if (review === undefined) { $('claude-review').replaceChildren(); return; }
   ui.reviewPicks = review.picked;
-  const start = $<HTMLButtonElement>('agent-review');
-  start.replaceChildren(icon(review.running ? icons.stop : icons.agentReview), review.running ? 'Stop review' : review.result ? 'Rerun review' : 'Review');
   renderReviewCard();
+}
+
+/** The Review button: stop the review while it runs, else start one with the picked reviewers and the focus typed in its menu. */
+export function startOrStopReview(): void {
+  $('error').textContent = '';
+  if (received.current?.review?.running) post({ action: 'review-stop' });
+  else {
+    const focus = ui.reviewFocus.trim();
+    post({ action: 'review', reviewers: ui.reviewPicks ?? reviewers, ...focus ? { focus } : {} });
+    ui.reviewFocus = '';
+    closeMenu('review-pick');
+  }
 }
 
 /** The review's stage while it runs, or that it failed, for the Claude chip. */

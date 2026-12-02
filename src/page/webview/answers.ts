@@ -1,8 +1,8 @@
 /** Tracks agent answers the user has not seen yet and lists them in Claude's menu. */
 import type { OverviewState } from '../protocol.js';
 import { closeClaudeMenu } from './claude/panel.js';
-import { $, el, relativeTime } from './dom.js';
 import { jump } from './files/table.js';
+import { notifyHeader } from './header/store.js';
 import { received } from './state.js';
 import { post } from './transport.js';
 import type { Thread } from './types.js';
@@ -50,19 +50,7 @@ export function showAnswer(thread: OverviewThread): void {
   jump({ ...thread, source: 'local' } satisfies Thread);
 }
 
-/** The count of new answers on the chip and their list in its menu. */
+/** The count of new answers on the chip and their list in its menu draw again. */
 export function renderAnswers(): void {
-  const fresh = freshAnswers();
-  const count = fresh.length;
-  const chipCount = $('claude-chip').querySelector('.chip-new');
-  if (chipCount) chipCount.textContent = count ? count + ' new' : '';
-  const list = $('claude-answers');
-  list.hidden = count === 0;
-  list.replaceChildren(...count ? [el('div', 'answers-head', 'New answers')] : [], ...fresh.slice(0, 5).map((thread) => {
-    const row = el('button', 'answer-row');
-    row.append(el('span', 'text', thread.title ?? thread.text), el('span', 'muted', relativeTime(thread.newAnswer ?? '')));
-    row.title = thread.location;
-    row.addEventListener('click', () => { showAnswer(thread); });
-    return row;
-  }), ...count > 5 ? [el('div', 'muted picker-note', '+' + (count - 5) + ' more in the Claude answers view')] : []);
+  notifyHeader();
 }
