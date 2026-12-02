@@ -34,6 +34,7 @@ export interface FilesLayout {
 }
 
 let root: Root | undefined;
+let mounted: 'files' | 'guide' | undefined;
 let entries = new Map<string, FileEntry>();
 /** Paths whose diff table is still to draw, in page order. */
 const waiting = new Set<string>();
@@ -42,6 +43,18 @@ const boxElements = new Map<string, HTMLElement>();
 const listeners = new Set<() => void>();
 const subscribe = (listener: () => void): (() => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
 const notify = (): void => { for (const listener of listeners) listener(); };
+
+/** The one React root of `#files`, shared by the Files tab and the Guide; a change of tab starts the new view from nothing. */
+export function viewRoot(container: HTMLElement, view: 'files' | 'guide'): Root {
+  root ??= createRoot(container);
+  if (mounted !== view) { waiting.clear(); boxElements.clear(); mounted = view; }
+  return root;
+}
+
+/** Which view `#files` shows. */
+export function mountedView(): 'files' | 'guide' | undefined {
+  return mounted;
+}
 
 /** True when a file box shows a diff table, the part a full redraw leaves to later frames. */
 export function drawsTable(file: FileDiff): boolean {
@@ -52,11 +65,11 @@ export function drawsTable(file: FileDiff): boolean {
 
 /** Lay out every box again; the tables of `wait` paths are drawn later with `drawTables`. */
 export function showFiles(container: HTMLElement, next: FilesLayout, nextEntries: Map<string, FileEntry>, wait: readonly string[]): void {
-  root ??= createRoot(container);
+  const target = viewRoot(container, 'files');
   entries = nextEntries;
   waiting.clear();
   for (const path of wait) waiting.add(path);
-  flushSync(() => { root?.render(<FilesList layout={next} />); notify(); });
+  flushSync(() => { target.render(<FilesList layout={next} />); notify(); });
 }
 
 /** Redraw only the boxes of these entries; every other box stays as it is. */
@@ -82,15 +95,7 @@ export function boxOf(path: string): HTMLElement | undefined {
 }
 
 export function filesMounted(): boolean {
-  return root !== undefined;
-}
-
-/** Hand `#files` back to plain DOM code, such as the guide. */
-export function closeFilesView(): void {
-  root?.unmount();
-  root = undefined;
-  waiting.clear();
-  boxElements.clear();
+  return mounted === 'files';
 }
 
 function FilesList({ layout: shown }: { readonly layout: FilesLayout }): ReactNode {
@@ -156,6 +161,16 @@ export function FileHeadActions({ file }: { readonly file: FileDiff }): ReactNod
   </>;
 }
 
+/** Preview, or Diff while previewing, for a file that can be previewed and still has a readable diff. */
+export function PreviewAction({ file, showPreview }: { readonly file: FileDiff; readonly showPreview: boolean }): ReactNode {
+  return <HeadAction svg={showPreview ? icons.file : icons.show} label={showPreview ? 'Diff' : 'Preview'} title={showPreview ? 'Show the changes' : 'Show the file as it renders'} hidden={previewKind(file) === undefined || previewOnly(file)} onClick={() => {
+    if (showPreview) previewing.delete(file.path);
+    else previewing.add(file.path);
+    save();
+    renderFiles([file.path]);
+  }} />;
+}
+
 const FileBox = memo(function FileBox({ path }: { readonly path: string }): ReactNode {
   const entry = useSyncExternalStore(subscribe, () => entries.get(path));
   const wait = useSyncExternalStore(subscribe, () => waiting.has(path));
@@ -206,12 +221,7 @@ const FileBox = memo(function FileBox({ path }: { readonly path: string }): Reac
         : <><span className="stat-add">{'+' + file.additions}</span>{' '}<span className="stat-del">{'−' + file.deletions}</span></>}</span>
       {chip === undefined ? null : <span className="file-chip" title={file.generated ? `Generated file. ${hostName()} folds these by default.` : 'Large diff, folded by default.'}>{chip}</span>}
       <HeadActions toggle={toggle}>
-        <HeadAction svg={showPreview ? icons.file : icons.show} label={showPreview ? 'Diff' : 'Preview'} title={showPreview ? 'Show the changes' : 'Show the file as it renders'} hidden={kind === undefined || previewOnly(file)} onClick={() => {
-          if (showPreview) previewing.delete(file.path);
-          else previewing.add(file.path);
-          save();
-          renderFiles([file.path]);
-        }} />
+        <PreviewAction file={file} showPreview={showPreview} />
         <HeadAction svg={whole ? icons.file : icons.fullFile} label={whole ? 'Diff only' : 'Full file'} title={whole ? 'Show only the changed lines' : 'Show the whole file'}
           hidden={showPreview || file.binary || file.change === 'added' || file.change === 'deleted' || file.change === 'unchanged' || !file.hunks.length || !received.atHead} onClick={() => {
             expanded.set(file.path, whole ? new Map() : new Map(Array.from({ length: file.hunks.length + 1 }, (_, index) => [index, { top: Infinity, bottom: 0 }])));

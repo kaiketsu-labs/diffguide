@@ -1,21 +1,18 @@
 /** Draws file boxes and keeps the scroll position across redraws. */
 import { type FileFolder, fileTree, treeOrder } from '../../../core/fileTree.js';
 import type { FileDiff } from '../../../core/unifiedDiff.js';
-import { icons } from '../../icons.js';
-import { $, el, iconButton, titled } from '../dom.js';
+import { $, el } from '../dom.js';
 import { renderGuide } from '../guide/render.js';
 import { rangeLabel, renderRangeControls } from '../range.js';
 import { showCodeTab } from '../render.js';
-import { collapsed, guided, prefs, previewing, received, save, ui } from '../state.js';
-import { fileComposerBox } from '../threads/composer.js';
-import { allThreads, inFiles, standalone } from '../threads/model.js';
-import { threadBox } from '../threads/threadBox.js';
+import { collapsed, guided, prefs, received, ui } from '../state.js';
+import { allThreads, inFiles } from '../threads/model.js';
 import type { Thread } from '../types.js';
 import { filteredFiles } from './filters.js';
-import { type FileEntry, boxOf, closeFilesView, drawTables, drawsTable, filesMounted, showFiles, updateFiles, waitingPaths } from './FilesView.js';
+import { type FileEntry, boxOf, drawTables, drawsTable, filesMounted, showFiles, updateFiles, waitingPaths } from './FilesView.js';
 import { fileKey } from './marks.js';
 import { folderOf, markCurrentNavFile, openedFiles, renderFileNav, updateFolderProgress } from './nav.js';
-import { frameMessage, frameTops, layoutMargin, previewKind, previewOnly } from './preview.js';
+import { frameMessage, frameTops, layoutMargin } from './preview.js';
 
 const fileKeys = new Map<string, string>();
 /** Tells a redraw's entries apart, so a box redraws when its entry is new. */
@@ -77,7 +74,7 @@ export function renderFiles(only?: readonly (string | undefined)[] | 'state'): v
     ui.focusThread = undefined;
     requestAnimationFrame(() => { drawPendingDiffs(); document.getElementById('thread-' + id)?.querySelector('summary')?.focus({ preventScroll: true }); });
   }
-  if (guided() && received.current?.analysis.result) { closeFilesView(); keepView(() => renderGuide(only)); return; }
+  if (guided() && received.current?.analysis.result) { keepView(() => renderGuide(only)); return; }
   const opened = filteredFiles(openedFiles());
   const changes = received.files.filter((file) => file.change !== 'unchanged');
   const shownChanges = filteredFiles(changes);
@@ -219,46 +216,7 @@ export function keepView(draw: () => void, container = $('files'), redrawn: read
   }
 }
 
-/** A file header's text actions, which show while the pointer or focus is in the header and take no room before. A click on the empty room beside them folds the file. */
-export function headActions(toggle: () => void, ...actions: HTMLButtonElement[]): HTMLElement {
-  const row = el('span', 'head-actions');
-  const inner = el('span');
-  for (const each of actions) each.classList.add('quiet', 'small');
-  inner.append(...actions);
-  row.append(inner);
-  row.addEventListener('click', (event) => { if (event.target === row) toggle(); });
-  return row;
-}
-
-/** A text action of a file header; `tip` says more than the label. */
-export function textAction(svg: string, label: string, tip: string, onClick: () => void): HTMLButtonElement {
-  return titled(iconButton(svg, label, onClick), tip);
-}
-
-/** Preview, or Diff while previewing, for a file that can be previewed and still has a readable diff. */
-export function previewSwitch(file: FileDiff, showPreview: boolean): HTMLButtonElement {
-  const toggle = textAction(showPreview ? icons.file : icons.show, showPreview ? 'Diff' : 'Preview', showPreview ? 'Show the changes' : 'Show the file as it renders', () => {
-    if (showPreview) previewing.delete(file.path);
-    else previewing.add(file.path);
-    save();
-    renderFiles([file.path]);
-  });
-  toggle.hidden = previewKind(file) === undefined || previewOnly(file);
-  return toggle;
-}
-
 /** Diffs GitHub does not render until asked. */
 export function isLarge(file: FileDiff): boolean {
   return file.additions + file.deletions > 1500;
-}
-
-/** Threads about the whole file, and its new-comment box when `withComposer`, above the diff; marks those threads placed. */
-export function wholeFileBlock(path: string, threads: readonly Thread[], placed: Set<string>, withComposer: boolean): HTMLElement | undefined {
-  const own = threads.filter((thread) => thread.scope === 'file' && standalone(thread) && !placed.has(thread.id));
-  const draft = withComposer && prefs.fileComposer?.path === path ? prefs.fileComposer : undefined;
-  if (!own.length && !draft) return undefined;
-  for (const thread of own) placed.add(thread.id);
-  const block = el('div', 'file-threads');
-  block.append(...own.map(threadBox), ...draft ? [fileComposerBox(draft)] : []);
-  return block;
 }

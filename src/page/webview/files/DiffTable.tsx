@@ -1,7 +1,5 @@
 /** The diff table: hunks, gaps, context expansion and inline rows. `tableRows` lays the rows out as data, `DiffTable` draws them; the Files tab and the guide both use the pair. */
 import { type ReactNode, useLayoutEffect, useRef } from 'react';
-import { flushSync } from 'react-dom';
-import { createRoot } from 'react-dom/client';
 import type { Annotation } from '../../../core/forge.js';
 import { readLines } from '../../../core/readLines.js';
 import type { DiffLine, FileDiff } from '../../../core/unifiedDiff.js';
@@ -186,14 +184,6 @@ export function DiffTable({ file, rows, threads, draft, version }: { readonly fi
       }
     })}
   </table>;
-}
-
-/** A diff table as a DOM element, for code the guide still draws without React. */
-export function table(file: FileDiff, threads: readonly Thread[], placed: Set<string>, draft: Composer | null | undefined = prefs.composer?.path === file.path ? prefs.composer : undefined, expandKey = file.path, gaps = true): HTMLTableElement {
-  const host = document.createElement('div');
-  const rows = tableRows(file, threads, placed, draft, expandKey, gaps);
-  flushSync(() => createRoot(host).render(<DiffTable file={file} rows={rows} threads={threads} draft={draft} version="" />));
-  return host.firstElementChild as HTMLTableElement;
 }
 
 function NumCell({ value, path, side, fits, cited, sel }: { readonly value: number | undefined; readonly path: string; readonly side: DiffSide; readonly fits: boolean; readonly cited: boolean; readonly sel: string }): ReactNode {

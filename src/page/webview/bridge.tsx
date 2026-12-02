@@ -20,6 +20,6 @@ export const Fill = memo(function Fill({ as: Tag, className, colSpan, make }: { 
 const escapeText = (text: string): string => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;');
 
 /** A button led by an icon, as `iconButton` in dom.ts builds it. */
-export function IconButton({ svg, label, title, className, hidden, onClick }: { readonly svg: string; readonly label: string; readonly title?: string | undefined; readonly className?: string | undefined; readonly hidden?: boolean | undefined; readonly onClick: () => void }): ReactNode {
-  return <button className={className} title={title} hidden={hidden} onClick={onClick} dangerouslySetInnerHTML={{ __html: svg + escapeText(label) }} />;
+export function IconButton({ svg, label, title, className, hidden, disabled, onClick }: { readonly svg: string; readonly label: string; readonly title?: string | undefined; readonly className?: string | undefined; readonly hidden?: boolean | undefined; readonly disabled?: boolean | undefined; readonly onClick: () => void }): ReactNode {
+  return <button className={className} title={title} hidden={hidden} disabled={disabled} onClick={onClick} dangerouslySetInnerHTML={{ __html: svg + escapeText(label) }} />;
 }
