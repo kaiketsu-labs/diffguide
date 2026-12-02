@@ -3,12 +3,13 @@ import type * as PdfJs from 'pdfjs-dist';
 import type { FileDiff } from '../../../core/unifiedDiff.js';
 import { type MediaPreview, type MediaSide, mediaType } from '../../media.js';
 import type { FilePreview } from '../../protocol.js';
+import type { Shell } from '../bridge.js';
 import { button, closestTo, el, titled } from '../dom.js';
 import { frameMain } from '../frame.js';
 import { loading } from '../messages.js';
 import { initial, nonce, prefs, save, ui } from '../state.js';
-import { composerBox } from '../threads/composer.js';
-import { threadBox } from '../threads/threadBox.js';
+import { composerShell } from '../threads/composer.js';
+import { threadShell } from '../threads/threadBox.js';
 import { post } from '../transport.js';
 import type { Thread } from '../types.js';
 import { renderFiles } from './render.js';
@@ -137,9 +138,11 @@ function loadPreview(file: FileDiff): void {
   }
 }
 
-export function previewNode(file: FileDiff, threads: readonly Thread[], placed: Set<string>): HTMLElement {
+export function previewNode(file: FileDiff, threads: readonly Thread[], placed: Set<string>): { readonly node: HTMLElement; readonly shells: readonly Shell[] } {
   const data = previews.get(file.path);
-  if (!data) { loadPreview(file); return el('div', 'note muted', 'Loading preview…'); }
+  if (!data) { loadPreview(file); return { node: el('div', 'note muted', 'Loading preview…'), shells: [] }; }
+  const shells: Shell[] = [];
+  const shell = (part: Shell): HTMLElement => { shells.push(part); return part.node; };
   const draft = prefs.composer?.path === file.path && prefs.composer.side === 'new' ? prefs.composer : undefined;
   if (data.kind === 'html') {
     const wrap = el('div', 'preview');
@@ -178,9 +181,9 @@ export function previewNode(file: FileDiff, threads: readonly Thread[], placed: 
     for (const thread of threads) {
       if (placed.has(thread.id) || thread.outdated || thread.side !== 'new') continue;
       placed.add(thread.id);
-      attach(threadBox(thread), { key: thread.id, start: thread.startLine, end: thread.endLine, source: thread.source });
+      attach(shell(threadShell(thread)), { key: thread.id, start: thread.startLine, end: thread.endLine, source: thread.source });
     }
-    if (draft) attach(composerBox(draft), { key: 'composer', start: draft.start, end: draft.end, source: 'draft' });
+    if (draft) attach(shell(composerShell(draft)), { key: 'composer', start: draft.start, end: draft.end, source: 'draft' });
     frameAnchors.set(file.path, anchors);
     const split = el('div', 'html-split');
     split.dataset.scrollKey = file.path;
@@ -198,7 +201,7 @@ export function previewNode(file: FileDiff, threads: readonly Thread[], placed: 
       wrap.append(note);
     }
     wrap.append(split);
-    return wrap;
+    return { node: wrap, shells };
   }
   const wrap = el('div', 'preview md');
   for (const block of data.blocks) {
@@ -220,11 +223,11 @@ export function previewNode(file: FileDiff, threads: readonly Thread[], placed: 
     for (const thread of threads) {
       if (placed.has(thread.id) || thread.outdated || thread.side !== 'new' || block.startLine > thread.endLine || thread.endLine > block.endLine) continue;
       placed.add(thread.id);
-      wrap.append(threadBox(thread));
+      wrap.append(shell(threadShell(thread)));
     }
-    if (draft && block.startLine <= draft.end && draft.end <= block.endLine) wrap.append(composerBox(draft));
+    if (draft && block.startLine <= draft.end && draft.end <= block.endLine) wrap.append(shell(composerShell(draft)));
   }
-  return wrap;
+  return { node: wrap, shells };
 }
 
 /** Messages from an HTML preview frame; the frame runs the previewed file, so nothing it sends is trusted. */

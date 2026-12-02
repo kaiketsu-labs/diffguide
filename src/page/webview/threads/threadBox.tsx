@@ -1,13 +1,11 @@
 /** A comment thread under its code: messages and thread actions. */
 import { Fragment, type ReactNode, useState } from 'react';
-import { flushSync } from 'react-dom';
-import { createRoot } from 'react-dom/client';
 import type { ReviewIntent } from '../../../core/contracts.js';
 import type { FileDiff } from '../../../core/unifiedDiff.js';
 import { icons } from '../../icons.js';
 import type { ExtensionMessage, PageMessage } from '../../protocol.js';
 import { watchAnswer } from '../answers.js';
-import { Adopt, AgentButton, Button, IconButton, Mount } from '../bridge.js';
+import { Adopt, AgentButton, Button, IconButton, Mount, type Shell } from '../bridge.js';
 import { commentBody, commentTools } from '../conversation/comment.js';
 import { githubField } from '../conversation/mentions.js';
 import { nameLine } from '../conversation/message.js';
@@ -184,8 +182,8 @@ export function ChapterThread({ thread }: { readonly thread: Thread }): ReactNod
   return <ThreadBox thread={thread} chapter />;
 }
 
-/** `ThreadBox` for code that builds the page with DOM calls. */
-export function threadBox(thread: Thread): HTMLElement {
+/** `ThreadBox` for code that builds the page with DOM calls: the `details` element, and what a React parent portals into it. */
+export function threadShell(thread: Thread): Shell {
   const frame = threadFrame(thread, false);
   const box = el('details', frame.className);
   box.id = frame.id;
@@ -193,9 +191,7 @@ export function threadBox(thread: Thread): HTMLElement {
   box.addEventListener('toggle', () => { frame.toggled(box.open); });
   box.addEventListener('mouseenter', frame.enter);
   box.addEventListener('mouseleave', frame.leave);
-  const root = createRoot(box);
-  flushSync(() => { root.render(<ThreadParts thread={thread} chapter={false} />); });
-  return box;
+  return { node: box, key: frame.id, content: <ThreadParts thread={thread} chapter={false} /> };
 }
 
 function ThreadParts({ thread, chapter }: { readonly thread: Thread; readonly chapter: boolean }): ReactNode {

@@ -86,21 +86,8 @@ function rowClass(kind: ThreadKind, nested: boolean): string {
 }
 
 /** One thread as a row: where on the left, the text in a column that lines up, status on the right only when it adds something. */
-function ThreadRow({ thread, kind, nested = false, withoutState = false }: { readonly thread: Thread; readonly kind: ThreadKind; readonly nested?: boolean; readonly withoutState?: boolean }): ReactNode {
+export function ThreadRow({ thread, kind, nested = false, withoutState = false }: { readonly thread: Thread; readonly kind: ThreadKind; readonly nested?: boolean; readonly withoutState?: boolean }): ReactNode {
   return <li className={rowClass(kind, nested)} onClick={() => { jump(thread); }} {...hoverProps(thread)}><RowParts thread={thread} kind={kind} withoutState={withoutState} /></li>;
-}
-
-/** `ThreadRow` for code that builds the page with DOM calls. */
-export function threadRow(thread: Thread, kind: ThreadKind, nested = false): HTMLElement {
-  const item = el('li', rowClass(kind, nested));
-  const hover = hoverProps(thread);
-  item.addEventListener('mouseenter', () => { hover.onMouseEnter({ currentTarget: item }); });
-  item.addEventListener('mouseleave', hover.onMouseLeave);
-  item.addEventListener('mousedown', hover.onMouseDown);
-  item.addEventListener('click', () => { jump(thread); });
-  const root = createRoot(item);
-  flushSync(() => { root.render(<RowParts thread={thread} kind={kind} withoutState={false} />); });
-  return item;
 }
 
 function RowParts({ thread, kind, withoutState }: { readonly thread: Thread; readonly kind: ThreadKind; readonly withoutState: boolean }): ReactNode {

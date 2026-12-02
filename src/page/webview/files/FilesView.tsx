@@ -5,7 +5,7 @@ import { type Root, createRoot } from 'react-dom/client';
 import type { FileFolder } from '../../../core/fileTree.js';
 import type { FileDiff } from '../../../core/unifiedDiff.js';
 import { icons } from '../../icons.js';
-import { Adopt, IconButton } from '../bridge.js';
+import { Adopt, IconButton, Shells } from '../bridge.js';
 import { guideIntro } from '../guide/model.js';
 import { collapsed, hostName, prefs, previewing, received, save } from '../state.js';
 import { FileComposerBox, openFileComposer } from '../threads/composer.js';
@@ -171,6 +171,11 @@ export function PreviewAction({ file, showPreview }: { readonly file: FileDiff; 
   }} />;
 }
 
+/** A file's rendered preview, with its threads and draft drawn by React inside the DOM-built page. The parent builds it with `previewNode`, which marks the threads it places before the parent lists the rest. */
+export function Preview({ built }: { readonly built: ReturnType<typeof previewNode> }): ReactNode {
+  return <><Adopt node={built.node} /><Shells shells={built.shells} /></>;
+}
+
 const FileBox = memo(function FileBox({ path }: { readonly path: string }): ReactNode {
   const entry = useSyncExternalStore(subscribe, () => entries.get(path));
   const wait = useSyncExternalStore(subscribe, () => waiting.has(path));
@@ -196,7 +201,7 @@ const FileBox = memo(function FileBox({ path }: { readonly path: string }): Reac
   let drawn = false;
   if (showPreview && kind === 'media') content = <Adopt node={mediaNode(file)} />;
   else if (file.binary) content = <div className="note muted">Binary file not shown.</div>;
-  else if (showPreview) content = <Adopt node={previewNode(file, threads, placed)} />;
+  else if (showPreview) content = <Preview built={previewNode(file, threads, placed)} />;
   else if (!file.hunks.length) content = <div className="note muted">{file.change === 'renamed' ? 'Renamed without changes.' : 'No content changes.'}</div>;
   else if (!isCollapsed && !wait) {
     // The table reads the file as it is when drawn, since its syntax colors may arrive in between.

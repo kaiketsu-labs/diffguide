@@ -1,10 +1,8 @@
 /** Forms for new comments on lines and on whole files. */
 import { type ReactNode, useState } from 'react';
-import { flushSync } from 'react-dom';
-import { createRoot } from 'react-dom/client';
 import { fullyRead } from '../../../core/readLines.js';
 import type { LineRange } from '../../../core/reviewedFiles.js';
-import { AgentButton, Button, Mount } from '../bridge.js';
+import { AgentButton, Button, Mount, type Shell } from '../bridge.js';
 import { githubField } from '../conversation/mentions.js';
 import { $, el } from '../dom.js';
 import { markViewed, selectedReadIds, unmarkRead } from '../files/marks.js';
@@ -70,12 +68,10 @@ export function ComposerBox({ draft }: { readonly draft: Composer }): ReactNode 
   return <div className={draftClass(github)}><ComposerParts draft={draft} /></div>;
 }
 
-/** `ComposerBox` for code that builds the page with DOM calls. */
-export function composerBox(draft: Composer): HTMLElement {
+/** `ComposerBox` for code that builds the page with DOM calls: the box, and what a React parent portals into it. */
+export function composerShell(draft: Composer): Shell {
   const box = el('div', draftClass(draft.target === 'github' && !received.current?.localMode));
-  const root = createRoot(box);
-  flushSync(() => { root.render(<ComposerParts draft={draft} />); });
-  return box;
+  return { node: box, key: 'composer', content: <ComposerParts draft={draft} /> };
 }
 
 function ComposerParts({ draft }: { readonly draft: Composer }): ReactNode {

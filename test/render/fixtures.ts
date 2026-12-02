@@ -1088,6 +1088,8 @@ export const scenes: Readonly<Record<string, Scene>> = {
     { preview: { path: statusFile.path, kind: 'html', html: statusPreview, marker: 'lr-frame-fixture' } }],
   saved: { view: 'files', previewing: [statusFile.path] }, width: 1100, height: 900, steps: [
     { scrollTo: '.html-split', expect: '.html-margin > .thread', count: 2, wait: 600, css: ['.html-preview', '', 'background-color', 'rgb(255, 255, 255)'], absent: '.preview-note' },
+    // The preview's threads show only in its margin, not again with the file's other threads.
+    { expect: '#files details.thread', count: 2 },
     // Threads are numbered pins beside the page; a card opens over the page from its pin, on hover or after a click.
     { expect: '.html-margin > .pin', count: 2 }, { absent: '.html-margin > .thread:visible' }, { expect: '.html-margin > .pin:first-of-type', text: '1' },
     { below: ['.html-margin > .pin[data-anchor="h2222222-2222-2222-2222-222222222222"]', '.html-margin > .pin[data-anchor="h1111111-1111-1111-1111-111111111111"]'] },

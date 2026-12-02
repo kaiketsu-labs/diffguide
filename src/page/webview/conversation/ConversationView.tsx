@@ -6,13 +6,13 @@ import type { ConversationComment, TimelineItem } from '../../../core/forge.js';
 import { icons } from '../../icons.js';
 import type { OverviewState } from '../../protocol.js';
 import { Adopt, Fill, IconButton, Mount } from '../bridge.js';
-import { $, el, personAvatar, timeLabel } from '../dom.js';
+import { $, personAvatar, timeLabel } from '../dom.js';
 import { showCommits } from '../range.js';
 import { prefs, save, ui } from '../state.js';
 import { textarea } from '../threads/composer.js';
-import { threadRow } from '../threads/list.js';
+import { ThreadRow } from '../threads/list.js';
 import { commentThreads } from '../threads/model.js';
-import { sending, threadBox } from '../threads/threadBox.js';
+import { ThreadBox, sending } from '../threads/threadBox.js';
 import { post } from '../transport.js';
 import type { CommentPlace, Intent } from '../types.js';
 import { commentBody, commentTools } from './comment.js';
@@ -88,18 +88,16 @@ function CommentCard({ item, layout }: { readonly item: Item; readonly layout: C
   const verb = item.kind === 'review' ? reviewVerbs[item.state] : 'commented';
   const threads = commentThreads(item.id);
   const comments = item.kind === 'review' ? reviewComments(item) : [];
-  const list = el('ul', 'review-comments');
-  list.append(...comments.map(({ thread, message }) => threadRow({ ...thread, source: 'github', text: message.body, messages: [message] }, 'github')));
   return <div className="timeline-item comment" id={'comment-' + item.id}>
     <div className="msg">
       <Head tick={layout.tick} make={() => nameLine(personAvatar(item.avatarUrl, item.authorName ?? item.author, item.author), item.author, [verb, ...timeLabel(item.createdAt), ...item.edited ? ['edited'] : []], { tools: commentTools(item, place) })} />
       <div className="msg-main">
         {item.bodyHtml.trim() || item.kind !== 'review' ? <Fill as="div" className="dom" version={version} make={() => commentBody(item, place)} /> : null}
         {commentAsks.has(item.id) ? <CommentAsk comment={item} place={place} /> : null}
-        {threads.length ? <Fill as="div" className="dom" version={version} make={() => threads.map(threadBox)} /> : null}
+        {threads.length ? <div className="dom">{threads.map((thread) => <ThreadBox key={thread.id + ':' + version} thread={thread} />)}</div> : null}
       </div>
     </div>
-    {comments.length ? <Adopt node={list} /> : null}
+    {comments.length ? <ul className="review-comments">{comments.map(({ thread, message }) => <ThreadRow key={thread.id} thread={{ ...thread, source: 'github', text: message.body, messages: [message] }} kind="github" />)}</ul> : null}
   </div>;
 }
 

@@ -9,7 +9,7 @@ import type { DiffSide } from '../../protocol.js';
 import { Adopt, IconButton } from '../bridge.js';
 import { $, icon } from '../dom.js';
 import { DiffTable, tableRows } from '../files/DiffTable.js';
-import { FileHeadActions, HeadActions, PathParts, PreviewAction, mountedView, viewRoot } from '../files/FilesView.js';
+import { FileHeadActions, HeadActions, PathParts, Preview, PreviewAction, mountedView, viewRoot } from '../files/FilesView.js';
 import { changeBadge, iconNode, localMark } from '../files/nav.js';
 import { mediaNode, previewKind, previewNode, previewOnly } from '../files/preview.js';
 import { renderFiles } from '../files/render.js';
@@ -204,7 +204,7 @@ function StepFile({ entry, file }: { readonly entry: StepEntry; readonly file: F
   let content: ReactNode = null;
   if (showPreview && kind === 'media') content = <Adopt node={mediaNode(file)} />;
   else if (file.binary) content = <div className="note muted">Binary file not shown.</div>;
-  else if (showPreview) content = <Adopt node={previewNode(file, threads, placed)} />;
+  else if (showPreview) content = <Preview built={previewNode(file, threads, placed)} />;
   else if (!spans.length) content = <div className="note muted">{file.change === 'renamed' ? 'Renamed without changes.' : 'No content changes.'}</div>;
   else if (!isCollapsed) content = <StepTables entry={entry} file={file} placed={placed} />;
   return <div className={'file step' + (isCollapsed ? ' collapsed' : '')} data-path={step.path}>

@@ -1,7 +1,16 @@
 /** React pieces that let DOM-built elements and markup live inside a React tree. */
 import { type ButtonHTMLAttributes, type ReactNode, memo, useCallback, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { icons } from '../icons.js';
 import { setLabel } from './dom.js';
+
+/** An element DOM code built, and the React content its parent component portals into it. */
+export interface Shell { readonly node: HTMLElement; readonly key: string; readonly content: ReactNode }
+
+/** Renders each shell's content into its element, so DOM-built pages hold React parts without roots of their own. */
+export function Shells({ shells }: { readonly shells: readonly Shell[] }): ReactNode {
+  return <>{shells.map((shell) => createPortal(shell.content, shell.node, shell.key))}</>;
+}
 
 /** Shows an element built by DOM code in place, without a wrapper: React renders the same tag and the element's attributes and children move into it. The element's own listeners do not come along. */
 export function Adopt({ node }: { readonly node: HTMLElement }): ReactNode {
