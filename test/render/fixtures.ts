@@ -331,7 +331,7 @@ const hoverChecks = (width: number): Step[] => [
   { shot: `header-hover-branch-${width}.png` },
   { hover: '#title' }, { after: ['#edit-title', '#title'] }, { after: ['#head .toolbar', '#edit-title'] }, { css: ['#edit-title', '', 'opacity', '1'] }, ...width > 760 ? [{ after: ['#byline', '#edit-title'] } as Step] : [],
   { shot: `header-hover-title-${width}.png` },
-  { hover: '#byline .base-ref .ref' }, { click: '#change-base', expect: '.base-menu' }, { inside: ['.base-menu', 'body'] }, { shot: `header-menu-base-${width}.png` }, { press: 'Escape' },
+  { hover: '#byline .base-ref .ref' }, { noScroll: true }, { click: '#change-base', expect: '.base-menu' }, { inside: ['.base-menu', 'body'] }, { shot: `header-menu-base-${width}.png` }, { press: 'Escape' },
   // Escape gives focus back to the pencil that opened the menu.
   { expect: '#change-base:focus-visible' }, { shot: `header-focus-pencil-${width}.png` }, { press: 'Shift+Tab' }, { expect: '#byline .base-ref .ref:focus-visible' }, { css: ['#byline .base-ref .ref .copy', '', 'opacity', '1'] }, { shot: `header-focus-${width}.png` },
 ];
