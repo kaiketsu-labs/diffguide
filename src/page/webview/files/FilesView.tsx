@@ -5,12 +5,12 @@ import { type Root, createRoot } from 'react-dom/client';
 import type { FileFolder } from '../../../core/fileTree.js';
 import type { FileDiff } from '../../../core/unifiedDiff.js';
 import { icons } from '../../icons.js';
-import { Adopt, Fill, IconButton } from '../bridge.js';
+import { Adopt, IconButton } from '../bridge.js';
 import { guideIntro } from '../guide/model.js';
 import { collapsed, hostName, prefs, previewing, received, save } from '../state.js';
-import { fileComposerBox, openFileComposer } from '../threads/composer.js';
+import { FileComposerBox, openFileComposer } from '../threads/composer.js';
 import { standalone } from '../threads/model.js';
-import { threadBox } from '../threads/threadBox.js';
+import { ThreadBox } from '../threads/threadBox.js';
 import { post } from '../transport.js';
 import type { Thread } from '../types.js';
 import { DiffTable, tableRows } from './DiffTable.js';
@@ -241,13 +241,14 @@ const FileBox = memo(function FileBox({ path }: { readonly path: string }): Reac
     </div>
     {/* A new diff element per version: off screen, only a new one keeps its predecessor's height (keepDiffSizes), a reused one grows and moves the reader. */}
     <div key={version} className="diff" style={{ '--diff-rows': String(file.hunks.reduce((count, hunk) => count + hunk.lines.length + 1, 0)) } as CSSProperties}>
-      {own.length || fileDraft ? <Fill as="div" className="file-threads" version={version} make={() => [...own.map(threadBox), ...fileDraft ? [fileComposerBox(fileDraft)] : []]} /> : null}
-      {outside.length ? <Fill as="div" className="outside" version={version} make={() => {
-        const note = document.createElement('div');
-        note.className = 'muted';
-        note.textContent = 'Comments on lines this diff does not show';
-        return [note, ...outside.map(threadBox)];
-      }} /> : null}
+      {own.length || fileDraft ? <div className="file-threads">
+        {own.map((thread) => <ThreadBox key={thread.source + ':' + thread.id} thread={thread} />)}
+        {fileDraft ? <FileComposerBox draft={fileDraft} /> : null}
+      </div> : null}
+      {outside.length ? <div className="outside">
+        <div className="muted">Comments on lines this diff does not show</div>
+        {outside.map((thread) => <ThreadBox key={thread.source + ':' + thread.id} thread={thread} />)}
+      </div> : null}
       {content}
       {table}
     </div>

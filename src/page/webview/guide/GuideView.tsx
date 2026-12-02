@@ -6,7 +6,7 @@ import { rangeReadIds } from '../../../core/readLines.js';
 import type { FileDiff } from '../../../core/unifiedDiff.js';
 import { icons } from '../../icons.js';
 import type { DiffSide } from '../../protocol.js';
-import { Adopt, Fill, IconButton } from '../bridge.js';
+import { Adopt, IconButton } from '../bridge.js';
 import { $, icon } from '../dom.js';
 import { DiffTable, tableRows } from '../files/DiffTable.js';
 import { FileHeadActions, HeadActions, PathParts, PreviewAction, mountedView, viewRoot } from '../files/FilesView.js';
@@ -15,7 +15,7 @@ import { mediaNode, previewKind, previewNode, previewOnly } from '../files/previ
 import { renderFiles } from '../files/render.js';
 import { collapsed, prefs, previewing, received, save } from '../state.js';
 import { standalone } from '../threads/model.js';
-import { chapterThread, threadBox } from '../threads/threadBox.js';
+import { ChapterThread, ThreadBox } from '../threads/threadBox.js';
 import { post } from '../transport.js';
 import type { Composer, Thread } from '../types.js';
 import { setGroupViewed, setStepViewed } from './actions.js';
@@ -173,7 +173,8 @@ function ChapterSide({ entry, where }: { readonly entry: StepEntry; readonly whe
     <h2 className="chapter-title">{step.title ?? step.path.split('/').at(-1) ?? step.path}</h2>
     {step.transition ? <p className="chapter-transition">{step.transition}</p> : null}
     {step.note ? <Prose step={step} part={part} /> : null}
-    {note ? <Fill as="div" className="chapter-talk" version={version} make={() => [chapterThread(note)]} /> : null}
+    {/* A new version draws the conversation afresh, as the rest of the step's box is. */}
+    {note ? <div className="chapter-talk"><ChapterThread key={version} thread={note} /></div> : null}
   </div>;
 }
 
@@ -223,7 +224,7 @@ function StepFile({ entry, file }: { readonly entry: StepEntry; readonly file: F
     {/* A new diff element per version: off screen, only a new one keeps its predecessor's height (keepDiffSizes), a reused one grows and moves the reader. */}
     <div key={version} className="diff">
       {step.fileNote && !(step.note ?? '').includes(step.fileNote) ? <div className="file-note">{step.fileNote}</div> : null}
-      {own.length ? <Fill as="div" className="file-threads" version={version} make={() => own.map(threadBox)} /> : null}
+      {own.length ? <div className="file-threads">{own.map((thread) => <ThreadBox key={thread.source + ':' + thread.id} thread={thread} />)}</div> : null}
       {content}
     </div>
   </div>;

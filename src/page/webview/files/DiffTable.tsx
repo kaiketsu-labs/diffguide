@@ -8,8 +8,8 @@ import type { DiffSide } from '../../protocol.js';
 import { Fill, IconButton } from '../bridge.js';
 import { citedLines } from '../guide/model.js';
 import { prefs, received } from '../state.js';
-import { composerBox } from '../threads/composer.js';
-import { threadBox } from '../threads/threadBox.js';
+import { ComposerBox } from '../threads/composer.js';
+import { ThreadBox } from '../threads/threadBox.js';
 import type { Composer, Thread } from '../types.js';
 import { linesFit } from './filters.js';
 import { annotationBox, annotationsOf, unmarkRead } from './marks.js';
@@ -25,6 +25,8 @@ export type RowSpec =
   | { readonly kind: 'line'; readonly key: string; readonly line: DiffLine; readonly sel: boolean }
   | { readonly kind: 'pair'; readonly key: string; readonly left: DiffLine | undefined; readonly right: DiffLine | undefined; readonly sel: Sel }
   | { readonly kind: 'inline'; readonly key: string; readonly className: string; readonly make: () => Node }
+  | { readonly kind: 'thread'; readonly key: string; readonly thread: Thread }
+  | { readonly kind: 'composer'; readonly key: string; readonly draft: Composer }
   | { readonly kind: 'read'; readonly key: string; readonly count: number; readonly runKey: string; readonly open: boolean; readonly ids: readonly string[] }
   | { readonly kind: 'gap'; readonly key: string; readonly tools: readonly { readonly label: string; readonly title: string; readonly onClick: () => void }[]; readonly text: string | undefined }
   | { readonly kind: 'header'; readonly key: string; readonly text: string };
@@ -57,7 +59,7 @@ export function tableRows(file: FileDiff, threads: readonly Thread[], placed: Se
       for (const thread of threads) {
         if (placed.has(thread.id) || thread.outdated || thread.side !== side || thread.endLine !== line || !linesFit(side)) continue;
         placed.add(thread.id);
-        push({ kind: 'inline', key: 't:' + thread.id, className: 'inline', make: () => threadBox(thread) });
+        push({ kind: 'thread', key: 't:' + thread.id, thread });
       }
       if (side === 'new' && !hidden) {
         for (const note of notes) {
@@ -66,7 +68,7 @@ export function tableRows(file: FileDiff, threads: readonly Thread[], placed: Se
           push({ kind: 'inline', key: 'n:' + note.endLine, className: 'inline annotation', make: () => annotationBox(note) });
         }
       }
-      if (draft?.side === side && draft.end === line) push({ kind: 'inline', key: 'composer', className: 'inline', make: () => composerBox(draft) });
+      if (draft?.side === side && draft.end === line) push({ kind: 'composer', key: 'composer', draft });
     }
   };
   const lineRow = (line: DiffLine, hidden = false): void => {
@@ -168,6 +170,8 @@ export function DiffTable({ file, rows, threads, draft, version }: { readonly fi
         case 'line': return <LineRow key={row.key} line={row.line} path={path} single={single} sel={row.sel} citedNew={row.line.newLine !== undefined && cited.has(row.line.newLine)} fitOld={fits.old} fitNew={fits.new} />;
         case 'pair': return <PairRow key={row.key} left={row.left} right={row.right} path={path} sel={row.sel} citedNew={row.right?.newLine !== undefined && cited.has(row.right.newLine)} fitOld={fits.old} fitNew={fits.new} />;
         case 'inline': return <tr key={row.key} className={row.className}><Fill as="td" colSpan={widths.length} version={version} make={() => [row.make()]} /></tr>;
+        case 'thread': return <tr key={row.key} className="inline"><td colSpan={widths.length}><ThreadBox key={version} thread={row.thread} /></td></tr>;
+        case 'composer': return <tr key={row.key} className="inline"><td colSpan={widths.length}><ComposerBox key={version} draft={row.draft} /></td></tr>;
         case 'header': return <tr key={row.key} className="hunk"><td colSpan={widths.length}>{row.text}</td></tr>;
         case 'gap': return <tr key={row.key} className="hunk"><td colSpan={widths.length}>
           {row.tools.length ? <span className="expand">{row.tools.map((tool) => <button key={tool.label} title={tool.title} onClick={tool.onClick}>{tool.label}</button>)}</span> : null}
