@@ -73,17 +73,22 @@
     "package": "node scripts/package.mjs"
   },
   "dependencies": {
+    "@base-ui/react": "1.9.0",
     "@modelcontextprotocol/sdk": "1.32.2",
     "highlight.js": "11.12.0",
     "jsonc-parser": "3.3.1",
     "markdown-it": "15.0.3",
     "parse5": "8.1.1",
     "pdfjs-dist": "6.5.438",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
     "vscode-oniguruma": "2.0.1",
     "vscode-textmate": "9.3.2"
   },
   "devDependencies": {
     "@types/node": "^22.20.7",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
     "@types/vscode": "1.100.0",
     "@vscode/vsce": "4.1.1",
     "esbuild": "0.28.2",
@@ -611,7 +616,9 @@
         },
         "diffGuide.gitlabHosts": {
           "type": "array",
-          "items": { "type": "string" },
+          "items": {
+            "type": "string"
+          },
           "default": [],
           "description": "Self-managed GitLab hosts, such as gitlab.example.com. Repositories with a remote on gitlab.com, on these hosts or on the GITLAB_HOST host use GitLab."
         }

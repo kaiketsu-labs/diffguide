@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Menus work from the keyboard and with screen readers: arrow keys move through their rows, the pickers keep typing in the search field while arrows mark a row, and Escape closes a menu and returns to its button.
 - The tabs are lighter: medium-weight labels with plain grey counts.
 - Viewed is a pill that turns green with a check once the file is viewed.
 - The merge card opens with whether the PR can merge and why not in one sentence, then Reviews and Checks as their own sections with counts, failing checks first, and the merge controls in a footer.

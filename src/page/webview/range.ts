@@ -5,7 +5,7 @@ import type { DiffRange } from '../protocol.js';
 import { checkMark, commitStats, commitTitle } from './conversation/timeline.js';
 import { $, button, el, icon, timeLabel } from './dom.js';
 import { copyRef } from './header/pullRequest.js';
-import { closeToolbarMenu, openToolbarMenu } from './menus.js';
+import { type MenuEntry, openMenu, rowCheck } from './Menu.js';
 import { setView } from './render.js';
 import { guided, prefs, received } from './state.js';
 import { post } from './transport.js';
@@ -167,38 +167,38 @@ export function renderRangeControls(): void {
 
 /** The range menu: all changes, since your last review, or commits; click a commit for its changes, Shift-click another for the commits between. */
 export function openRangeMenu(): void {
+  openMenu({ trigger: 'range', anchor: $('tabs-row'), className: 'range-menu', entries: rangeEntries });
+}
+
+function rangeEntries(): MenuEntry[] {
   const commits = rangeCommits();
   const index = (oid: string): number => commits.findIndex((commit) => commit.oid === oid);
   const [low, high] = received.diffRange.kind === 'commits' ? [index(received.diffRange.from), index(received.diffRange.to)] : [-1, -1];
-  const pick = (next: DiffRange): void => { closeToolbarMenu(); requestFiles(next, prefs.whitespace); };
-  const rows = [rangeRow([el('span', 'text', 'All changes'), el('span', 'muted', commits.length === 1 ? '1 commit' : commits.length + ' commits')], received.diffRange.kind === 'all', () => pick({ kind: 'all' }))];
+  const pick = (next: DiffRange): void => { requestFiles(next, prefs.whitespace); };
+  const entries = [rangeRow([el('span', 'text', 'All changes'), el('span', 'muted', commits.length === 1 ? '1 commit' : commits.length + ' commits')], received.diffRange.kind === 'all', () => pick({ kind: 'all' }))];
   if (received.current?.conversation?.lastReviewedCommit) {
     const since = sinceCommits().length;
-    rows.push(rangeRow([el('span', 'text', 'Since your last review'), ...since ? [el('span', 'muted', since === 1 ? '1 commit' : since + ' commits')] : []], received.diffRange.kind === 'since', () => pick({ kind: 'since' })));
+    entries.push(rangeRow([el('span', 'text', 'Since your last review'), ...since ? [el('span', 'muted', since === 1 ? '1 commit' : since + ' commits')] : []], received.diffRange.kind === 'since', () => pick({ kind: 'since' })));
   }
   const unpushed = received.current?.unpushed ?? [];
   const [firstLocal, lastLocal] = [unpushed[0], unpushed.at(-1)];
   if (firstLocal && lastLocal) {
     const range: DiffRange = { kind: 'commits', from: firstLocal.oid, to: lastLocal.oid };
-    rows.push(rangeRow([el('span', 'text', 'Not pushed'), el('span', 'muted', unpushed.length === 1 ? '1 commit' : unpushed.length + ' commits')], sameRange(received.diffRange, range), () => pick(range)));
+    entries.push(rangeRow([el('span', 'text', 'Not pushed'), el('span', 'muted', unpushed.length === 1 ? '1 commit' : unpushed.length + ' commits')], sameRange(received.diffRange, range), () => pick(range)));
   }
   // Newest first; `at` stays the oldest-first index the Shift-click range uses.
   commits.map((commit, at) => [commit, at] as const).reverse().forEach(([commit, at]) => {
     const local = isUnpushed(commit.oid);
-    const row = rangeRow([hashChip(commit.oid), el('span', 'text', commit.headline), ...cell(local ? [el('span', 'chip', 'Not pushed')] : checkMark(commit)), ...commitStats(commit), el('span', 'muted', commit.author), ...cell(timeLabel(commit.createdAt))],
+    entries.push(rangeRow([hashChip(commit.oid), el('span', 'text', commit.headline), ...cell(local ? [el('span', 'chip', 'Not pushed')] : checkMark(commit)), ...commitStats(commit), el('span', 'muted', commit.author), ...cell(timeLabel(commit.createdAt))],
       low >= 0 && at >= low && at <= high, (shift) => {
         const anchor = shift && rangeAnchor !== undefined ? index(rangeAnchor) : -1;
         if (anchor < 0) { rangeAnchor = commit.oid; pick({ kind: 'commits', from: commit.oid, to: commit.oid }); return; }
         const [from, to] = anchor <= at ? [commits[anchor], commit] : [commit, commits[anchor]];
         if (from && to) pick({ kind: 'commits', from: from.oid, to: to.oid });
-      });
-    row.title = commitTitle(commit);
-    row.classList.add('commit');
-    if (local) row.classList.add('unpushed');
-    rows.push(row);
+      }, commitTitle(commit), 'commit' + (local ? ' unpushed' : '')));
   });
-  const hint = el('div', 'muted menu-hint', commits.length > 1 ? 'Shift-click a second commit to see the commits between.' : received.current?.conversation ? '' : 'Loading commits…');
-  openToolbarMenu('range', hint.textContent ? [...rows, hint] : rows, 'range-menu');
+  const hint = commits.length > 1 ? 'Shift-click a second commit to see the commits between.' : received.current?.conversation ? '' : 'Loading commits…';
+  return hint ? [...entries, { kind: 'note', text: hint, className: 'menu-hint' }] : entries;
 }
 
 /** One grid cell: the node, or an empty one so the columns stay in place. */
@@ -206,13 +206,6 @@ function cell(nodes: HTMLElement[]): HTMLElement[] {
   return nodes.length ? nodes : [el('span')];
 }
 
-function rangeRow(content: Node[], checked: boolean, choose: (shift: boolean) => void): HTMLElement {
-  const row = el('button', 'picker-row range-row');
-  row.setAttribute('role', 'menuitemcheckbox');
-  row.setAttribute('aria-checked', String(checked));
-  const mark = icon(icons.check);
-  mark.classList.add('check');
-  row.append(mark, ...content);
-  row.addEventListener('click', (event) => { choose(event.shiftKey); });
-  return row;
+function rangeRow(content: Node[], checked: boolean, choose: (shift: boolean) => void, title?: string, className = ''): MenuEntry {
+  return { kind: 'check', cells: [rowCheck(), ...content], checked, close: true, button: true, className: ('range-row ' + className).trim(), change: (_on, shift) => { choose(shift); }, ...title === undefined ? {} : { title } };
 }

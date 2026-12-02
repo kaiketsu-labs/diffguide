@@ -6,7 +6,7 @@ import type { GuideGroup } from '../../core/prAnalysis.js';
 import type { MarkedRange } from '../../core/readLines.js';
 import type { FileDiff } from '../../core/unifiedDiff.js';
 import { icons } from '../icons.js';
-import type { DiffRange, DiffSide, FileIcons, OverviewState, PickTarget } from '../protocol.js';
+import type { DiffRange, DiffSide, FileIcons, OverviewState } from '../protocol.js';
 import { $ } from './dom.js';
 import { api } from './transport.js';
 import type { Ask, Composer, FileComposer, Order, View } from './types.js';
@@ -68,8 +68,6 @@ export function save(): void {
   api.setState({ layout: prefs.layout, view: prefs.view, order: prefs.order, peekWidth: prefs.peekWidth, folders: prefs.folders, collapsed: Object.fromEntries(collapsed), previewing: [...previewing], composer: prefs.composer, fileComposer: prefs.fileComposer, showArchived: prefs.showArchived, guideInFiles: prefs.guideInFiles, replies: Object.fromEntries(replies), publishing: Object.fromEntries(publishing),
     range: prefs.wantedRange ?? received.diffRange, whitespace: prefs.whitespace, filter: prefs.fileFilter, hideViewed: prefs.hideViewed, hiddenTypes: [...hiddenTypes], closedFiles: [...closedFiles], conversationDraft: prefs.conversationDraft, conversationFolded: prefs.conversationFolded, allFiles: prefs.allFiles, listHidden: prefs.listHidden, navWidth: prefs.navWidth, ...pageKey === undefined ? {} : { pageKey } });
 }
-/** The open reviewer, assignee or label picker; it saves on close when `selected` differs from `initial`. */
-interface Picker { readonly what: PickTarget; readonly initial: ReadonlySet<string>; readonly selected: Set<string>; readonly node: HTMLElement; readonly list: HTMLElement }
 
 export interface Prefs {
   layout: Layout;
@@ -155,11 +153,8 @@ export const hostName = (): string => received.current?.features.name ?? 'GitHub
 export const hostIcon = (): string => hostName() === 'GitHub' ? icons.github : icons.gitlab;
 
 export interface Ui {
-  /** The open menu under a Files toolbar button: the range or the file filter. */
-  toolbarMenu: { readonly anchor: string; readonly node: HTMLElement } | undefined;
   /** Whether the Conversation card shows its older entries; it shows only the latest ones on long PRs. */
   conversationAll: boolean;
-  emojiFor: string | undefined;
   mergeMethod: MergeMethod;
   asking: Ask | undefined;
   /** The reviewer whose review the dismiss form is open for, and the reason typed so far. */
@@ -176,7 +171,6 @@ export interface Ui {
   author: boolean;
   /** The description is open for editing, so redraws leave it alone. */
   editingBody: boolean;
-  picker: Picker | undefined;
   pickerOptions: PickerOptions | undefined;
   pickerError: string | undefined;
   baseBranches: readonly string[] | string | undefined;
@@ -198,9 +192,7 @@ export interface Ui {
   navFrame: number;
 }
 export const ui: Ui = {
-  toolbarMenu: undefined,
   conversationAll: false,
-  emojiFor: undefined,
   mergeMethod: 'squash',
   asking: undefined,
   dismissing: undefined,
@@ -213,7 +205,6 @@ export const ui: Ui = {
   pushing: false,
   author: true,
   editingBody: false,
-  picker: undefined,
   pickerOptions: undefined,
   pickerError: undefined,
   baseBranches: undefined,

@@ -331,8 +331,9 @@ const hoverChecks = (width: number): Step[] => [
   { shot: `header-hover-branch-${width}.png` },
   { hover: '#title' }, { after: ['#edit-title', '#title'] }, { after: ['#head .toolbar', '#edit-title'] }, { css: ['#edit-title', '', 'opacity', '1'] }, ...width > 760 ? [{ after: ['#byline', '#edit-title'] } as Step] : [],
   { shot: `header-hover-title-${width}.png` },
-  { hover: '#byline .base-ref .ref' }, { click: '#change-base', expect: '.base-menu' }, { inside: ['.base-menu', 'body'] }, { shot: `header-menu-base-${width}.png` }, { press: 'Escape' },
-  { press: 'Shift+Tab' }, { expect: '#change-base:focus-visible' }, { shot: `header-focus-pencil-${width}.png` }, { press: 'Shift+Tab' }, { expect: '#byline .base-ref .ref:focus-visible' }, { css: ['#byline .base-ref .ref .copy', '', 'opacity', '1'] }, { shot: `header-focus-${width}.png` },
+  { hover: '#byline .base-ref .ref' }, { noScroll: true }, { click: '#change-base', expect: '.base-menu' }, { inside: ['.base-menu', 'body'] }, { shot: `header-menu-base-${width}.png` }, { press: 'Escape' },
+  // Escape gives focus back to the pencil that opened the menu.
+  { expect: '#change-base:focus-visible' }, { shot: `header-focus-pencil-${width}.png` }, { press: 'Shift+Tab' }, { expect: '#byline .base-ref .ref:focus-visible' }, { css: ['#byline .base-ref .ref .copy', '', 'opacity', '1'] }, { shot: `header-focus-${width}.png` },
 ];
 const headerFits = (width: number): Scene => scene(longHeader, [
   { css: ['#byline', '', 'padding-right', '0px'] }, { tallest: ['#claude-chip', 30] }, { inside: ['#claude-chip .chip-new', '#claude-chip'] }, { inside: ['#claude-chip', '#claude-chip'] },
@@ -505,6 +506,11 @@ const conversationChecks = (width: number): Step[] => [
   { press: 'ControlOrMeta+Shift+V', expect: '#conversation-form .md-preview' }, { expect: '#conversation-form .field-preview[aria-pressed=true]' }, { absent: '#conversation-form textarea' }, { shot: `conversation-preview-${width}.png` },
   { press: 'ControlOrMeta+Shift+V', expect: '#conversation-form textarea' }, { value: ['#conversation-form textarea', 'Looks **good** to me'] }, { absent: '#conversation-form .md-preview' },
   { click: '#conversation-form .field-preview', expect: '#conversation-form .md-preview' }, { click: '#conversation-form .field-preview', absent: '#conversation-form .md-preview' },
+  // Asking the agent about a comment: the field takes focus, Escape drops it, Cmd+Enter sends.
+  { center: timelineComment }, { hover: `${timelineComment} .msg-main` }, { click: `${timelineComment} button[aria-label="Ask the agent about this comment"]`, expect: '.thread.draft textarea:focus' },
+  { press: 'Escape', absent: '.thread.draft' },
+  { hover: `${timelineComment} .msg-main` }, { click: `${timelineComment} button[aria-label="Ask the agent about this comment"]`, expect: '.thread.draft textarea:focus' },
+  { fill: ['.thread.draft textarea', 'Is the batch size fixed?'] }, { press: 'ControlOrMeta+Enter', expect: '.thread.draft button.agent:has-text("Sending")' },
 ];
 const conversationScene = (width: number): Scene => scene(conversationState, conversationChecks(width), { width, height: 900, saved: { view: 'overview' } });
 const conversationScenes: Record<string, Scene> = Object.fromEntries(widths.map((width) => [`conversation-${width}`, conversationScene(width)]));
@@ -698,15 +704,23 @@ export const scenes: Readonly<Record<string, Scene>> = {
   'files-tab-760': filesTabScene(760, treeChecks(760), [...headChecks(760), ...citedChecks(760), ...threadChecks(760)]),
   // Sidebar toggle and collapse-all moved into the View menu.
   'files-tab-view-menu': filesTabScene(1280, [
-    { click: '#view-menu', expect: '.toolbar-menu .picker-list > .layout-seg:first-child' }, { expect: '.toolbar-menu .layout-seg button[aria-pressed=true]', text: 'Unified' }, { expect: '.toolbar-menu .layout-seg button', count: 2 }, { tallest: ['.toolbar-menu .layout-seg', 32] }, { inside: ['#diff-controls .toolbar-menu', 'body'] }, { onScreen: '#diff-controls .toolbar-menu' }, { below: ['#diff-controls .toolbar-menu', '#tabs-row'] },
-    { click: '.toolbar-menu .layout-seg button:text-is("Split")', expect: '.toolbar-menu .layout-seg button[aria-pressed=true]', text: 'Split' }, { expect: '.toolbar-menu' }, { click: '.toolbar-menu .layout-seg button:text-is("Unified")', expect: '.toolbar-menu .layout-seg button[aria-pressed=true]', text: 'Unified' },
-    { expect: '.toolbar-menu .picker-row:has-text("File list")' }, { expect: '.toolbar-menu .picker-row:has-text("Collapse all files")' }, { expect: '.toolbar-menu .picker-row:has-text("Collapse all comments")' }, { inside: ['.toolbar-menu', 'body'] }, { after: ['.toolbar-menu .picker-row:has(input:checked) .check', '.toolbar-menu .picker-row:has(input:checked) .text'] },
+    { click: '#view-menu', expect: '.toolbar-menu .picker-list > .layout-seg:first-child' }, { expect: '.toolbar-menu .layout-seg button[aria-checked=true]', text: 'Unified' }, { expect: '.toolbar-menu .layout-seg button', count: 2 }, { tallest: ['.toolbar-menu .layout-seg', 32] }, { inside: ['#diff-controls .toolbar-menu', 'body'] }, { onScreen: '#diff-controls .toolbar-menu' }, { below: ['#diff-controls .toolbar-menu', '#tabs-row'] },
+    { click: '.toolbar-menu .layout-seg button:text-is("Split")', expect: '.toolbar-menu .layout-seg button[aria-checked=true]', text: 'Split' }, { expect: '.toolbar-menu' }, { click: '.toolbar-menu .layout-seg button:text-is("Unified")', expect: '.toolbar-menu .layout-seg button[aria-checked=true]', text: 'Unified' },
+    { expect: '.toolbar-menu .picker-row:has-text("File list")' }, { expect: '.toolbar-menu .picker-row:has-text("Collapse all files")' }, { expect: '.toolbar-menu .picker-row:has-text("Collapse all comments")' }, { inside: ['.toolbar-menu', 'body'] }, { after: ['.toolbar-menu .picker-row[aria-checked=true] .check', '.toolbar-menu .picker-row[aria-checked=true] .text'] },
     { after: ['#tab-files', '#tab-conversation'] }, { after: ['#tab-guide', '#tab-files'] }, { css: ['#reviewed', '', 'font-variant-numeric', 'tabular-nums'] }, { css: ['#tab-files', '', 'font-weight', '500'] }, { css: ['#files-count', '', 'background-color', 'rgba(0, 0, 0, 0)'] }, { shot: 'files-tab-view-menu.png' },
     { click: '.toolbar-menu .picker-row:has-text("Collapse all files")', expect: '.file.collapsed', count: 7 }, { click: '.toolbar-menu .picker-row:has-text("Collapse all files")', absent: '.file.collapsed' },
     { click: '.toolbar-menu .picker-row:has-text("File list")', expect: '#files-layout.list-hidden' }, { absent: '#nav-col:visible' }, { absent: '#nav-toggle.filtered' },
   ]),
   'files-tab-view-menu-760': filesTabScene(760, [
     { click: '#view-menu', expect: '.toolbar-menu .picker-list > .layout-seg:first-child' }, { inside: ['#diff-controls .toolbar-menu', 'body'] }, { onScreen: '#diff-controls .toolbar-menu' }, { below: ['#diff-controls .toolbar-menu', '#tabs-row'] }, { noScroll: true }, { shot: 'files-tab-view-menu-760.png' },
+  ]),
+  // Keyboard and screen reader contract of a toolbar menu: menu role, expanded state, arrows between rows, Escape back to the button.
+  'files-tab-view-menu-keyboard': filesTabScene(1280, [
+    { click: '#view-menu', expect: '#view-menu[aria-expanded=true]' }, { expect: '#diff-controls .toolbar-menu[role=menu]' },
+    { focus: '.toolbar-menu [role=menuitemcheckbox]:has-text("Hide whitespace changes")' },
+    { press: 'ArrowDown', expect: '.toolbar-menu [role=menuitemcheckbox]:has-text("Group files by folder"):focus' },
+    { press: 'ArrowUp', expect: '.toolbar-menu [role=menuitemcheckbox]:has-text("Hide whitespace changes"):focus' },
+    { press: 'Escape', absent: '#diff-controls .toolbar-menu' }, { expect: '#view-menu:focus' }, { expect: '#view-menu[aria-expanded=false]' },
   ]),
   // A range other than all changes names itself on the button, or on its icon's tip when the row is tight.
   ...Object.fromEntries(widths.map((width): [string, Scene] => [`tabs-range-${width}`, { ...filesTabScene(width, [
@@ -821,6 +835,14 @@ export const scenes: Readonly<Record<string, Scene>> = {
   'overview-pick-labels': scene(pullRequest, [
     { click: '#pick-labels', expect: '#details-box .picker input[placeholder="Filter labels"]' },
   ], { saved: { view: 'overview' } }),
+  // Keyboard and screen reader contract of the picker: combobox role, expanded state, focus kept in the search while arrows mark rows, Escape back to the button.
+  'overview-pick-keyboard': scene({ ...pullRequest, details: { ...pullRequest.details!, labels: [{ name: 'bug', color: 'd73a4a' }, { name: 'enhancement', color: 'a2eeef' }] } }, [
+    { click: '#pick-labels', expect: '#pick-labels[aria-expanded=true]' }, { expect: '#details-box .picker input[role=combobox]:focus' },
+    { press: 'ArrowDown', expect: '.picker .picker-row:nth-child(1)[data-highlighted]' }, { expect: '.picker input[role=combobox]:focus' }, { expect: '.picker input[aria-activedescendant]' },
+    { press: 'ArrowDown', expect: '.picker .picker-row:nth-child(2)[data-highlighted]' }, { absent: '.picker .picker-row:nth-child(1)[data-highlighted]' },
+    { press: 'ArrowUp', expect: '.picker .picker-row:nth-child(1)[data-highlighted]' },
+    { press: 'Escape', absent: '#details-box .picker' }, { expect: '#pick-labels:focus' }, { expect: '#pick-labels[aria-expanded=false]' },
+  ], { saved: { view: 'overview' } }),
   'overview-pick-milestone': scene(pullRequest, [
     { click: '#pick-milestone', expect: '#details-box .picker input[placeholder="Filter milestones"]' },
   ], { saved: { view: 'overview' } }),
@@ -902,6 +924,9 @@ export const scenes: Readonly<Record<string, Scene>> = {
     // A selection across a removed and an added line spans both sides, so it offers nothing.
     { click: '.file[data-path="src/auth/user.ts"] .thread.draft button:has-text("Cancel")' },
     { drag: ['.file[data-path="src/auth/user.ts"] tr.del td.code', '.file[data-path="src/auth/user.ts"] td.code[data-line="5"]'], absent: '#selection-comment:visible' },
+    // Pressing a line number picks that line for a comment.
+    { click: '.file[data-path="src/auth/user.ts"] td.num.pick[data-side="new"]:text-is("2")', expect: '.file[data-path="src/auth/user.ts"] .thread.draft', text: 'New comment' },
+    { expect: '.file[data-path="src/auth/user.ts"] td.code.sel[data-line="2"]' }, { absent: '.file[data-path="src/auth/user.ts"] td.code.sel[data-line="3"]' },
   ], { saved: { view: 'code' } }),
   'find-typing': scene(pullRequest, [
     { press: 'ControlOrMeta+F' },
@@ -1063,6 +1088,8 @@ export const scenes: Readonly<Record<string, Scene>> = {
     { preview: { path: statusFile.path, kind: 'html', html: statusPreview, marker: 'lr-frame-fixture' } }],
   saved: { view: 'files', previewing: [statusFile.path] }, width: 1100, height: 900, steps: [
     { scrollTo: '.html-split', expect: '.html-margin > .thread', count: 2, wait: 600, css: ['.html-preview', '', 'background-color', 'rgb(255, 255, 255)'], absent: '.preview-note' },
+    // The preview's threads show only in its margin, not again with the file's other threads.
+    { expect: '#files details.thread', count: 2 },
     // Threads are numbered pins beside the page; a card opens over the page from its pin, on hover or after a click.
     { expect: '.html-margin > .pin', count: 2 }, { absent: '.html-margin > .thread:visible' }, { expect: '.html-margin > .pin:first-of-type', text: '1' },
     { below: ['.html-margin > .pin[data-anchor="h2222222-2222-2222-2222-222222222222"]', '.html-margin > .pin[data-anchor="h1111111-1111-1111-1111-111111111111"]'] },
@@ -1110,7 +1137,7 @@ export const scenes: Readonly<Record<string, Scene>> = {
     { send: { notice: { text: 'Claude needs your input to sync.', show: 'sync-question' } }, expect: '#notice', text: 'Claude needs your input to sync.' },
     { expect: '#sync-ask:not([hidden]) #sync-reply', text: 'Should the doubled delay apply to' },
     { click: '#notice button', absent: '#notice span', shot: 'sync-question.png' },
-    { click: '#sync-cancel', absent: '#sync-ask:not([hidden])' },
+    { click: '#sync-cancel', absent: '#sync-reply' }, { css: ['#sync-ask', '', 'display', 'none'] },
   ], { saved: { view: 'overview' } }),
   // The page shows before GitHub sends the conversation; Merge waits for its merge state.
   conversationLoading: scene(withoutConversation, [

@@ -11,33 +11,25 @@ import { contextLines } from './table.js';
 /** The diff line each drawn code cell shows. */
 export const cellLines = new WeakMap<HTMLElement, DiffLine>();
 
-export function code(line: DiffLine, side: '' | 'add' | 'del'): HTMLTableCellElement {
-  const cell = el('td', 'code' + (side ? ' ' + side : ''));
-  cell.innerHTML = line.html;
-  cellLines.set(cell, line);
-  if (line.kind !== 'del' && line.newLine !== undefined) cell.dataset.line = String(line.newLine);
-  return cell;
+/** A line-number cell that takes a comment: its side, and its line, which is its text. */
+function pickedCell(target: EventTarget | null): { path: string; side: DiffSide; line: number } | undefined {
+  const cell = target instanceof Element ? target.closest<HTMLElement>('td.num.pick') : null;
+  const { path, side } = cell?.dataset ?? {};
+  return cell && path !== undefined && (side === 'old' || side === 'new') ? { path, side, line: Number(cell.textContent) } : undefined;
 }
 
-export function num(value: number | undefined, path: string, side: DiffSide): HTMLTableCellElement {
-  const cell = el('td', 'num', value === undefined ? '' : String(value));
-  if (value !== undefined && linesFit(side)) {
-    cell.classList.add('pick');
-    cell.dataset.path = path;
-    cell.dataset.side = side;
-    cell.title = 'Comment on this line. Drag or Shift-click to select a range.';
-    cell.addEventListener('mousedown', (event) => {
-      if (event.button !== 0) return;
-      event.preventDefault();
-      ui.drag = { path, side, from: value, to: value };
-      paintDrag();
-    });
-    cell.addEventListener('mouseenter', () => {
-      if (ui.drag && ui.drag.path === path && ui.drag.side === side && ui.drag.to !== value) { ui.drag.to = value; paintDrag(); }
-    });
-  }
-  return cell;
-}
+// One listener pair for every diff table on the page, wherever it is drawn.
+document.addEventListener('mousedown', (event) => {
+  const picked = event.button === 0 ? pickedCell(event.target) : undefined;
+  if (!picked) return;
+  event.preventDefault();
+  ui.drag = { path: picked.path, side: picked.side, from: picked.line, to: picked.line };
+  paintDrag();
+});
+document.addEventListener('mouseover', (event) => {
+  const picked = ui.drag ? pickedCell(event.target) : undefined;
+  if (ui.drag && picked && ui.drag.path === picked.path && ui.drag.side === picked.side && ui.drag.to !== picked.line) { ui.drag.to = picked.line; paintDrag(); }
+});
 
 export function paintDrag(): void {
   for (const cell of document.querySelectorAll('.drag-sel')) cell.classList.remove('drag-sel');

@@ -6,7 +6,8 @@ import { icons } from '../../icons.js';
 import { $, agentButton, button, el, icon, setTip, stateIcon, timeLabel, titled } from '../dom.js';
 import { jump } from '../files/table.js';
 import { tokenCount } from '../header/connect.js';
-import { askInMenu, menuRow, openToolbarMenu } from '../menus.js';
+import { closeMenu, openPanel, rowCheck } from '../Menu.js';
+import { askInMenu } from '../menus.js';
 import { collapsed, received, save, ui } from '../state.js';
 import { elapsed, stepLog } from '../status.js';
 import { allThreads, localThreads } from '../threads/model.js';
@@ -312,15 +313,24 @@ function reviewLane(name: HTMLElement, status: string, busy: boolean, steps: rea
   return node;
 }
 
-/** The Review button, its reviewer menu, and the review's live and finished cards. */
+/** The review's live and finished cards; the Review button and its reviewer menu are drawn with Claude's menu. */
 export function showReview(): void {
   const review = received.current?.review;
-  $('review-tools').hidden = review === undefined;
   if (review === undefined) { $('claude-review').replaceChildren(); return; }
   ui.reviewPicks = review.picked;
-  const start = $<HTMLButtonElement>('agent-review');
-  start.replaceChildren(icon(review.running ? icons.stop : icons.agentReview), review.running ? 'Stop review' : review.result ? 'Rerun review' : 'Review');
   renderReviewCard();
+}
+
+/** The Review button: stop the review while it runs, else start one with the picked reviewers and the focus typed in its menu. */
+export function startOrStopReview(): void {
+  $('error').textContent = '';
+  if (received.current?.review?.running) post({ action: 'review-stop' });
+  else {
+    const focus = ui.reviewFocus.trim();
+    post({ action: 'review', reviewers: ui.reviewPicks ?? reviewers, ...focus ? { focus } : {} });
+    ui.reviewFocus = '';
+    closeMenu('review-pick');
+  }
 }
 
 /** The review's stage while it runs, or that it failed, for the Claude chip. */
@@ -329,11 +339,22 @@ export function reviewStatus(): string | undefined {
   return review?.running ? 'Review · ' + stageLabels[review.live?.stage ?? 'triage'][0] : review?.error ? 'Review failed' : undefined;
 }
 
+/** Which reviewers Claude runs, and what it should look at first. */
 export function openReviewMenu(): void {
-  const rows = reviewers.map((name) => menuRow([reviewerInfo[name].label, el('span', 'muted', reviewerInfo[name].description)], ui.reviewPicks?.includes(name) === true, (on) => {
-    ui.reviewPicks = reviewers.filter((other) => other === name ? on : ui.reviewPicks?.includes(other) === true);
-    post({ action: 'review-pick', reviewers: ui.reviewPicks });
-  }));
+  const rows = reviewers.map((name) => {
+    const row = el('label', 'picker-row');
+    const box = el('input');
+    box.type = 'checkbox';
+    box.checked = ui.reviewPicks?.includes(name) === true;
+    box.addEventListener('change', () => {
+      ui.reviewPicks = reviewers.filter((other) => other === name ? box.checked : ui.reviewPicks?.includes(other) === true);
+      post({ action: 'review-pick', reviewers: ui.reviewPicks });
+    });
+    const text = el('span', 'text');
+    text.append(reviewerInfo[name].label, el('span', 'muted', reviewerInfo[name].description));
+    row.append(box, rowCheck(), text);
+    return row;
+  });
   const focus = el('textarea', 'review-focus');
   focus.id = 'review-focus';
   focus.rows = 2;
@@ -341,5 +362,9 @@ export function openReviewMenu(): void {
   focus.setAttribute('aria-label', 'Focus');
   focus.value = ui.reviewFocus;
   focus.addEventListener('input', () => { ui.reviewFocus = focus.value; });
-  openToolbarMenu('review-pick', [el('div', 'muted picker-note', 'Reviewers'), ...rows, el('div', 'muted picker-note', 'Remembered for this repository.'), el('div', 'muted picker-note', 'Focus'), focus], 'review-menu');
+  const list = el('div', 'picker-list');
+  list.append(el('div', 'muted picker-note', 'Reviewers'), ...rows, el('div', 'muted picker-note', 'Remembered for this repository.'), el('div', 'muted picker-note', 'Focus'), focus);
+  const node = el('div', 'picker toolbar-menu review-menu');
+  node.append(list);
+  openPanel({ trigger: 'review-pick', node });
 }

@@ -12,12 +12,12 @@ import { forgetPreviews, medias, previews } from './files/preview.js';
 import { isLarge, renderFiles } from './files/render.js';
 import { openFind } from './find.js';
 import { contextLines, jump } from './files/table.js';
-import { renderConnectMenu } from './header/connect.js';
+import { connectFailed, renderConnectMenu } from './header/connect.js';
 import { pushEnded } from './header/actions.js';
 import { closeMergeMenu } from './header/merge.js';
-import { closeTitleForm, renderLinked } from './header/pullRequest.js';
-import { renderBaseMenu, renderReviewers } from './header/reviewers.js';
-import { closeToolbarMenu, renderPicker } from './menus.js';
+import { closeTitleForm } from './header/pullRequest.js';
+import { closeDismissForm, renderBaseMenu } from './header/reviewers.js';
+import { closeMenu, redrawMenus } from './Menu.js';
 import { closeReviewForm } from './review/finish.js';
 import { peeks, probes, renderPeek, showLink } from './peek.js';
 import { render, revealGroup, revealStep } from './render.js';
@@ -147,7 +147,7 @@ export function onExtensionMessage(data: ExtensionMessage): void {
   if (data.done === 'merge') closeMergeMenu();
   if (data.done === 'push') pushEnded(true);
   if (data.done === 'title') closeTitleForm();
-  if (data.done === 'dismiss') { ui.dismissing = undefined; if (received.current) renderReviewers(received.current, true); }
+  if (data.done === 'dismiss') closeDismissForm();
   if (data.done === 'suggestions') { batch.clear(); renderBatch(); }
   if (data.done === 'conversation') {
     sending.delete('conversation');
@@ -164,7 +164,7 @@ export function onExtensionMessage(data: ExtensionMessage): void {
     if (received.current) renderConversation(received.current, true);
     renderFiles([allThreads().find((thread) => thread.messages.some((entry) => 'id' in entry && entry.id === id))?.path]);
   }
-  if (data.done === 'link') { closeToolbarMenu(); if (received.current) renderLinked(received.current); }
+  if (data.done === 'link') closeMenu('page-menu-button');
   if (data.done === 'body') { ui.editingBody = false; if (received.current) render(received.current); }
   if (data.done === 'file-composer') {
     sending.delete('file-composer');
@@ -203,10 +203,10 @@ export function onExtensionMessage(data: ExtensionMessage): void {
   if (data.branches) { ui.baseBranches = data.branches; renderBaseMenu(); }
   if (data.conversations || data.conversationsError !== undefined) { received.conversations = data.conversations ?? data.conversationsError; renderConnectMenu(); }
   if (data.runningReady && received.connectView === 'preparing') { received.connectView = 'running'; renderConnectMenu(); }
-  if (data.error !== undefined && received.connectView === 'preparing' && ui.toolbarMenu?.anchor === 'connect') closeToolbarMenu();
+  if (data.error !== undefined) connectFailed();
   if (data.branchesError !== undefined) { ui.baseBranches = data.branchesError; renderBaseMenu(); }
-  if (data.pickerOptions) { ui.pickerOptions = data.pickerOptions; ui.pickerError = undefined; renderPicker(); }
-  if (data.pickerError !== undefined) { ui.pickerError = data.pickerError; renderPicker(); }
+  if (data.pickerOptions) { ui.pickerOptions = data.pickerOptions; ui.pickerError = undefined; redrawMenus(); }
+  if (data.pickerError !== undefined) { ui.pickerError = data.pickerError; redrawMenus(); }
   if (data.idle) setBusy(false);
   if (data.stale) setStale(true);
   if (data.pageKey !== undefined) setPageKey(data.pageKey);

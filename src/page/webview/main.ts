@@ -1,10 +1,6 @@
 /** Entry of the review page script: wires the page controls and starts the page. */
-import { reviewers } from '../../core/contracts.js';
-import type { ReviewEvent } from '../../core/forge.js';
 import { blockBrowserShortcuts } from '../browserShortcuts.js';
 import type { ExtensionMessage } from '../protocol.js';
-import { closeClaudeMenu, toggleClaudeMenu } from './claude/panel.js';
-import { attachMentions } from './conversation/mentions.js';
 import { renderConversation } from './conversation/timeline.js';
 import { setupCodeCopy } from './codeCopy.js';
 import { $, closestTo, relativeTime } from './dom.js';
@@ -16,23 +12,18 @@ import { setupChapterLinks } from './guide/links.js';
 import { setupFind } from './find.js';
 import { frameParking, renderFiles } from './files/render.js';
 import { paintDrag, pick, setupSelectionComment } from './files/selection.js';
-import { openConnectMenu, openContextMenu } from './header/connect.js';
-import { clickMerge, closeMergeForm, closeMergeMenu, fadeChecks, openMethodMenu, openUpdateMenu, toggleMergeMenu } from './header/merge.js';
-import { fitPush, openPageMenu, openUnpushedMenu, pushCommits } from './header/actions.js';
-import { editBody, editTitle } from './header/pullRequest.js';
-import { askInMenu, closePicker, closeToolbarMenu, openPicker, stopAsking } from './menus.js';
+import { fitPush } from './header/actions.js';
+import { mountHeader } from './header/Header.js';
+import { stopAsking } from './menus.js';
 import { onExtensionMessage } from './messages.js';
 import { closePeek, columnAt, lookupTarget, peeks, probeAt, renderPeek, showLink, showPeekWidth } from './peek.js';
 import { fitRange, openRangeMenu } from './range.js';
 import { onShortcut, render, setView } from './render.js';
-import { closeReviewForm, pickVerdict, toggleReviewForm } from './review/finish.js';
-import { openReviewMenu } from './review/review.js';
 import { initial, prefs, received, save, ui } from './state.js';
 import { changePullRequest, clearNotice, elapsed } from './status.js';
 import { sendThemeColors } from './theme.js';
 import { hideThreadHover, threadHover } from './threads/list.js';
 import { batch } from './threads/suggestions.js';
-import { stopClaude } from './threads/threadBox.js';
 import { post } from './transport.js';
 
 document.addEventListener('mouseup', (event) => {
@@ -61,13 +52,6 @@ document.addEventListener('mouseover', () => {
 }, { passive: true });
 document.addEventListener('scroll', hideThreadHover, { capture: true, passive: true });
 
-$('page-menu-button').addEventListener('click', openPageMenu);
-$('push-menu').addEventListener('click', openUnpushedMenu);
-$('push').addEventListener('click', pushCommits);
-$('retry').addEventListener('click', () => post({ action: 'retry' }));
-$('stop-claude').addEventListener('click', stopClaude);
-$('connect').addEventListener('click', openConnectMenu);
-$('context').addEventListener('click', openContextMenu);
 // Re-rendered working chips join the page clock instead of restarting their animation.
 document.addEventListener('animationstart', (event) => {
   if (event.animationName !== 'orb' || !(event.target instanceof Element)) return;
@@ -141,12 +125,6 @@ $('peek-open').addEventListener('click', () => {
 $('tab-guide').addEventListener('click', () => { setView('code', 'guide'); });
 $('tab-files').addEventListener('click', () => { setView('code', 'files'); });
 $('tab-conversation').addEventListener('click', () => { setView('overview'); });
-$('finish-review').addEventListener('click', toggleReviewForm);
-$('status-button').addEventListener('click', () => toggleMergeMenu());
-$('checks').addEventListener('scroll', fadeChecks);
-$('merge-head').addEventListener('click', () => toggleMergeMenu(true));
-for (const choice of $('verdicts').querySelectorAll<HTMLButtonElement>('[data-verdict]')) choice.addEventListener('click', () => { pickVerdict(choice.dataset.verdict as ReviewEvent); });
-$('pending-list').addEventListener('click', closeReviewForm);
 $('range').addEventListener('click', openRangeMenu);
 $<HTMLInputElement>('file-filter').value = prefs.fileFilter;
 $('file-filter').addEventListener('input', () => { prefs.fileFilter = $<HTMLInputElement>('file-filter').value; applyFilters(); });
@@ -182,91 +160,16 @@ $('nav-resize').addEventListener('dblclick', () => { prefs.navWidth = undefined;
 showListToggle();
 $('fold-conversation').addEventListener('click', () => { prefs.conversationFolded = !prefs.conversationFolded; save(); if (received.current) renderConversation(received.current, true); });
 $('filter-menu').setAttribute('aria-pressed', String(filtersOn()));
-document.addEventListener('pointerdown', (event) => {
-  if (event.target instanceof Node && !$('claude-anchor').contains(event.target)) closeClaudeMenu();
-  if (event.target instanceof Node && !$('bar-review').contains(event.target)) closeReviewForm();
-  if (event.target instanceof Node && !$('status-anchor').contains(event.target) && !$('merge-head').contains(event.target)) closeMergeMenu();
-  if (ui.toolbarMenu && event.target instanceof Node && !ui.toolbarMenu.node.contains(event.target) && !(document.getElementById(ui.toolbarMenu.anchor)?.contains(event.target) ?? false)) closeToolbarMenu();
-  if (ui.emojiFor !== undefined && event.target instanceof Element && !event.target.closest('.reactions, .add-reaction')) {
-    ui.emojiFor = undefined;
-    renderFiles();
-    if (received.current) renderConversation(received.current, true);
-  }
-});
 window.addEventListener('keydown', onShortcut);
 $('commit-batch').addEventListener('click', () => { if (batch.size) changePullRequest({ action: 'commit-suggestions', picked: [...batch.values()] }); });
-$('approve-runs').addEventListener('click', () => {
-  const count = received.current?.conversation?.awaitingApproval.length ?? 0;
-  askInMenu('approve-runs', 'Run ' + (count === 1 ? 'the workflow' : count + ' workflows') + ' from this fork? It runs code the fork\'s author wrote. Review changes to workflow files first.',
-    'Approve and run', () => changePullRequest({ action: 'approve-runs' }));
-});
-$('update-branch').addEventListener('click', openUpdateMenu);
-$('method').addEventListener('click', openMethodMenu);
-$('auto-merge').addEventListener('click', () => clickMerge(true));
-$('auto-merge-off').addEventListener('click', () => changePullRequest({ action: 'auto-merge-off' }));
-$('dequeue').addEventListener('click', () => changePullRequest({ action: 'dequeue' }));
-$('merge-cancel').addEventListener('click', closeMergeForm);
-attachMentions($<HTMLTextAreaElement>('review'), $('review-box'));
 $('view-menu').addEventListener('click', openViewMenu);
-$('claude-chip').addEventListener('click', toggleClaudeMenu);
-$('agent-review').addEventListener('click', () => {
-  $('error').textContent = '';
-  if (received.current?.review?.running) post({ action: 'review-stop' });
-  else {
-    const focus = ui.reviewFocus.trim();
-    post({ action: 'review', reviewers: ui.reviewPicks ?? reviewers, ...focus ? { focus } : {} });
-    ui.reviewFocus = '';
-    closeToolbarMenu();
-  }
-});
-$('review-pick').addEventListener('click', openReviewMenu);
-$('conflict-send').addEventListener('click', () => {
-  const answer = $<HTMLTextAreaElement>('conflict-answer');
-  if (!answer.value.trim()) { answer.focus(); return; }
-  $('error').textContent = '';
-  post({ action: 'fix-conflicts', text: answer.value });
-  answer.value = '';
-});
-$('conflict-cancel').addEventListener('click', () => post({ action: 'dismiss-conflict-question' }));
-$('sync-send').addEventListener('click', () => {
-  const answer = $<HTMLTextAreaElement>('sync-answer');
-  if (!answer.value.trim()) { answer.focus(); return; }
-  $('error').textContent = '';
-  post({ action: 'sync', text: answer.value });
-  answer.value = '';
-  $('sync-ask').hidden = true;
-});
-$('sync-cancel').addEventListener('click', () => {
-  $('sync-ask').hidden = true;
-  post({ action: 'dismiss-sync-question' });
-});
-$('fix-conflicts').addEventListener('click', () => {
-  $('error').textContent = '';
-  $<HTMLButtonElement>('fix-conflicts').disabled = true;
-  post({ action: 'fix-conflicts' });
-});
-$('edit-title').addEventListener('click', editTitle);
-$('title').addEventListener('click', () => { if (received.current?.details?.canEdit === true && document.getElementById('title-form') === null) editTitle(); });
-$('edit-body').addEventListener('click', editBody);
-for (const what of ['reviewers', 'assignees', 'labels', 'milestone'] as const) $('pick-' + what).addEventListener('click', () => openPicker(what));
-document.addEventListener('pointerdown', (event) => {
-  if (ui.picker && event.target instanceof Node && !ui.picker.node.contains(event.target) && !$('pick-' + ui.picker.what).contains(event.target)) closePicker(true);
-});
-window.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape' && ui.picker) closePicker(false);
-  if (event.key === 'Escape' && ui.toolbarMenu) closeToolbarMenu();
-  else if (event.key === 'Escape') { closeClaudeMenu(); closeReviewForm(); closeMergeMenu(); }
-  if (event.key === 'Escape' && ui.asking) stopAsking();
-});
-$('merge').addEventListener('click', () => {
-  if (received.current?.conversation?.merge.mergeQueue) changePullRequest({ action: 'enqueue' });
-  else clickMerge(false);
-});
+window.addEventListener('keydown', (event) => { if (event.key === 'Escape' && ui.asking) stopAsking(); });
 window.addEventListener('message', (event: MessageEvent) => {
   const frame = event.source ? [...document.querySelectorAll<HTMLIFrameElement>('iframe.html-preview')].find((node) => node.contentWindow === event.source) : undefined;
   if (frame) frameMessage(frame, event.data);
   else onExtensionMessage(event.data as ExtensionMessage);
 });
+mountHeader();
 render(initial.state);
 window.addEventListener('scroll', () => {
   if (ui.navFrame || prefs.view === 'overview') return;

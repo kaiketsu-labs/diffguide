@@ -17,6 +17,8 @@ await build({
 
 await build({
   entryPoints: { overview: 'src/page/webview/main.ts' },
+  minify: true,
+  define: { 'process.env.NODE_ENV': '"production"' },
   outdir: 'dist',
   bundle: true,
   platform: 'browser',

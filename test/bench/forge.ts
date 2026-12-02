@@ -1,4 +1,4 @@
-import type { ChangeRequestConversation, ChangeRequestDetails, ChangeRequestVersion, ConversationComment, Forge, RemoteThread, TimelineItem } from '../../src/core/forge.js';
+import { type ChangeRequestConversation, type ChangeRequestDetails, type ChangeRequestVersion, type ConversationComment, type Forge, githubFeatures, type RemoteThread, type TimelineItem } from '../../src/core/forge.js';
 
 /**
  * Median GitHub response times in ms, measured on 2026-11-13 with `GitHubApiProvider` against microsoft/vscode#347805
@@ -70,7 +70,7 @@ export function benchForge(fixture: { readonly paths: readonly string[]; readonl
     readRepository: () => ({ name: 'bench/repo', url: 'https://github.com/bench/repo' }),
   };
   const forge = new Proxy({}, {
-    get: (_, method: string) => method === 'then' ? undefined : async (): Promise<unknown> => {
+    get: (_, method: string) => method === 'features' ? githubFeatures : method === 'then' ? undefined : async (): Promise<unknown> => {
       const start = clock();
       await new Promise((resolve) => { setTimeout(resolve, (githubLatency[method] ?? 0) * scale); });
       calls.push({ method, start, end: clock() });

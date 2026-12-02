@@ -2,7 +2,8 @@
 import type { ChangeRequestConversation, ConversationComment, HideReason, ReactionContent, ReactionCount } from '../../../core/forge.js';
 import { icons } from '../../icons.js';
 import { $, button, el, icon } from '../dom.js';
-import { askInline, askRow, closeToolbarMenu, menuRow, openToolbarMenu } from '../menus.js';
+import { closeMenu, openMenu, openPanel } from '../Menu.js';
+import { askInline, askRow } from '../menus.js';
 import { previewTabs } from '../messages.js';
 import { hostName, ui } from '../state.js';
 import { sending } from '../threads/threadBox.js';
@@ -32,29 +33,31 @@ export function reactionsRow(subject: string, reactions: readonly ReactionCount[
     chip.disabled = !canReact;
     row.append(chip);
   }
-  if (canReact && ui.emojiFor === subject) {
+  return row;
+}
+
+/** The add-reaction button, which sits with a comment's hover tools instead of under every comment; it opens the eight reactions to pick from. */
+export function addReactionButton(subject: string, reactions: () => readonly ReactionCount[]): HTMLButtonElement {
+  const add = toolButton(icons.reaction, 'Add reaction', () => {
     const pop = el('span', 'emoji-pop');
     for (const content of Object.keys(reactionEmoji) as ReactionContent[]) {
-      const on = reactions.some((reaction) => reaction.content === content && reaction.viewerReacted);
-      const option = button(reactionEmoji[content], () => react(subject, content, !on));
+      const on = reactions().some((reaction) => reaction.content === content && reaction.viewerReacted);
+      const option = button(reactionEmoji[content], () => { closeMenu(add.id); react(subject, content, !on); });
       option.title = reactionNames[content];
       option.setAttribute('aria-pressed', String(on));
       pop.append(option);
     }
-    row.append(pop);
-  }
-  return row;
-}
-
-/** The add-reaction button, which sits with a comment's hover tools instead of under every comment. */
-export function addReactionButton(subject: string, redraw: () => void): HTMLButtonElement {
-  const add = toolButton(icons.reaction, 'Add reaction', () => { ui.emojiFor = ui.emojiFor === subject ? undefined : subject; redraw(); });
+    const row = add.closest('.msg, .desc')?.querySelector<HTMLElement>('.reactions');
+    openPanel({ trigger: add.id, node: pop, inline: true, ...row ? { container: row } : {} });
+  });
+  add.id = 'react-' + subject;
   add.classList.add('add-reaction');
+  add.setAttribute('aria-haspopup', 'true');
+  add.setAttribute('aria-expanded', 'false');
   return add;
 }
 
 function react(subject: string, content: ReactionContent, on: boolean): void {
-  ui.emojiFor = undefined;
   $('error').textContent = '';
   post({ action: 'react', id: subject, content, on });
 }
@@ -74,7 +77,7 @@ export function toolButton(svg: string, tip: string, onClick: () => void): HTMLB
 /** Quote, edit, hide and delete, as far as the viewer may. */
 export function commentTools(comment: ConversationComment, place: CommentPlace): HTMLElement {
   const tools = el('span', 'msg-tools');
-  if (comment.canReact && !hiddenComment(comment) && !edits.has(comment.id)) tools.append(addReactionButton(comment.id, place.redraw));
+  if (comment.canReact && !hiddenComment(comment) && !edits.has(comment.id)) tools.append(addReactionButton(comment.id, () => comment.reactions));
   if (place.kind !== 'reviewComment' && comment.body.trim() && !hiddenComment(comment) && !commentAsks.has(comment.id)) {
     tools.append(toolButton(icons.agentAsk, 'Ask the agent about this comment', () => { commentAsks.set(comment.id, ''); ui.focusNext = 'comment-ask:' + comment.id; place.redraw(); }));
   }
@@ -137,10 +140,8 @@ export function commentBody(comment: ConversationComment, place: CommentPlace): 
 
 /** GitHub's reasons to hide a comment, under its Hide button; picking one hides it. */
 function openHideMenu(anchor: string, id: string): void {
-  const rows = hideReasons.map(([reason, label]) => menuRow([label], false, (on) => {
-    if (!on) return;
-    closeToolbarMenu();
-    post({ action: 'hide-comment', id, hide: true, reason });
-  }, true));
-  openToolbarMenu(anchor, [el('div', 'muted picker-note', 'Why hide it?'), ...rows], 'hide-menu');
+  openMenu({ trigger: anchor, className: 'hide-menu', entries: () => [
+    { kind: 'note', text: 'Why hide it?' },
+    ...hideReasons.map(([reason, label]) => ({ kind: 'action', label: [label], run: () => post({ action: 'hide-comment', id, hide: true, reason }) } as const)),
+  ] });
 }
