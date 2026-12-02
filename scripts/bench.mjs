@@ -74,7 +74,7 @@ await build({
 await build({ entryPoints: ['test/bench/sidebar.ts'], outfile: '.bench/sidebar.cjs', alias: { vscode: resolve('test/fakes/vscode.ts') }, loader: { '.md': 'text' }, bundle: true, platform: 'node', target: 'node20', format: 'cjs', logLevel: 'error' });
 await build({ entryPoints: ['test/bench/firstOpen.ts'], outfile: '.bench/firstOpen.cjs', alias: { vscode: resolve('test/fakes/vscode.ts') }, external: ['vscode-oniguruma'], loader: { '.md': 'text' }, bundle: true, platform: 'node', target: 'node20', format: 'cjs', logLevel: 'error' });
 await build({ entryPoints: ['src/hosts/vscode/highlightWorker.ts'], outfile: '.bench/highlight-worker.cjs', external: ['vscode-oniguruma'], bundle: true, platform: 'node', target: 'node20', format: 'cjs', logLevel: 'error' });
-await build({ entryPoints: ['src/page/webview/main.ts'], outfile: '.bench/overview.js', define: { 'process.env.NODE_ENV': '"production"' }, bundle: true, platform: 'browser', target: 'chrome120', format: 'iife', loader: { '.md': 'text' }, logLevel: 'error' });
+await build({ entryPoints: ['src/page/webview/main.ts'], outfile: '.bench/overview.js', minify: true, define: { 'process.env.NODE_ENV': '"production"' }, bundle: true, platform: 'browser', target: 'chrome120', format: 'iife', loader: { '.md': 'text' }, logLevel: 'error' });
 const script = await readFile('.bench/overview.js', 'utf8');
 
 /** One extension-side run in a fresh process, so caches start cold. */
