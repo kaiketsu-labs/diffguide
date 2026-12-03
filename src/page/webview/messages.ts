@@ -2,6 +2,7 @@
 import type { FileDiff } from '../../core/unifiedDiff.js';
 import { uiScale } from '../designTokens.js';
 import type { ExtensionMessage } from '../protocol.js';
+import { agentForm, agentMessageSent, followAgentPanel } from './claude/panel.js';
 import { edits } from './conversation/comment.js';
 import { renderedPreviews } from './conversation/mentions.js';
 import { commentAsks, renderConversation } from './conversation/timeline.js';
@@ -16,6 +17,7 @@ import { connectFailed, renderConnectMenu } from './header/connect.js';
 import { pushEnded } from './header/actions.js';
 import { closeMergeMenu } from './header/merge.js';
 import { closeTitleForm } from './header/pullRequest.js';
+import { notifyHeader } from './header/store.js';
 import { closeDismissForm, renderBaseMenu } from './header/reviewers.js';
 import { closeMenu, redrawMenus } from './Menu.js';
 import { closeReviewForm } from './review/finish.js';
@@ -102,6 +104,7 @@ export function onExtensionMessage(data: ExtensionMessage): void {
   if (data.probe) { probes.set(data.probe.id, data.probe.found); showLink(); }
   if (data.find && $('find-box').hidden) openFind();
   if (data.fontSize !== undefined) document.body.style.setProperty('--ui-scale', String(uiScale(data.fontSize)));
+  if (data.agentPanelOpen !== undefined) followAgentPanel(data.agentPanelOpen);
   if (data.revealStep) revealStep(data.revealStep);
   if (data.revealGroup) revealGroup(data.revealGroup);
   if (data.revealThread) {
@@ -126,6 +129,7 @@ export function onExtensionMessage(data: ExtensionMessage): void {
     pushEnded(false);
     $('error').textContent = data.error;
     if (data.form && sending.delete(data.form)) { renderFiles(); if (received.current) renderConversation(received.current, true); }
+    if (data.form === agentForm) notifyHeader();
   }
   if (data.drafted) {
     const { thread: id, text, github } = data.drafted;
@@ -145,6 +149,7 @@ export function onExtensionMessage(data: ExtensionMessage): void {
   }
   if (data.done === 'review') { $<HTMLTextAreaElement>('review').value = ''; closeReviewForm(); }
   if (data.done === 'merge') closeMergeMenu();
+  if (data.done === agentForm) agentMessageSent();
   if (data.done === 'push') pushEnded(true);
   if (data.done === 'title') closeTitleForm();
   if (data.done === 'dismiss') closeDismissForm();

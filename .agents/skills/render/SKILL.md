@@ -30,7 +30,7 @@ Scenes live in `test/render/fixtures.ts`, typed against `OverviewState` and `Ext
 - `narrow`: Code in Files order at 700 px, half of a 1440 px window.
 - `local`: the local review page.
 
-When a change needs a state no scene shows, add a scene there instead of writing a script in `/tmp`. A step can `click` a selector, check `expect` with `text` or `count`, `scroll` or `scrollTo`, `wait` in ms, and take a `shot`, optionally `full` page. `saved` sets what `getState()` returns, such as `{ view: 'code', order: 'guide' }` or `{ marginThreads: true }`.
+When a change needs a state no scene shows, add a scene there instead of writing a script in `/tmp`. A step can `click` a selector, or `grows` to click one and fail unless its popup grows in through the shared `.pop` animation, check `expect` with `text` or `count`, `scroll` or `scrollTo`, `wait` in ms, and take a `shot`, optionally `full` page. `saved` sets what `getState()` returns, such as `{ view: 'code', order: 'guide' }` or `{ marginThreads: true }`.
 
 ## Limits
 

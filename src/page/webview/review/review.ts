@@ -1,9 +1,9 @@
 /** Review cards: findings, live progress, lanes and usage. */
 import type { AgentStep } from '../../../core/agent.js';
 import { type Finding, type Reviewer, reviewers } from '../../../core/contracts.js';
-import { type DropReason, reviewerInfo, type ReviewLane, type ReviewLaneItem, type ReviewLive, type ReviewStage, reviewStages, type ReviewUsage } from '../../../core/review.js';
+import { type DropReason, reviewerInfo, type ReviewLane, type ReviewLaneItem, type ReviewLive, type ReviewStage, reviewStages, type ReviewUsage, type ReviewView } from '../../../core/review.js';
 import { icons } from '../../icons.js';
-import { $, agentButton, button, el, icon, setTip, stateIcon, timeLabel, titled } from '../dom.js';
+import { $, agentButton, el, icon, setTip, stateIcon, timeLabel, titled } from '../dom.js';
 import { jump } from '../files/table.js';
 import { tokenCount } from '../header/connect.js';
 import { closeMenu, openPanel, rowCheck } from '../Menu.js';
@@ -61,13 +61,18 @@ const dropLabels: Record<DropReason, [string, string]> = {
   unplaced: ['Not placed', 'Its lines are not in the diff'],
 };
 
-/** A running or failed review in Claude's card, and its summary above the files once done: findings by rank, who ran, and every dropped candidate with its reason. */
+/** The run the agent panel shows: one that runs, was stopped or failed. A finished run shows as the summary above the files instead. */
+export function shownRun(review: ReviewView | undefined): ReviewLive | undefined {
+  return review?.running || review?.error !== undefined ? review?.live : undefined;
+}
+
+/** A running, stopped or failed review in the agent panel, and its summary above the files once done: findings by rank, who ran, and every dropped candidate with its reason. */
 function renderReviewCard(): void {
   const card = $('review-card');
   const review = received.current?.review;
   const result = review?.result;
-  const live = review?.running || review?.error !== undefined ? review?.live : undefined;
-  $('claude-review').replaceChildren(...live === undefined || review === undefined ? [] : [reviewLiveCard(live, review.running, review.error)]);
+  const live = shownRun(review);
+  $('claude-review').replaceChildren(...live === undefined || review === undefined ? [] : reviewLiveBody(live, review.running, review.error));
   card.hidden = result === undefined || review?.running === true;
   if (result === undefined || review?.running) { card.replaceChildren(); return; }
   const box = el('details', 'thread review review-card');
@@ -77,8 +82,7 @@ function renderReviewCard(): void {
   box.append(strip('summary', 'review', 'Claude\'s code review of these changes.', [], `${result.candidates} candidates · ${result.dropped.length} dropped`,
     count === 0 ? 'No findings' : count + (count === 1 ? ' finding' : ' findings')));
   const usage = result.usage === undefined ? undefined : usageChip(result.usage);
-  box.querySelector('summary')?.append(...timeLabel(result.createdAt), ...usage ? [usage.chip] : [], clearButton());
-  if (usage) box.append(usage.popover);
+  box.querySelector('summary')?.append(...timeLabel(result.createdAt), ...usage ? [usage] : [], clearButton());
   const findings = localThreads().filter((thread) => thread.source === 'local' && thread.origin === 'review' && thread.archived !== true);
   if (findings.length > 0) {
     const open = findings.filter((thread) => !thread.resolved).length;
@@ -158,10 +162,11 @@ const usageDuration = (ms: number): string => {
 };
 const usageCost = (cost: number): string => cost > 0 && cost < 0.01 ? '<$0.01' : '$' + cost.toFixed(2);
 
+let usageChips = 0;
+
 /** A review's duration and cost as a chip that opens a popover with turns, list-price cost and tokens per model. */
-function usageChip(usage: ReviewUsage): { chip: HTMLButtonElement; popover: HTMLElement } {
+export function usageChip(usage: ReviewUsage): HTMLButtonElement {
   const popover = el('div', 'usage-popover');
-  popover.popover = 'auto';
   const summary = el('dl', 'usage-summary');
   for (const [label, value, tip] of [['Duration', usageDuration(usage.durationMs), ''], ['Turns', String(usage.turns), ''], ['Cost', usageCost(usage.cost), 'API list price, not what a subscription bills']] as const) {
     summary.append(el('dt', '', label), titled(el('dd', '', value), tip));
@@ -195,18 +200,18 @@ function usageChip(usage: ReviewUsage): { chip: HTMLButtonElement; popover: HTML
   }
   const chip = el('button', 'usage-chip', `${usageDuration(usage.durationMs)} · ${usageCost(usage.cost)}`);
   chip.type = 'button';
+  chip.id = 'usage-chip-' + ++usageChips;
+  chip.setAttribute('aria-haspopup', 'true');
+  chip.setAttribute('aria-expanded', 'false');
   titled(chip, 'Time and cost of this review');
   chip.addEventListener('click', (event) => {
     // Inside a card's summary a click would also fold the card.
     event.preventDefault();
     event.stopPropagation();
-    if (popover.matches(':popover-open')) { popover.hidePopover(); return; }
-    const box = chip.getBoundingClientRect();
-    popover.style.top = box.bottom + 4 + 'px';
-    popover.style.right = Math.max(8, window.innerWidth - box.right) + 'px';
-    popover.showPopover();
+    // In the body: a folded card hides its content and the agent panel clips what overflows it.
+    openPanel({ trigger: chip.id, node: popover, container: document.body, focus: false });
   });
-  return { chip, popover };
+  return chip;
 }
 
 const stageLabels: Record<ReviewStage, [string, string]> = {
@@ -218,23 +223,10 @@ const stageLabels: Record<ReviewStage, [string, string]> = {
 };
 const verdictLabels: Record<NonNullable<ReviewLaneItem['verdict']>, string> = { confirmed: 'Confirmed', refuted: 'Refuted', unconfirmed: 'Unconfirmed' };
 
-/** A running or failed review: its stage, the orchestrator's steps and a lane per review agent. */
-function reviewLiveCard(live: ReviewLive, running: boolean, error: string | undefined): HTMLElement {
-  const box = el('section', 'thread review review-card review-live');
-  const head = strip('div', 'review', 'Claude\'s code review of these changes.', [], '', running ? 'Reviewing' : error === 'Stopped.' ? 'Review stopped' : 'Review failed');
-  const time = el('span', 'time', elapsed(live.startedAt, live.endedAt));
-  if (running) time.dataset.since = String(live.startedAt);
-  head.append(time);
-  const usage = live.usage === undefined ? undefined : usageChip(live.usage);
-  if (usage) head.append(usage.chip);
-  if (running) {
-    const stop = button('', () => post({ action: 'review-stop' }), 'icon-button');
-    stop.append(icon(icons.stop));
-    setTip(stop, 'Stop the review');
-    head.append(stop);
-  }
-  box.append(head, ...usage ? [usage.popover] : [], reviewStageBar(live.stage, running));
-  if (!running && error !== undefined && error !== 'Stopped.') box.append(el('div', 'review-error', error));
+/** A run's stages and a lane per review agent, under the head the agent panel draws; agents that never started share one line. */
+function reviewLiveBody(live: ReviewLive, running: boolean, error: string | undefined): HTMLElement[] {
+  const body: HTMLElement[] = [reviewStageBar(live.stage, running)];
+  if (!running && error !== undefined && error !== 'Stopped.') body.push(el('div', 'review-error', error));
   const lanes = el('div', 'review-lanes');
   const working = live.lanes.filter((lane) => lane.endedAt === undefined).length;
   // Agent calls already show as lanes, and while agents work the orchestrator only waits for them.
@@ -242,21 +234,21 @@ function reviewLiveCard(live: ReviewLive, running: boolean, error: string | unde
   const orchestrator = reviewLane(el('span', 'lane-name', 'Orchestrator'), !running ? 'Stopped' : working > 0 ? `Waiting on ${working} ${working === 1 ? 'reviewer' : 'reviewers'}` : '', running && working === 0, orchestratorSteps, running ? live.startedAt : undefined, running ? 'active' : error === undefined || error === 'Stopped.' ? 'idle' : 'failed');
   orchestrator.classList.add('orchestrator');
   lanes.append(orchestrator);
+  const unstarted: Reviewer[] = [];
   for (const [index, reviewer] of live.reviewers.entries()) {
     const lane = live.lanes.find((candidate) => candidate.reviewer === reviewer);
     const [tag] = agentTags([reviewer]);
     if (tag === undefined) continue;
-    if (lane === undefined) {
-      const later = reviewStages.indexOf(live.stage) > reviewStages.indexOf('candidates');
-      lanes.append(reviewLane(tag, later || !running ? 'Did not run' : 'Waiting', false, [], undefined, 'idle'));
-      continue;
-    }
+    if (lane === undefined) { unstarted.push(reviewer); continue; }
     const busy = running && lane.endedAt === undefined;
     const node = reviewLane(tag, laneStatus(lane, busy), busy, lane.steps, busy ? lane.startedAt : undefined, busy ? 'active' : lane.failed ? 'failed' : lane.endedAt === undefined ? 'idle' : 'done', lane, (index + 1) * orbPhaseMs);
     lanes.append(node);
   }
-  box.append(lanes);
-  return box;
+  if (unstarted.length > 0) {
+    const later = reviewStages.indexOf(live.stage) > reviewStages.indexOf('candidates');
+    lanes.append(el('div', 'lane-unstarted muted', (later || !running ? 'Did not run: ' : 'Waiting: ') + unstarted.map((name) => reviewerInfo[name].label).join(', ')));
+  }
+  return [...body, lanes];
 }
 
 const stageIcons: Record<ReviewStage, string> = { triage: icons.triage, candidates: icons.candidates, select: icons.rank, verify: icons.verify, report: icons.report };
@@ -267,10 +259,11 @@ function reviewStageBar(stage: ReviewStage, running: boolean): HTMLElement {
   reviewStages.forEach((name, index) => {
     const [label, tip] = stageLabels[name];
     const state = index < at ? 'done' : index === at ? (running ? 'now' : 'stopped') : 'next';
-    const item = titled(el('li', state), tip);
+    // Only the current stage shows its name, so the bar fits the narrow panel; the others name it in their tip.
+    const item = titled(el('li', state), label + ': ' + tip);
     const mark = el('span', 'stage-icon');
     mark.append(icon(stageIcons[name]));
-    item.append(mark, label);
+    item.append(mark, el('span', 'stage-label', label));
     bar.append(item);
   });
   return bar;

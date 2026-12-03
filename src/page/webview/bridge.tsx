@@ -49,7 +49,7 @@ export function Button({ label, ...props }: { readonly label: string } & Omit<Bu
 
 /** A button that sends to the agent, as `agentButton` in dom.ts builds it. */
 export function AgentButton({ intent, label, filled = intent === 'ask', ...props }: { readonly intent: 'ask' | 'implement' | 'draft'; readonly label: string; readonly filled?: boolean } & Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children' | 'className' | 'dangerouslySetInnerHTML'>): ReactNode {
-  const svg = intent === 'ask' ? icons.agentAsk : intent === 'draft' ? icons.agentDraft : icons.agentImplement;
+  const svg = intent === 'ask' ? icons.ask : intent === 'draft' ? icons.edit : icons.implement;
   return <button {...props} className={filled ? 'agent' : 'agent-outline'} dangerouslySetInnerHTML={{ __html: svg + escapeText(label) }} />;
 }
 

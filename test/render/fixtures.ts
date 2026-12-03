@@ -1,4 +1,5 @@
 import type { AgentStep } from '../../src/core/agent.js';
+import { reviewers } from '../../src/core/contracts.js';
 import { type ForgeFeatures, githubFeatures } from '../../src/core/forge.js';
 import { changeBlocks } from '../../src/core/prAnalysis.js';
 import type { DiffLine, FileDiff } from '../../src/core/unifiedDiff.js';
@@ -14,6 +15,8 @@ export interface Scene {
   readonly saved?: Record<string, unknown>;
   readonly width?: number;
   readonly height?: number;
+  /** Show the agent panel open; scenes show it folded unless they set this. */
+  readonly agentPanel?: boolean;
   readonly steps: readonly Step[];
 }
 
@@ -26,6 +29,8 @@ export interface Step {
   /** Two selectors: press the mouse in the first's text, drag to the second's and let go. */
   readonly drag?: readonly [string, string];
   readonly click?: string;
+  /** Click a selector and fail unless the popup it opens grows in through the shared `.pop` animation. */
+  readonly grows?: string;
   /** A selector and the text to type into it, replacing what it holds. */
   readonly fill?: readonly [string, string];
   /** A key or chord for the focused element, in Playwright's names, such as `ControlOrMeta+F`. */
@@ -76,6 +81,8 @@ export interface Step {
   readonly level?: readonly [string, string];
   /** A selector whose whole box must lie inside the window, such as a menu that opens near its bottom edge. */
   readonly onScreen?: string;
+  /** What the user hits at the middle of this selector is inside it: nothing covers it and no ancestor clips it. */
+  readonly topmost?: string;
   /** The page must not scroll sideways: nothing may stick out past the window's right edge. */
   readonly noScroll?: true;
   /** Two selectors whose text must rest on the same baseline, such as a label and its value in one row. */
@@ -194,9 +201,23 @@ function threadWorking(count: number, path = 'src/auth/user.ts'): OverviewState 
 // The extension's own status texts, which start with "Claude".
 const claudeIdle: OverviewState = { ...pullRequest, claude: { text: 'Claude idle', running: false, retry: false }, review: { running: false, picked: ['correctness'] } };
 const claudeWorking: OverviewState = { ...working, claude: { ...working.claude, text: 'Claude · Reading src/api/client.ts' }, review: { running: false, picked: ['correctness'] } };
+/** The PR with a question about the whole PR too, newest of its messages. */
+const withWholePullRequestQuestion: OverviewState = { ...claudeIdle, threads: [...claudeIdle.threads, {
+  id: '55555555-5555-5555-5555-555555555555', location: 'Conversation', text: 'Why a new cache here?', status: 'Waiting', path: '', side: 'new', startLine: 1, endLine: 1, scope: 'pullRequest', resolved: false,
+  messages: [{ author: 'human', html: '<p>Why a new cache here?</p>', createdAt: ago(1), intent: 'ask' }],
+}] };
 const claudeReviewing: OverviewState = { ...pullRequest, review: { running: true, picked: ['correctness'], live: {
   reviewers: ['correctness'], stage: 'candidates', startedAt: now - 40_000, orchestrator: [{ verb: 'Read', target: 'src/auth/user.ts', done: true }],
   lanes: [{ reviewer: 'correctness', phase: 'candidates', startedAt: now - 30_000, steps: [{ verb: 'Grep', target: 'parseUser', done: false }] }],
+} } };
+
+/** A stopped review in the panel: two reviewers handed back, four never started. */
+const reviewStopped: OverviewState = { ...claudeIdle, review: { running: false, picked: [...reviewers], error: 'Stopped.', live: {
+  reviewers: [...reviewers], stage: 'select', startedAt: now - 125_000, endedAt: now - 3_000, orchestrator: [{ verb: 'Read', target: 'src/auth/user.ts', done: true }],
+  lanes: [
+    { reviewer: 'correctness', phase: 'candidates', startedAt: now - 110_000, endedAt: now - 40_000, steps: [], items: [{ title: 'parseUser returns null for an empty name', severity: 'medium' }, { title: 'Retry loop never backs off', severity: 'low' }] },
+    { reviewer: 'security', phase: 'candidates', startedAt: now - 110_000, endedAt: now - 50_000, steps: [], items: [] },
+  ],
 } } };
 
 /** The local review page: uncommitted changes, no GitHub. */
@@ -507,7 +528,8 @@ const conversationChecks = (width: number): Step[] => [
   { press: 'ControlOrMeta+Shift+V', expect: '#conversation-form textarea' }, { value: ['#conversation-form textarea', 'Looks **good** to me'] }, { absent: '#conversation-form .md-preview' },
   { click: '#conversation-form .field-preview', expect: '#conversation-form .md-preview' }, { click: '#conversation-form .field-preview', absent: '#conversation-form .md-preview' },
   // Asking the agent about a comment: the field takes focus, Escape drops it, Cmd+Enter sends.
-  { center: timelineComment }, { hover: `${timelineComment} .msg-main` }, { click: `${timelineComment} button[aria-label="Ask the agent about this comment"]`, expect: '.thread.draft textarea:focus' },
+  // Agent actions off the green buttons keep the agent's color on their plain icon.
+  { center: timelineComment }, { hover: `${timelineComment} .msg-main`, same: [`${timelineComment} button[aria-label="Ask the agent about this comment"] svg`, '#claude-chip > svg:first-child', 'color'] }, { click: `${timelineComment} button[aria-label="Ask the agent about this comment"]`, expect: '.thread.draft textarea:focus' },
   { press: 'Escape', absent: '.thread.draft' },
   { hover: `${timelineComment} .msg-main` }, { click: `${timelineComment} button[aria-label="Ask the agent about this comment"]`, expect: '.thread.draft textarea:focus' },
   { fill: ['.thread.draft textarea', 'Is the batch size fixed?'] }, { press: 'ControlOrMeta+Enter', expect: '.thread.draft button.agent:has-text("Sending")' },
@@ -716,7 +738,7 @@ export const scenes: Readonly<Record<string, Scene>> = {
   ]),
   // Keyboard and screen reader contract of a toolbar menu: menu role, expanded state, arrows between rows, Escape back to the button.
   'files-tab-view-menu-keyboard': filesTabScene(1280, [
-    { click: '#view-menu', expect: '#view-menu[aria-expanded=true]' }, { expect: '#diff-controls .toolbar-menu[role=menu]' },
+    { click: '#view-menu', expect: '#view-menu[aria-expanded=true]' }, { expect: '#diff-controls .toolbar-menu[role=menu]' }, { same: ['.toolbar-menu .picker-row.agent-icon > svg:not(.check)', '#claude-chip > svg:first-child', 'color'] },
     { focus: '.toolbar-menu [role=menuitemcheckbox]:has-text("Hide whitespace changes")' },
     { press: 'ArrowDown', expect: '.toolbar-menu [role=menuitemcheckbox]:has-text("Group files by folder"):focus' },
     { press: 'ArrowUp', expect: '.toolbar-menu [role=menuitemcheckbox]:has-text("Hide whitespace changes"):focus' },
@@ -745,7 +767,7 @@ export const scenes: Readonly<Record<string, Scene>> = {
     { expect: '#tabs-row #status-button:visible', text: 'Pre-commit failing' }, { absent: '#tabs-row #verdict, #tabs-row #check-status, #pr-state' }, { absent: '#unpushed-chip, #unpushed-anchor' },
     { expect: '#head #push-split #push:visible', text: 'Push 1' }, { next: ['#claude-anchor', '#push-split', 12] }, { absent: '#files-bar #show-unpushed' }, { expect: '#claude-chip .chip-text', text: 'Claude' }, { absent: '#claude-chip .chip-text:has-text("Idle")' },
     { click: '#page-menu-button', expect: '#page-menu #pr', text: 'Open on GitHub' },
-    { expect: '#page-menu #terminal', text: 'Open in terminal' }, { absent: '#claude-menu #terminal' }, { expect: '#page-menu #link-pr', text: 'Link a PR' }, { expect: '#page-menu #refresh', text: 'Refresh' }, { absent: '#refresh-button, #head > #refresh' }, { shot: 'header-menu.png' },
+    { expect: '#page-menu #terminal', text: 'Open in terminal' }, { absent: '#agent-panel #terminal' }, { expect: '#page-menu #link-pr', text: 'Link a PR' }, { expect: '#page-menu #refresh', text: 'Refresh' }, { absent: '#refresh-button, #head > #refresh' }, { shot: 'header-menu.png' },
     { click: '#remove-worktree', expect: '.ask-menu .ask-text', text: '1 commit GitHub does not have', shot: 'header-remove.png' },
     { click: '.ask-menu button:has-text("Cancel")', absent: '.ask-menu' },
     { click: '#page-menu-button' }, { click: '#link-pr', expect: '#page-menu .link-form input:focus', shot: 'header-link.png' },
@@ -794,7 +816,7 @@ export const scenes: Readonly<Record<string, Scene>> = {
     { absent: '#tabs-row #push-split' },
   ], { saved: { view: 'code' } }),
   'header-terminal': scene(pullRequest, [
-    { click: '#page-menu-button', expect: '#page-menu #terminal', text: 'Open in terminal' }, { absent: '#claude-menu #terminal' },
+    { click: '#page-menu-button', expect: '#page-menu #terminal', text: 'Open in terminal' }, { absent: '#agent-panel #terminal' },
   ], { saved: { view: 'code' } }),
   'header-link-form': scene(pullRequest, [
     { click: '#page-menu-button' }, { click: '#link-pr', expect: '#page-menu .link-form input:focus' },
@@ -876,7 +898,7 @@ export const scenes: Readonly<Record<string, Scene>> = {
     { absent: '#tab-files[aria-selected=true]' }, { expect: '#tab-guide[aria-selected=true]' }, { absent: '#nav-order .seg' }, { absent: '#search-toggle:visible' },
     { expect: '#files tr:is(.context,.add,.del)', count: 78 }, { expect: '.folded-lines .folded-body[hidden=until-found] tr.context' },
     { expect: '.chapter-meta', text: '01 / 02' }, { expect: '.chapter.unplaced .chapter-title', text: 'Not in a chapter' }, { absent: '#nav-col:visible' },
-    { expect: '.guide-intro .section-head button', text: 'Rebuild' }, { absent: '#analyze' },
+    { expect: '.guide-intro .section-head button', text: 'Rebuild' }, { same: ['.guide-intro .section-head button svg', '#claude-chip > svg:first-child', 'color'] }, { absent: '#analyze' },
     { shot: 'code-guide.png' },
     { expect: '.folded-body[hidden]', count: 6 },
     { click: '.folded-lines .fold-lines', expect: '.folded-body[hidden]', count: 5 },
@@ -1010,26 +1032,84 @@ export const scenes: Readonly<Record<string, Scene>> = {
   working: scene(working, [{ shot: 'working.png' }], { saved: { view: 'files' } }),
   // A long step shortens the chip, which stays beside Finish review.
   'working-long-step': scene({ ...working, claude: { ...working.claude, text: 'Running sed -n 225,236p src/service/classification/classifier.py' } }, [{ next: ['#bar-review', '#claude-chip', 12], shot: 'working-long-step.png' }], { saved: { view: 'files' }, width: 1200 }),
-  // Claude sits in one chip in the header, which stays in view while you scroll; its menu holds the live steps, Review, Stop, Open in terminal and new answers.
+  // Claude's chip in the header opens and folds the agent panel, which holds the live steps, Review, Stop and new answers; folded, the panel is hidden and takes no room.
   claude: scene(claudeIdle, [
-    { expect: '#head #claude-chip .chip-text', text: 'Claude' }, { absent: '#claude-chip .chip-text:has-text("Idle")' }, { expect: '#claude', text: 'Idle' }, { absent: '#claude:has-text("Claude")' }, { level: ['#claude-chip', '#finish-review'] }, { absent: '#claude-menu:visible' }, { absent: '#column-toggle' }, { absent: '#claude-col' },
+    { expect: '#head #claude-chip .chip-text', text: 'Claude' }, { absent: '#claude-chip .chip-text:has-text("Idle")' }, { expect: '#claude', text: 'Idle' }, { absent: '#claude:has-text("Claude")' }, { level: ['#claude-chip', '#finish-review'] }, { absent: '#claude-body:visible' }, { absent: '#column-toggle' }, { absent: '#claude-col' },
     { expect: '#files tr.inline #thread-11111111-1111-1111-1111-111111111111' }, { absent: '.margin-mark' },
     // The answer on screen counts as seen; the one in user.ts, below client.ts in the tree's order, stays new.
-    { expect: '#claude-chip .chip-new', text: '1 new' },
-    { click: '#claude-chip', expect: '#claude-menu:visible #claude-body #claude-answers .answer-row', text: 'Null check in parseUser' }, { expect: '#claude-menu #agent-review:visible', text: 'Review' },
+    { expect: '#claude-chip .chip-new', text: '1 new' }, { absent: '#agent-panel:visible' }, { css: ['body', '', 'padding-right', '24px'], shot: 'agent-panel-folded.png' },
+    { click: '#claude-chip', expect: '#claude-body:visible #agent-feed .agent-msg[data-thread="11111111-1111-1111-1111-111111111111"]', text: 'Is this null check needed here?' }, { expect: '#agent-panel #agent-review:visible', text: 'Review' },
     // Claude starting, working, reviewing and stopping moves neither the code nor the tab row.
-    { send: { state: claudeWorking }, stay: '.file[data-path="src/auth/user.ts"] tr.add', expect: '#claude-chip.working', text: 'Reading src/api/client.ts' }, { absent: '#claude-chip .chip-text:has-text("Claude")' },
-    { expect: '#claude-menu .step-log' }, { expect: '#claude-menu #stop-claude:visible', shot: 'claude-working.png' },
-    { send: { state: claudeReviewing }, stay: '.file[data-path="src/auth/user.ts"] tr.add', expect: '#claude-review .review-live' }, { absent: '#review-card:visible' },
+    // Beside the open panel, which names the step, the chip stays short.
+    { send: { state: claudeWorking }, stay: '.file[data-path="src/auth/user.ts"] tr.add', expect: '#claude', text: 'Reading src/api/client.ts' }, { expect: '#claude-chip.working .chip-text', text: 'Claude' },
+    { expect: '#agent-panel .step-log' }, { expect: '#agent-panel #stop-claude:visible', shot: 'claude-working.png' },
+    { send: { state: claudeReviewing }, stay: '.file[data-path="src/auth/user.ts"] tr.add', expect: '#agent-review-card.review-live #claude-review .review-lanes' }, { absent: '#review-card:visible' },
     // A lane names its phase once, in its status; a bare "candidates" read like a count.
     { expect: '.review-lane:not(.orchestrator) .lane-status', text: 'Finding candidates' }, { absent: '.review-lane .lane-phase' }, { shot: 'claude-reviewing.png' },
     { send: { state: claudeIdle }, stay: '#files-bar', absent: '#stop-claude:visible' },
-    { click: '#review-pick', expect: '.review-menu .picker-row:has-text("Docs")' }, { fill: ['#review-focus', 'the retry loop'], shot: 'review-focus.png' },
+    // Clip, not hidden: focus moving into the menu would scroll a hidden body sideways for a frame.
+    { grows: '#review-pick', expect: '.review-menu .picker-row:visible:has-text("Docs")' }, { onScreen: '.review-menu' }, { topmost: '.review-menu .picker-row:last-of-type' }, { css: ['#claude-body', '', 'overflow-x', 'clip'] }, { fill: ['#review-focus', 'the retry loop'], shot: 'review-focus.png' },
     { click: '#agent-review', absent: '#review-focus' },
-    { click: '#claude-menu .answer-row', absent: '#claude-menu:visible' },
-    { click: '#claude-chip', expect: '#claude-menu:visible' }, { click: '#head-gap', absent: '#claude-menu:visible' },
+    // Jumping from the feed to a thread keeps the panel open beside it.
+    { click: '.agent-msg[data-thread="11111111-1111-1111-1111-111111111111"] .agent-from', expect: '#claude-body:visible' },
+    { click: '#agent-fold', absent: '#agent-panel:visible' },
+    { send: { state: claudeWorking }, expect: '#claude-chip.working', text: 'Reading src/api/client.ts' }, { send: { state: claudeIdle }, absent: '#claude-chip.working' },
+    { click: '#claude-chip', expect: '#claude-body:visible' },
+    { click: '#claude-chip', absent: '#claude-body:visible' },
     { scroll: 900, expect: '#claude-chip:visible' }, { expect: '#tabs-row #view-menu:visible' },
   ], { saved: { view: 'code', order: 'files' } }),
+  // The feed holds every thread's messages in time order, naming a message's line when the one before came from another thread; a whole-PR question names none.
+  // The box asks about the whole PR, or replies in the thread a click on a message picks; the extension's done empties it.
+  'agent-feed': scene(withWholePullRequestQuestion, [
+    { expect: '#agent-feed .agent-msg', count: 7 }, { expect: '.agent-msg[data-thread="22222222-2222-2222-2222-222222222222"] .agent-from', text: 'on src/auth/user.ts:12' },
+    { absent: '.agent-msg[data-thread="55555555-5555-5555-5555-555555555555"] .agent-from' }, { expect: '#agent-scope', text: 'Whole PR' },
+    { fill: ['#agent-box textarea', 'Why a new cache here?'] }, { click: '#agent-box button.agent', expect: '#agent-box button.agent', text: 'Sending…' },
+    { send: { done: 'agent-message' }, value: ['#agent-box textarea', ''] }, { expect: '#agent-box button.agent', text: 'Ask' },
+    { click: '.agent-msg[data-thread="33333333-3333-3333-3333-333333333333"] .msg-text', expect: '#agent-scope', text: 'src/api/client.ts:8' }, { expect: '.agent-msg.picked[data-thread="33333333-3333-3333-3333-333333333333"]' },
+    { fill: ['#agent-box textarea', 'Use a backoff'], shot: 'agent-feed.png' }, { click: '#agent-box button.agent-outline', expect: '#agent-box button.agent', text: 'Sending…' },
+    { send: { done: 'agent-message' }, value: ['#agent-box textarea', ''] },
+    // The scope's tip opens above it, as below it would run off the window's bottom.
+    { hover: '#agent-scope', wait: 500, css: ['#agent-scope', '::after', 'top', '-30px'], shot: 'agent-scope-tip.png' },
+    { click: '#agent-scope', expect: '#agent-scope', text: 'Whole PR' }, { absent: '.agent-msg.picked' },
+  ], { saved: { view: 'code', order: 'files' }, agentPanel: true }),
+  // The head's ··· menu holds Retry while Claude skipped comments and Stop while it works, and hides when neither applies.
+  'agent-more': scene(claudeIdle, [
+    { absent: '#agent-more:visible' },
+    { send: { state: { ...claudeIdle, claude: { ...claudeIdle.claude, text: 'Claude skipped 2', retry: true } } }, click: '#agent-more', expect: '.agent-more-menu', text: 'Retry' }, { absent: '.agent-more-menu :text("Stop")' },
+    { press: 'Escape', absent: '.agent-more-menu' }, { send: { state: claudeWorking }, click: '#agent-more', expect: '.agent-more-menu', text: 'Stop' }, { shot: 'agent-more.png' },
+  ], { saved: { view: 'code', order: 'files' }, agentPanel: true }),
+  // Local changes have no PR to ask about, so the box waits for a picked thread.
+  'agent-box-local': scene(local, [
+    { expect: '#agent-box textarea:disabled' }, { expect: '#agent-scope', text: 'No thread picked' },
+    { click: '#agent-feed .agent-msg .msg-text', expect: '#agent-box textarea:enabled' },
+  ], { agentPanel: true }),
+  // Open, the panel sits beside the page, whose header and files fit the width left; on a narrow page it opens over the page.
+  'agent-panel': scene(claudeIdle, [
+    { expect: '#claude-body:visible .claude-head' }, { after: ['#agent-panel', '#page-menu-button'] }, { after: ['#agent-panel', '.file[data-path="src/api/client.ts"]'] }, { same: ['#agent-panel', 'body', 'background-color'], shot: 'agent-panel.png' },
+    // A long working step makes the header's widest; it still ends before the panel.
+    { send: { state: claudeWorking }, expect: '#claude-chip.working' }, { after: ['#agent-panel', '#page-menu-button'], shot: 'agent-panel-working.png' },
+  ], { saved: { view: 'code', order: 'files' }, agentPanel: true }),
+  // The panel's review card: stages fit one line with only the current one named, reviewers that never started share a line, and the head holds Rerun, the reviewer menu, fold and dismiss.
+  'agent-review-stopped': scene(reviewStopped, [
+    { expect: '#agent-review-card.review-live:visible .strip .title', text: 'Stopped' }, { expect: '#claude-review .review-stages' },
+    { tallest: ['#claude-review .review-stages', 22] }, { inside: ['#claude-review .review-stages', '#agent-review-card'] }, { expect: '.review-stages .stage-label:visible', count: 1, text: 'Select' },
+    { css: ['.review-stages li:nth-child(2)', '', 'border-top-style', 'none'] },
+    { expect: '.review-lane:not(.orchestrator)', count: 2 }, { css: ['.review-lane:not(.orchestrator)', '', 'border-top-style', 'none'] }, { css: ['.lane-items li:nth-child(2)', '', 'border-top-style', 'none'] },
+    { expect: '.lane-unstarted', text: 'Did not run: Design, Performance, Tests, Docs' },
+    { tallest: ['#agent-review-card>.strip', 34] }, { level: ['#agent-review', '#review-drop'] }, { level: ['#review-fold', '#review-drop'] },
+    { inside: ['#agent-review-card>.strip', '#agent-review-card'] }, { shot: 'agent-review-stopped.png' },
+    { click: '#review-fold', absent: '#claude-review:visible' }, { expect: '#review-fold[aria-expanded=false]' }, { css: ['#agent-review-card', '', 'padding-bottom', '0px'] }, { shot: 'agent-review-folded.png' },
+    { click: '#review-fold', expect: '#claude-review:visible .review-lanes' },
+    { click: '#review-drop' }, { send: { state: claudeIdle }, expect: '#agent-review', text: 'Review' }, { absent: '#review-drop' }, { absent: '#review-fold' },
+    { tallest: ['#agent-review-card', 40] }, { css: ['#agent-review-card>.strip', '', 'border-bottom-style', 'none'] }, { shot: 'agent-review-idle.png' },
+  ], { saved: { view: 'code', order: 'files' }, agentPanel: true }),
+  // A narrow page starts with the panel folded though wide pages show it open; opened, it lies over the page until Escape or a click on the page.
+  'agent-panel-narrow': scene(claudeIdle, [
+    { absent: '#agent-panel:visible' }, { css: ['body', '', 'padding-right', '24px'] },
+    { click: '#claude-chip', expect: '#claude-body:visible .claude-head' }, { css: ['body', '', 'padding-right', '24px'], shot: 'agent-panel-narrow.png' },
+    { click: '#tab-files', absent: '#claude-body:visible' },
+    { click: '#claude-chip', expect: '#claude-body:visible' }, { press: 'Escape', absent: '#claude-body:visible' },
+  ], { saved: { view: 'code', order: 'files' }, agentPanel: true, width: 760 }),
   // Claude working on a thread off screen, below or above, moves nothing on screen.
   claudeScrolled: scene(claudeIdle, [
     { scrollTo: '.file[data-path="src/api/client.ts"]', wait: 400 },
@@ -1056,9 +1136,10 @@ export const scenes: Readonly<Record<string, Scene>> = {
     { send: { state: working }, stay: '#tabs-row', level: ['#title', '#claude-chip'] }, { level: ['#title', '#finish-review'] },
     { tallest: ['#finish-review', 26] }, { tallest: ['#claude-chip', 26] }, { after: ['#claude-chip', '#title'], shot: 'narrow-working.png' }], { saved: { view: 'files' }, width: 700, height: 900 }),
   // The author's ready PR has Merge too: a long Claude step must shorten its chip instead of breaking the row.
+  // 740 px leaves the page 700 px beside the folded agent panel.
   'narrow-ready': scene({ ...readyMerge, claude: working.claude }, [
     { expect: '#merge-head:visible.primary' }, { level: ['#title', '#finish-review'] }, { level: ['#title', '#merge-head'] }, { level: ['#title', '#claude-chip'] }, { tallest: ['#merge-head', 26] }, { after: ['#merge-head', '#claude-chip'] }, { after: ['#finish-review', '#merge-head'], shot: 'narrow-ready.png' },
-  ], { saved: { view: 'files' }, width: 700, height: 600 }),
+  ], { saved: { view: 'files' }, width: 740, height: 600 }),
   'find-narrow': scene(pullRequest, [
     { send: { find: true }, expect: '#find-box:visible' }, { fill: ['#find-input', 'compute(1);'], wait: 400 },
     { after: ['#find-box', '#tab-conversation'] }, { after: ['#reviewed', '#find-box'] }, { after: ['#bar-review', '#claude-anchor'] }, { inside: ['#find-box', '#find-box'] }, { tallest: ['#files-bar', 140], shot: 'find-narrow.png' },
@@ -1066,7 +1147,7 @@ export const scenes: Readonly<Record<string, Scene>> = {
   'local-find': scene(local, [{ press: 'ControlOrMeta+F', stay: '#view-menu', expect: '#tabs-row #find-box:visible #find-input:focus' }, { tallest: ['#find-box', 28], shot: 'local-find.png' }, { absent: '#code-bar' }]),
   // A folder outside Git names no branch and offers no code review.
   'local-plain': scene({ ...local, headBranch: '' }, [
-    { expect: '#byline', text: 'Files in this folder, outside Git' }, { absent: '#byline .branch-ref' }, { click: '#claude-chip', expect: '#claude-menu:visible' }, { absent: '#review-tools:visible', shot: 'local-plain.png' },
+    { expect: '#byline', text: 'Files in this folder, outside Git' }, { absent: '#byline .branch-ref' }, { click: '#claude-chip', expect: '#claude-body:visible' }, { absent: '#agent-review-card:visible', shot: 'local-plain.png' },
   ]),
   local: scene(local, [
     // One header row: the page, its branch, how many files, then Claude and More; Files is the only tab.
@@ -1075,12 +1156,12 @@ export const scenes: Readonly<Record<string, Scene>> = {
     { absent: '#tab-guide:visible' }, { absent: '#tab-conversation:visible' }, { expect: '#tab-files:visible', text: 'Files' }, { absent: '#finish-review:visible' }, { absent: '#panel-overview:visible' }, { absent: '#push-split:visible' }, { absent: '#tabs-row #status-button:visible' },
     { expect: '#panel-files:visible .file', count: 4 }, { expect: '#nav-threads .nav-name', text: 'Null check in parseUser' },
     { shot: 'local.png' }, { click: '#page-menu-button', expect: '#page-menu #refresh', text: 'Refresh' }, { absent: '#page-menu #pr' }, { absent: '#page-menu #terminal' },
-    { click: '#claude-chip', expect: '#claude-menu:visible' },
+    { click: '#claude-chip', expect: '#claude-body:visible' },
   ]),
   'local-saved-overview': scene(local, [{ expect: '#panel-files:visible .file', count: 4 }, { absent: '#panel-overview:visible' }, { absent: '#tab-conversation:visible' }, { absent: '#tab-guide:visible' }], { saved: { view: 'overview' }, width: 700 }),
   // The connect menu inside Claude's menu opens leftward when it would run past the window's right edge.
   'local-connect-menu': scene({ ...local, claude: { ...local.claude, link: { delivering: true, terminal: true } } }, [
-    { click: '#claude-chip', expect: '#claude-menu:visible' }, { click: '#connect', expect: '.connect-menu:visible' },
+    { click: '#claude-chip', expect: '#claude-body:visible' }, { click: '#connect', expect: '.connect-menu:visible' },
     { inside: ['.connect-menu', 'body'], shot: 'local-connect-menu.png' },
   ], { width: 800 }),
   // An HTML preview sits on a white page like a browser's, with no help line, and its comment cards stay stacked when one grows in place.
@@ -1105,7 +1186,7 @@ export const scenes: Readonly<Record<string, Scene>> = {
     ] },
   // A connected conversation shows its context size; starting fresh or compacting stays in its terminal.
   'local-context': scene({ ...local, claude: { ...local.claude, context: { tokens: 48_200 }, link: { delivering: true, terminal: true } } }, [
-    { click: '#claude-chip', expect: '#claude-menu #context:visible', text: '48k tokens' },
+    { click: '#claude-chip', expect: '#agent-panel #context:visible', text: '48k tokens' },
     { click: '#context', expect: '.context-menu', text: 'tokens after the last run', shot: 'local-context.png' }, { absent: '.context-menu .connect-row' },
   ], { width: 1000 }),
   // Hovering a code block in an answer shows Copy at its top right; it copies the code only.
@@ -1118,7 +1199,7 @@ export const scenes: Readonly<Record<string, Scene>> = {
   // Claude's file references link to files on the page: hover previews the lines, a click jumps there; other files stay plain code.
   'code-refs': scene({ ...local, threads: local.threads.map((each) => ({ ...each, messages: [...each.messages, { author: 'claude' as const, createdAt: ago(1),
     html: '<p>See <code class="code-ref" data-ref="src/api/client.ts:6">src/api/client.ts:6</code>, <code class="code-ref" data-ref="token.ts:5-6">token.ts:5-6</code> and <code class="code-ref" data-ref="src/other.ts:3">src/other.ts:3</code>.</p>' }] })) }, [
-    { center: '.msg-text code.code-ref' }, { expect: '.msg-text code.code-ref.linked', count: 2 }, { absent: '.msg-text code.code-ref.linked[data-ref="src/other.ts:3"]' },
+    { center: '.msg-text code.code-ref' }, { expect: '#files .msg-text code.code-ref.linked', count: 2 }, { absent: '.msg-text code.code-ref.linked[data-ref="src/other.ts:3"]' },
     { hover: '.msg-text code[data-ref="token.ts:5-6"]', expect: '.ref-preview:popover-open', text: 'src/auth/token.ts:5-6' },
     { expect: '.ref-preview tr.picked', count: 2 }, { tallest: ['.ref-preview td.ref-num', 20], shot: 'code-refs.png' },
     { click: '.msg-text code[data-ref="src/api/client.ts:6"]', absent: '.ref-preview:popover-open' },
@@ -1240,6 +1321,7 @@ export const scenes: Readonly<Record<string, Scene>> = {
   get githubMarkup() { return reviewingScenes['githubMarkup']!; },
   get stale() { return reviewingScenes['stale']!; },
   get 'review-clear'() { return reviewingScenes['review-clear']!; },
+  get 'review-usage'() { return reviewingScenes['review-usage']!; },
   get 'review-recheck'() { return reviewingScenes['review-recheck']!; },
   get previewRefresh() { return reviewingScenes['previewRefresh']!; },
 };
@@ -1310,6 +1392,10 @@ const githubMarkup: OverviewState = {
   },
 };
 
+const reviewUsage: OverviewState = { ...reviewing, review: { ...reviewing.review!, result: { ...reviewing.review!.result!, usage: {
+  durationMs: 192_000, cost: 0.84, turns: 23, models: [{ model: 'claude-opus-5-5', input: 41_200, output: 6_300, cacheRead: 812_000, cacheWrite: 54_000, cost: 0.84 }], agents: [{ agent: 'correctness', cost: 0.84 }],
+} } } };
+
 export const reviewingScenes: Readonly<Record<string, Scene>> = {
   // Clear asks under its button, then the card goes once the extension sends the cleared state.
   'review-clear': { state: reviewing, messages: [{ state: reviewing }, filesMessage], saved: { view: 'files' }, width: 1100, steps: [
@@ -1318,6 +1404,11 @@ export const reviewingScenes: Readonly<Record<string, Scene>> = {
     { click: '.ask-menu button:has-text("Cancel")', absent: '.ask-menu' }, { expect: '#review-card details[open]' },
     { click: '#review-clear', expect: '.ask-menu' }, { click: '.ask-menu button:has-text("Clear")', absent: '.ask-menu' }, { expect: '#review-card details[open]' },
     { send: { state: { ...reviewing, review: { running: false, picked: ['correctness'] } } }, absent: '#review-card:visible' },
+  ] },
+  // The usage chip opens its numbers like every other popup, without folding the card it sits in.
+  'review-usage': { state: reviewUsage, messages: [{ state: reviewUsage }, filesMessage], saved: { view: 'files' }, width: 1100, steps: [
+    { scrollTo: '#review-card', grows: '#review-card .usage-chip', expect: '.usage-popover:visible', text: 'Turns' }, { onScreen: '.usage-popover' }, { expect: '#review-card details[open]', shot: 'review-usage.png' },
+    { press: 'Escape', absent: '.usage-popover:visible' },
   ] },
   // Re-check findings stays once every finding is resolved, to confirm they are fixed.
   'review-recheck': { state: reviewing, messages: [{ state: reviewing }, filesMessage], saved: { view: 'files' }, width: 1100, steps: [

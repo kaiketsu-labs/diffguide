@@ -13,6 +13,7 @@ import { setupFind } from './find.js';
 import { frameParking, renderFiles } from './files/render.js';
 import { paintDrag, pick, setupSelectionComment } from './files/selection.js';
 import { fitPush } from './header/actions.js';
+import { watchAgentPanel } from './claude/panel.js';
 import { mountHeader } from './header/Header.js';
 import { stopAsking } from './menus.js';
 import { onExtensionMessage } from './messages.js';
@@ -170,6 +171,7 @@ window.addEventListener('message', (event: MessageEvent) => {
   else onExtensionMessage(event.data as ExtensionMessage);
 });
 mountHeader();
+watchAgentPanel();
 render(initial.state);
 window.addEventListener('scroll', () => {
   if (ui.navFrame || prefs.view === 'overview') return;

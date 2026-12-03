@@ -113,10 +113,10 @@ function splitEvidence(html: string): [string, string | undefined] {
 }
 
 /** Which button sent a human message. */
-const intentLabels: Readonly<Record<ReviewIntent, string>> = { ask: 'Ask', implement: 'Implement', summarize: 'Summarize' };
+export const intentLabels: Readonly<Record<ReviewIntent, string>> = { ask: 'Ask', implement: 'Implement', summarize: 'Summarize' };
 
 /** Who can see a thread: Local stays with you and Claude, On GitHub is on the PR, Guide is Claude's note from its guide. */
-export const kindMark = (kind: ThreadKind): string => kind === 'github' ? hostIcon() : { local: icons.local, analysis: icons.agentGuide, review: icons.agentReview }[kind];
+export const kindMark = (kind: ThreadKind): string => kind === 'github' ? hostIcon() : { local: icons.local, analysis: icons.guide, review: icons.search }[kind];
 export const kindName = (kind: ThreadKind): string => kind === 'github' ? `On ${hostName()}` : { local: 'Local', analysis: 'Guide', review: 'Review' }[kind];
 
 export function kindLabel(kind: ThreadKind): HTMLElement {

@@ -48,7 +48,7 @@ export function button(label: string, onClick: () => void, className?: string): 
 /** A button that sends to the agent: filled slate for the row's main action, outlined slate otherwise. */
 export function agentButton(intent: 'ask' | 'implement' | 'draft', label: string, onClick: () => void, filled = intent === 'ask'): HTMLButtonElement {
   const node = button(label, onClick, filled ? 'agent' : 'agent-outline');
-  node.replaceChildren(icon(intent === 'ask' ? icons.agentAsk : intent === 'draft' ? icons.agentDraft : icons.agentImplement), label);
+  node.replaceChildren(icon(intent === 'ask' ? icons.ask : intent === 'draft' ? icons.edit : icons.implement), label);
   return node;
 }
 
@@ -57,8 +57,8 @@ const labelIcons: Record<string, string> = {
   Cancel: icons.close, Save: icons.check, Comment: icons.comment, Update: icons.check, Post: icons.send, Add: icons.send, Approve: icons.check, Request: icons.requestChanges,
   Discard: icons.trash, Delete: icons.trash, Dismiss: icons.close, Show: icons.show, Hide: icons.hidden, Merge: icons.merge, Confirm: icons.check, Enable: icons.merge, Disable: icons.close,
   Remove: icons.close, 'Update branch': icons.sync, Push: icons.push, Link: icons.link, Unlink: icons.unlink, Open: icons.openExternal, Commit: icons.commit, Apply: icons.check,
-  Suggest: icons.suggest, Clear: icons.close, Unmark: icons.close, Retry: icons.sync, Ready: icons.ready, Close: icons.closePullRequest, Reopen: icons.reopen, Build: icons.agentGuide, Rebuild: icons.agentGuide,
-  Stop: icons.stop, Fix: icons.agentFix, Convert: icons.edit, Restore: icons.reopen, Revert: icons.reopen, Publish: icons.github, Full: icons.fullFile, Diff: icons.file, Find: icons.search, Mark: icons.ready, 'Show all': icons.show,
+  Suggest: icons.suggest, Clear: icons.close, Unmark: icons.close, Retry: icons.sync, Ready: icons.ready, Close: icons.closePullRequest, Reopen: icons.reopen, Build: icons.guide, Rebuild: icons.guide,
+  Stop: icons.stop, Fix: icons.merge, Convert: icons.edit, Restore: icons.reopen, Revert: icons.reopen, Publish: icons.github, Full: icons.fullFile, Diff: icons.file, Find: icons.search, Mark: icons.ready, 'Show all': icons.show,
 };
 
 /** Sets the icon of Publish buttons to the code host's mark. */

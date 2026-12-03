@@ -267,6 +267,8 @@ export interface OverviewActions {
   comment(comment: PageComment): Promise<void>;
   /** A new local comment about a whole file rather than some of its lines. */
   commentOnFile(path: string, text: string, intent: CommentIntent): Promise<void>;
+  /** A new local comment about the whole PR, in a PR-level thread of its own. */
+  commentOnPullRequest(text: string, intent: CommentIntent): Promise<void>;
   /** Reply in a local thread; `intent` decides whether Claude answers or changes the code. An empty `text` asks Claude to implement what the thread discussed. */
   reply(threadId: string, text: string, intent: CommentIntent): Promise<void>;
   resolve(threadId: string, resolved: boolean): Promise<void>;
@@ -426,6 +428,8 @@ export interface OverviewActions {
   stopReview(): void;
   /** Clear the last code review and archive the findings nobody answered. */
   clearReview(): Promise<void>;
+  /** Forget a stopped or failed review run, keeping the last finished review. */
+  dropReviewRun(): void;
   /** Remember the reviewers for the next run without starting one. */
   pickReviewers(reviewers: readonly Reviewer[]): Promise<void>;
 }
@@ -438,7 +442,7 @@ type PageRange = { readonly path: string; readonly side: DiffSide; readonly star
 
 /** What the page sends. The extension still validates each message, since the page renders untrusted HTML. */
 export type PageMessage =
-  | { readonly action: 'ready' | 'terminal' | 'push' | 'retry' | 'stop-claude' | 'refresh' | 'pr' | 'analyze' | 'analysis-stop' | 'review-stop' | 'review-recheck' | 'review-clear' | 'remove-worktree' | 'open-pr' | 'new-conversation' | 'compact' }
+  | { readonly action: 'ready' | 'terminal' | 'push' | 'retry' | 'stop-claude' | 'refresh' | 'pr' | 'analyze' | 'analysis-stop' | 'review-stop' | 'review-recheck' | 'review-clear' | 'review-drop' | 'remove-worktree' | 'open-pr' | 'new-conversation' | 'compact' }
   | { readonly action: 'draft-reply' | 'github-draft-reply'; readonly form: string; readonly id: string; readonly text: string }
   | { readonly action: 'publish' | 'github' | 'thread'; readonly id: string }
   | { readonly action: 'review'; readonly reviewers: readonly Reviewer[]; readonly focus?: string }
@@ -450,6 +454,8 @@ export type PageMessage =
   | { readonly action: 'link'; readonly link: string }
   | (PageRange & { readonly action: 'comment'; readonly form: string; readonly text: string; readonly intent: CommentIntent; readonly columns?: TextColumns })
   | { readonly action: 'file-comment'; readonly form: string; readonly path: string; readonly text: string; readonly intent: CommentIntent }
+  | { readonly action: 'pr-comment'; readonly form: string; readonly text: string; readonly intent: CommentIntent }
+  | { readonly action: 'agent-panel'; readonly open: boolean }
   | (PageRange & { readonly action: 'github-comment'; readonly form: string; readonly text: string; readonly pending: boolean })
   | { readonly action: 'github-file-comment'; readonly form: string; readonly path: string; readonly text: string; readonly pending: boolean }
   | (PageRange & { readonly action: 'read'; readonly viewed: boolean })
@@ -522,6 +528,8 @@ export interface ExtensionMessage {
   readonly find?: true;
   /** The `diffGuide.fontSize` setting changed: size the page's UI text to it. */
   readonly fontSize?: number;
+  /** The agent panel was opened or closed on some page; every page follows. */
+  readonly agentPanelOpen?: boolean;
   /** A guide step's key: show the guided layout at that step. */
   readonly revealStep?: string | undefined;
   /** A guide group's key: show the guided layout at that section. */

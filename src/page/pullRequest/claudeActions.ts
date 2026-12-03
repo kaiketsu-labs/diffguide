@@ -12,7 +12,7 @@ import type { OverviewActions } from '../protocol.js';
 import type { PageParts } from './context.js';
 
 export type ClaudeActions = Pick<OverviewActions, 'retry' | 'stopClaude' | 'newConversation' | 'compactConversation' | 'draftReply' | 'draftGitHubReply'
-  | 'fixConflicts' | 'dismissConflictQuestion' | 'analyze' | 'stopAnalysis' | 'review' | 'stopReview' | 'clearReview' | 'pickReviewers'>;
+  | 'fixConflicts' | 'dismissConflictQuestion' | 'analyze' | 'stopAnalysis' | 'review' | 'stopReview' | 'clearReview' | 'dropReviewRun' | 'pickReviewers'>;
 
 /** The page's actions that run Claude: its conversation, drafted replies, conflict fixes, the guide and the code review. */
 export function claudeActions({ page, remote, diff, edits, findThread, notOnCheckout, pushTarget }: PageParts): ClaudeActions {
@@ -90,6 +90,7 @@ export function claudeActions({ page, remote, diff, edits, findThread, notOnChec
     },
     stopReview: () => { opened.review.stop(); },
     clearReview: () => clearReview(opened.session.store, opened.review),
+    dropReviewRun: () => { opened.review.dropRun(); },
     pickReviewers: async (picks) => { await host.savePicks(picks); remote.changed(); },
   };
 }

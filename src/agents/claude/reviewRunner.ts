@@ -243,6 +243,10 @@ export class CodeReview implements AgentCodeReview {
     this.#set({ running: false });
   }
 
+  dropRun(): void {
+    if (!this.#activity.running) this.#set({ running: false });
+  }
+
   dispose(): void {
     this.#disposed = true;
     this.stop();

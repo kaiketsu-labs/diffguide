@@ -120,8 +120,8 @@ function CommentAsk({ comment, place }: { readonly comment: ConversationComment;
     <div className="row actions composer-actions">
       <span className="gap" />
       <IconButton className="quiet" svg={icons.close} label="Cancel" onClick={cancel} />
-      <IconButton className="agent-outline" svg={icons.agentImplement} label="Implement" title="Only the agent sees it. Agent changes the code" disabled={busy} onClick={() => { send('implement'); }} />
-      <IconButton className="agent" svg={icons.agentAsk} label={busy ? 'Sending…' : 'Ask'} title="Only the agent sees it. Agent answers in a local thread without editing" disabled={busy} onClick={() => { send('ask'); }} />
+      <IconButton className="agent-outline" svg={icons.implement} label="Implement" title="Only the agent sees it. Agent changes the code" disabled={busy} onClick={() => { send('implement'); }} />
+      <IconButton className="agent" svg={icons.ask} label={busy ? 'Sending…' : 'Ask'} title="Only the agent sees it. Agent answers in a local thread without editing" disabled={busy} onClick={() => { send('ask'); }} />
     </div>
   </div>;
 }

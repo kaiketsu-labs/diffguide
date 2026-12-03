@@ -126,7 +126,7 @@ function viewEntries(): MenuEntry[] {
     ...!guided() ? [check(['Hide whitespace changes'], prefs.whitespace, icons.whitespace, (on) => { requestFiles(received.diffRange, on); }, true)] : [],
     ...!guided() ? [check(['Group files by folder'], prefs.folders, icons.tree, (on) => { prefs.folders = on; save(); renderFiles(); })] : [],
     ...!guided() ? [check(['All files', el('span', 'muted', 'Show unchanged files too')], prefs.allFiles, icons.file, (on) => { prefs.allFiles = on; save(); renderFiles(); })] : [],
-    ...!guided() ? [check(['Show guide comments', el('span', 'muted', String(notes))], prefs.guideInFiles, icons.agentGuide, (on) => { prefs.guideInFiles = on; save(); renderFiles(); renderNavThreads(); })] : [],
+    ...!guided() ? [{ kind: 'check', label: ['Show guide comments', el('span', 'muted', String(notes))], checked: prefs.guideInFiles, svg: icons.guide, className: 'agent-icon', change: (on: boolean) => { prefs.guideInFiles = on; save(); renderFiles(); renderNavThreads(); } } as const] : [],
     ...!chaptersShown() ? [check(['File list'], !prefs.listHidden, icons.fileList, (on) => { prefs.listHidden = !on; save(); showListToggle(); })] : [],
     check([guided() ? 'Collapse all steps' : 'Collapse all files'], allFolded(), icons.collapseAll, foldAll),
     check(['Collapse all comments'], !commentsOpen, icons.comment, (on) => { for (const thread of allThreads()) threadOpen.set(thread.id, !on); renderFiles(); }),

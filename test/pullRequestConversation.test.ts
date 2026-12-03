@@ -240,6 +240,35 @@ test('hands only a conversation comment with text to the agent, with a known int
   panel.dispose();
 });
 
+test('starts a whole-PR comment only with text and a known intent', async () => {
+  resetFakeWindow();
+  const calls: string[] = [];
+  const state: OverviewState = {
+    title: 'PR', author: 'alice', headBranch: 'feature', baseBranch: 'main', url: 'https://github.com/acme/app/pull/7', features: githubFeatures, viewed: [], read: [], threads: [],
+    claude: { text: '', running: false, retry: false }, analysis: { running: false, stale: false }, details, conversation, github: [],
+  };
+  const actions = {
+    readFiles: async () => ({ files: [], selection: { range: { kind: 'all' }, whitespace: false }, atHead: true }),
+    commentOnPullRequest: async (text: string, intent: string) => { calls.push(`${text} ${intent}`); },
+    refresh: () => undefined,
+  } as unknown as OverviewActions;
+  await showPullRequestOverview('pr-comment-test', async () => state, new EventEmitter<void>().event, actions, vscode.Uri.file('/extension'));
+  const panel = window.panels.at(-1)!;
+  for (const message of [
+    { action: 'pr-comment', form: 'panel', text: ' Why a cache? ', intent: 'ask' },
+    { action: 'pr-comment', form: 'panel', text: 'Add one', intent: 'implement' },
+    { action: 'pr-comment', form: 'panel', text: '', intent: 'ask' },
+    { action: 'pr-comment', form: 'panel', text: 'Sum up', intent: 'summarize' },
+    { action: 'pr-comment', form: 'panel', text: 7, intent: 'ask' },
+  ]) {
+    panel.receive(message);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  assert.deepEqual(calls, ['Why a cache? ask', 'Add one implement']);
+  assert.ok(panel.sent.some((sent) => (sent as { done?: string }).done === 'panel'));
+  panel.dispose();
+});
+
 test('sends the files uncolored first and their colors in batches after, unless a newer read replaced them', async () => {
   resetFakeWindow();
   const state: OverviewState = {

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Claude moves from the card under its header chip to a panel on the right of the review page, beside every tab. It holds one feed of your messages and Claude's answers from every thread, each naming the line it came from, and a box to Ask or Implement about the whole PR, or in a thread you pick by clicking one of its messages. Retry and Stop sit in its ··· menu. The chip opens and closes it, and closed it folds to a narrow strip with a dot for new answers. Open or closed is remembered for all pages; pages narrower than 1000 px start with it closed and open it over the page.
 - Menus work from the keyboard and with screen readers: arrow keys move through their rows, the pickers keep typing in the search field while arrows mark a row, and Escape closes a menu and returns to its button.
 - The tabs are lighter: medium-weight labels with plain grey counts.
 - Viewed is a pill that turns green with a check once the file is viewed.
@@ -9,6 +10,7 @@
 - Assignees, labels, milestone and linked issues sit open in the Conversation tab's side column instead of a folded Details row.
 - Threads on an HTML preview are numbered pins beside the page. Hovering a pin shows its thread over the page, and a click keeps it open.
 - Menus grow out of the button that opened them and shrink back into it, open upward or sideways when there is no room, and show their checkmarks at the right end.
+- The Review button's reviewer menu, Link a PR and the confirm popups now grow in like the other menus, and a review's time and cost chip opens its numbers the same way.
 - A PR page opens on the Conversation tab. The tabs read Conversation, Files, Guide, and Guide shows its chapter count.
 - Threads drop their title line and the "You" and "Claude" names; the avatar says who wrote each message.
 - The thread list shows each thread's kind icon again, and its hover card opens to the right of the list.

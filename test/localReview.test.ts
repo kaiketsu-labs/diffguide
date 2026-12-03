@@ -140,7 +140,7 @@ test('comments from the page go to the workspace review at HEAD, only on files t
   const panel = window.panels.at(-1);
   assert.ok(panel !== undefined);
   cleanup.push(() => { panel.dispose(); });
-  assert.match(panel.webview.html, /<body class="local">/u);
+  assert.match(panel.webview.html, /<body class="local"[ >]/u);
   panel.receive({ action: 'ready' });
   await until(() => fileMessages().length > 0);
 
@@ -368,7 +368,7 @@ test('offers the branch\'s open PR and hands the tab to its review page', async 
   Uri.file('/extension') as unknown as vscode.Uri, undefined, undefined, review.key);
   assert.equal(window.panels.length, before);
   assert.equal(panel.disposed, false);
-  assert.doesNotMatch(panel.webview.html, /<body class="local">/u);
+  assert.doesNotMatch(panel.webview.html, /<body class="local"[ >]/u);
   assert.equal(isPageOpen(review.key), false);
   assert.equal(isPageOpen('o/r#31'), true);
 });

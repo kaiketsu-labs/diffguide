@@ -79,7 +79,9 @@ export function commentTools(comment: ConversationComment, place: CommentPlace):
   const tools = el('span', 'msg-tools');
   if (comment.canReact && !hiddenComment(comment) && !edits.has(comment.id)) tools.append(addReactionButton(comment.id, () => comment.reactions));
   if (place.kind !== 'reviewComment' && comment.body.trim() && !hiddenComment(comment) && !commentAsks.has(comment.id)) {
-    tools.append(toolButton(icons.agentAsk, 'Ask the agent about this comment', () => { commentAsks.set(comment.id, ''); ui.focusNext = 'comment-ask:' + comment.id; place.redraw(); }));
+    const ask = toolButton(icons.ask, 'Ask the agent about this comment', () => { commentAsks.set(comment.id, ''); ui.focusNext = 'comment-ask:' + comment.id; place.redraw(); });
+    ask.classList.add('agent-icon');
+    tools.append(ask);
   }
   if (comment.body.trim() && !hiddenComment(comment)) tools.append(toolButton(icons.quote, 'Quote reply', () => place.quote(quoted(comment.body))));
   if (comment.canEdit && !edits.has(comment.id)) tools.append(toolButton(icons.edit, 'Edit', () => { edits.set(comment.id, comment.body); ui.focusNext = 'edit:' + comment.id; place.redraw(); }));

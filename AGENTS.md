@@ -47,17 +47,7 @@ DiffGuide is a VS Code extension for reviewing code with Claude on one review pa
 
 ## UI
 
-- Webview colors, type sizes, spacing and corners come from `src/page/designTokens.ts` as CSS custom properties (`--brand`, `--ink`, `--radius-md`). UI text sizes use `--text-*` and the heights of boxes holding a line of text use `--line-*`, so `diffGuide.fontSize` scales them; icons, spacing and the diff's code stay fixed. Use only those properties in webview CSS; change a value there, not at the use site. `src/page/webviewStyles.ts` holds the shared buttons (`primary`, `agent`, `quiet`, `small`), inputs, key caps and chips.
-- Color names who is involved: `brand` is you and stays neutral (the theme's text color), `agent` jade is the coding agent and its Diff pair, `github` blue is GitHub. Everything else follows the VS Code theme.
-- Page controls use the page's own menus (`.picker`, as on Labels and the Files filter) for choices, not native `<select>` or VS Code quick picks. Text fields keep the shared thin inset focus line from `webviewStyles`.
-- Use our own page widgets wherever a page can host them: confirm in place (`askInline` row, or `askInMenu` under a button with no row), edit text in an inline form, pick from a `.picker` menu, report results in the page notice. A button that opens a form becomes that form's confirm button, as Merge does. Use VS Code modals, input boxes, quick picks and toasts only where no page is open, such as the sidebar, editor commands and setup, and for errors that must reach a closed page.
-- Draw every new icon ourselves in `src/page/icons.ts`, following [docs/ICONS.md](docs/ICONS.md): 1.25 px line icons, filled shapes only for the Diff pair and the DiffGuide mark. Don't copy codicons or other icon sets. Native surfaces use the font `npm run icons` builds from the same file.
-- Use clear system sans-serif fonts for extension UI and monospace fonts for code.
-- Keep UI copy short, in English, and actions self-explanatory. Leave existing German strings until asked.
-- Name controls after existing ones that do the same thing; a checkbox that marks lines reviewed is "Viewed", like the file's.
-- Give each action a distinct weight: one filled button per row (`agent` when it sends to the agent, `primary` otherwise), secondary buttons, text-only Cancel. Don't show hints for standard shortcuts such as ⌘/Ctrl+Enter. Put status text left and buttons right, Cancel first and the filled button last. Align controls on one row height.
-- Before building a new or rearranged surface, sketch it as a rendered HTML mock in the user's theme colors, not ASCII in chat, and confirm terms with the user; "checkbox", "button" and "window" have been misread before.
-- Repository illustrations use a neutral, clean style focused on reviewing code and collaborating with an agent, with concrete code and review examples.
+- [docs/DESIGN.md](docs/DESIGN.md) holds the page's design rules: tokens, color, popups and motion, widgets, buttons, icons and copy. Read it before building or redesigning a page surface, and check the change against it before handing over.
 
 ## Product invariants
 

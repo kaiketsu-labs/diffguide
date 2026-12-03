@@ -4,6 +4,7 @@ import { createPortal, flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import type { OverviewState } from '../../protocol.js';
 import { $ } from '../dom.js';
+import { AgentPanel } from '../claude/panel.js';
 import { closeReviewForm } from '../review/finish.js';
 import { received, ui } from '../state.js';
 import { followConnection } from './connect.js';
@@ -25,6 +26,7 @@ function Header(): ReactNode {
     {createPortal(<LinkedChanges state={state} />, $('linked'))}
     {createPortal(<Rail state={state} />, $('rail'))}
     {createPortal(<SyncAsk state={state} />, $('sync-ask'))}
+    {createPortal(<AgentPanel state={state} />, $('agent-panel'))}
   </>;
 }
 
