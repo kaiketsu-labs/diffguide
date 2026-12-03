@@ -102,8 +102,11 @@ export function ClaudeChip({ state }: { readonly state: OverviewState }): ReactN
   const status = statusText(claude.text);
   const fresh = freshAnswers();
   const open = agentPanelOpen();
-  return <span id="claude-anchor">
-    <button id="claude-chip" className={'claude-chip' + (claude.running || state.review?.running === true ? ' working' : '')} aria-controls="agent-panel" aria-expanded={open} onClick={() => { showAgentPanel(!open); }}>
+  const working = claude.running || state.review?.running === true;
+  // On the anchor, not the chip: the chip clips its overflow, tooltip included.
+  const tip = working && !open ? (claude.running ? status : reviewStatus()) : undefined;
+  return <span id="claude-anchor" data-tip={tip}>
+    <button id="claude-chip" className={'claude-chip' + (working ? ' working' : '')} aria-controls="agent-panel" aria-expanded={open} onClick={() => { showAgentPanel(!open); }}>
       <Icon svg={icons.orb} />
       {/* The open panel shows Claude's state in its head, so the chip stays short beside it. */}
       <span className="chip-text">{open ? 'Claude' : progress === undefined ? claude.running ? status : reviewStatus() ?? (status === 'Idle' ? 'Claude' : status) : <>{status + ' · '}<Elapsed since={progress.startedAt} /></>}</span>
