@@ -193,8 +193,8 @@ async function renderScene(name) {
       if (!box || box.top < 0 || box.left < 0 || box.bottom > box.height + 0.5 || box.right > box.width + 0.5) errors.push(`expected ${step.onScreen} on screen, got ${JSON.stringify(box)}`);
     }
     if (step.noScroll) {
-      const [wide, shown] = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
-      if (wide > shown) errors.push(`expected no sideways scroll, but the page is ${wide} px wide in a ${shown} px window`);
+      const [wide, shown] = await page.evaluate((selector) => { const node = selector === true ? document.documentElement : document.querySelector(selector); return node ? [node.scrollWidth, node.clientWidth] : [Infinity, 0]; }, step.noScroll);
+      if (wide > shown) errors.push(`expected no sideways scroll in ${step.noScroll === true ? 'the page' : step.noScroll}, but it is ${wide} px wide in ${shown} px`);
     }
     if (step.baseline) {
       // A zero-size inline-block sits on the text baseline, so its bottom edge is where the text's letters rest.

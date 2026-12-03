@@ -13,7 +13,7 @@ import { ConnectButton, ContextButton } from '../header/connect.js';
 import { Built, Elapsed, Icon } from '../header/parts.js';
 import { notifyHeader } from '../header/store.js';
 import { anyMenuOpen, openMenu } from '../Menu.js';
-import { openReviewMenu, reviewStatus, shownRun, startOrStopReview, usageChip } from '../review/review.js';
+import { folderAndFile, openReviewMenu, reviewStatus, shownRun, startOrStopReview, usageChip } from '../review/review.js';
 import { collapsed, received, save, ui } from '../state.js';
 import { elapsed, runMotion, stepLog } from '../status.js';
 import { textarea } from '../threads/composer.js';
@@ -218,8 +218,9 @@ function Feed({ state }: { readonly state: OverviewState }): ReactNode {
 /** One message of the feed; it names its thread's line when the message before came from another thread, and a click on it makes the box reply in that thread. */
 function FeedEntry({ message, showFrom, watch }: { readonly message: FeedMessage; readonly showFrom: boolean; readonly watch: { readonly id: string; readonly newAnswer?: string } | undefined }): ReactNode {
   const fromAgent = message.author === 'claude';
-  const from = showFrom && message.from !== undefined ? button('on ' + message.from, () => { showThread(message.thread); }, 'agent-from') : undefined;
-  if (from) setTip(from, 'Show in the page');
+  const place = showFrom ? message.from : undefined;
+  const from = place === undefined ? undefined : button('on ', () => { showThread(message.thread); }, 'agent-from');
+  if (from && place !== undefined) { from.append(...folderAndFile(place, 'agent-from')); setTip(from, place + ' · Show in the page'); }
   const parts = [...message.intent === undefined ? [] : [intentLabels[message.intent]], ...from ? [from] : [], ...timeLabel(message.createdAt)];
   const links = (node: HTMLElement | null): void => { if (node) linkCodeRefs(node); };
   return <div className={'msg agent-msg' + (fromAgent ? ' from-agent' : '') + (scope === message.thread ? ' picked' : '')} data-thread={message.thread}

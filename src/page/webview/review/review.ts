@@ -42,13 +42,18 @@ export function findingMarks({ severity, evidence }: Pick<Finding, 'severity' | 
   return [el('span', 'sev ' + severity, findingSeverityLabels[severity]), titled(el('span', 'ev ' + evidence, label), tip)];
 }
 
+/** A place such as `src/a/b.ts:12` as `<prefix>-folder` and `<prefix>-file` spans, so a narrow box can cut the folders first. */
+export function folderAndFile(place: string, prefix: string): [HTMLElement, HTMLElement] {
+  const cut = place.lastIndexOf('/') + 1;
+  const folder = el('span', prefix + '-folder');
+  folder.append(el('bdi', '', place.slice(0, cut)));
+  return [folder, el('span', prefix + '-file', place.slice(cut))];
+}
+
 /** A finding's place; a narrow card moves it to its own line, where the folders give way first. */
 function findingWhere(path: string, line: number): HTMLElement {
   const node = titled(el('span', 'finding-where'), path + ':' + line);
-  const cut = path.lastIndexOf('/') + 1;
-  const folder = el('span', 'finding-folder');
-  folder.append(el('bdi', '', path.slice(0, cut)));
-  node.append(folder, el('span', 'finding-file', path.slice(cut) + ':' + line));
+  node.append(...folderAndFile(path + ':' + line, 'finding'));
   return node;
 }
 

@@ -83,8 +83,8 @@ export interface Step {
   readonly onScreen?: string;
   /** What the user hits at the middle of this selector is inside it: nothing covers it and no ancestor clips it. */
   readonly topmost?: string;
-  /** The page must not scroll sideways: nothing may stick out past the window's right edge. */
-  readonly noScroll?: true;
+  /** The page, or the element this selector names, must not scroll sideways: nothing may stick out past its right edge. */
+  readonly noScroll?: true | string;
   /** Two selectors whose text must rest on the same baseline, such as a label and its value in one row. */
   readonly baseline?: readonly [string, string];
   /** Two selectors: the first one's contents must lie within the second's box horizontally; the same selector twice catches text spilling out of its box. */
@@ -1058,6 +1058,11 @@ export const scenes: Readonly<Record<string, Scene>> = {
     { click: '#claude-chip', absent: '#claude-body:visible' },
     { scroll: 900, expect: '#claude-chip:visible' }, { expect: '#tabs-row #view-menu:visible' },
   ], { saved: { view: 'code', order: 'files' } }),
+  // A long path names the file and gives way at its folders, so the feed never scrolls sideways.
+  'agent-feed-long-path': scene({ ...claudeIdle, threads: claudeIdle.threads.map((thread) => thread.id === '22222222-2222-2222-2222-222222222222' ? { ...thread, location: 'services/release-management/testsuite/services/release_service/signoff.py:233' } : thread) }, [
+    { expect: '.agent-msg[data-thread="22222222-2222-2222-2222-222222222222"] .agent-from', text: 'signoff.py:233' }, { noScroll: '#agent-feed' },
+    { inside: ['.agent-msg[data-thread="22222222-2222-2222-2222-222222222222"] .agent-from-file', '#agent-feed'], shot: 'agent-feed-long-path.png' },
+  ], { saved: { view: 'code', order: 'files' }, agentPanel: true }),
   // The feed holds every thread's messages in time order, naming a message's line when the one before came from another thread; a whole-PR question names none.
   // The box asks about the whole PR, or replies in the thread a click on a message picks; the extension's done empties it.
   'agent-feed': scene(withWholePullRequestQuestion, [
