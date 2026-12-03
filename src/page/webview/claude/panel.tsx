@@ -110,14 +110,14 @@ export function ClaudeChip({ state }: { readonly state: OverviewState }): ReactN
   const fresh = freshAnswers();
   const open = agentPanelOpen();
   const working = claude.running || state.review?.running === true;
-  // On the anchor, not the chip: the chip clips its overflow, tooltip included.
+  // The chip shows only its icon, so its tooltip names the step or Claude.
   const tip = working && !open ? (claude.running ? status : reviewStatus()) : 'Claude';
   return <span id="claude-anchor" data-tip={tip}>
-    <button id="claude-chip" className={'claude-chip' + (working ? ' working' : '')} aria-controls="agent-panel" aria-expanded={open} onClick={() => { showAgentPanel(!open); }}>
+    <button id="claude-chip" className={'claude-chip' + (working ? ' working' : '') + (open ? ' open' : '')} aria-controls="agent-panel" aria-expanded={open} onClick={() => { showAgentPanel(!open); }}>
       <Icon svg={icons.orb} />
       {/* The open panel shows Claude's state in its head, so the chip stays short beside it. */}
       <span className="chip-text">{open ? 'Claude' : progress === undefined ? claude.running ? status : reviewStatus() ?? (status === 'Idle' ? 'Claude' : status) : <>{status + ' · '}<Elapsed since={progress.startedAt} /></>}</span>
-      <span className="chip-new">{fresh.length ? fresh.length + ' new' : ''}</span>
+      <span className="chip-new">{fresh.length ? <>{fresh.length}<span className="sr-text"> new</span></> : ''}</span>
     </button>
   </span>;
 }
