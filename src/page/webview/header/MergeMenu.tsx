@@ -176,7 +176,7 @@ function Conflicts({ state }: { readonly state: OverviewState }): ReactNode {
         $('error').textContent = '';
         post({ action: 'fix-conflicts' });
         notifyHeader();
-      }}><Icon svg={icons.agentFix} />Fix conflicts</button>
+      }}><Icon svg={icons.merge} />Fix conflicts</button>
     </div>
     <div id="conflict-ask" className="thread analysis" hidden={question === undefined}>
       <AnswerForm id="conflict" title="Claude needs your input" question={question ?? ''} placeholder="Your answer, such as 4 attempts and a 200 ms first delay" sendLabel="Fix conflicts"

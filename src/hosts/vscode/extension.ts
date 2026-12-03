@@ -23,7 +23,7 @@ import { pullRequestPages } from './pullRequestPage.js';
 import { PullRequestSessions } from './pullRequestSessions.js';
 import { registerPullRequestView } from './pullRequestView.js';
 import { cleanUpPullRequestWorktrees, worktreesOf } from './pullRequestWorktrees.js';
-import { findInActivePage, restoreReviewPages } from './reviewPanel.js';
+import { findInActivePage, rememberAgentPanelIn, restoreReviewPages } from './reviewPanel.js';
 import { prepareConnection, registerClaudeLauncher } from './setup.js';
 import { registerEditorHighlighter } from './textMate.js';
 
@@ -39,6 +39,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   const folder = vscode.workspace.workspaceFolders?.[0];
   if (folder === undefined || folder.uri.scheme !== 'file' || !vscode.workspace.isTrusted) return;
   const root = folder.uri.fsPath;
+  rememberAgentPanelIn(context.globalState);
   context.subscriptions.push(...registerEditorHighlighter(context));
   const mockPullRequests = (): boolean => vscode.workspace.getConfiguration('diffGuide').get('mockPullRequests', false);
   /** Every repository of the workspace by lowercase `owner/name`; Claude reaches the others only through their DiffGuide worktrees. */

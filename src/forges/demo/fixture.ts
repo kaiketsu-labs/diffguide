@@ -14,10 +14,10 @@ export const viewerLogin = 'you';
 export const demoCommits = {
   base: 'f39c21760d6aaf22acfd74240cc662c57bad898e',
   pushed: [
-    '0c6deb1984df5c05f88cbba666ee7a0eabcc0aed',
-    'f4d5ba0a1c2ca3f7c8067b09851f09db0855095f',
-    'bd304861928dcef9ba2aff1aebd2942ee1e73929',
-    'a8a122ecd4f1528130d87c3227878a69a43a0b74',
+    '6cbc0b558650bd0d956f31ed5982ad3bc1a945a2',
+    '1503469d88fe3e8bd0053b2d053db356626f73c0',
+    '2c538d73debfb60fe134bfcbd70b313974873072',
+    'b60a16cace97816c9f12145eff18bd607bf7e1ba',
   ],
 } as const;
 const head = demoCommits.pushed[3];
@@ -34,7 +34,7 @@ const summary: ChangeRequestSummary = {
   number: demoNumber, title: 'feat(export): stream notes as newline-delimited JSON', url: `${demoRepository.url}/pull/${demoNumber}`, author: viewerLogin, draft: false,
   headBranch: 'feature/streaming-export', baseBranch: 'main', headOid: head, review: 'approved',
   createdAt: '2025-03-04T10:30:00Z', updatedAt: '2025-03-05T16:20:00Z',
-  changes: { additions: 125, deletions: 20, files: 11 },
+  changes: { additions: 137, deletions: 20, files: 12 },
   requestedReviewers: [{ name: 'carol', team: false }, { name: 'Core', team: true }],
 };
 
@@ -44,6 +44,7 @@ const files: readonly ChangeRequestFile[] = [
   { path: 'docs/guide.md', additions: 6, deletions: 1, change: 'modified' },
   { path: 'docs/legacy.md', additions: 0, deletions: 9, change: 'deleted' },
   { path: 'docs/release-notes.html', additions: 32, deletions: 0, change: 'added' },
+  { path: 'src/export/adapters/filesystem/backpressureWriteStream.ts', additions: 12, deletions: 0, change: 'added' },
   { path: 'src/export/stream.ts', additions: 32, deletions: 0, change: 'added' },
   { path: 'src/index.ts', additions: 1, deletions: 0, change: 'modified' },
   { path: 'src/notes/format.ts', additions: 3, deletions: 3, change: 'modified' },
@@ -156,6 +157,7 @@ const guide: DemoGuide = {
   chapters: [
     { severity: 'critical', title: 'Streaming export', steps: [
       { path: 'src/export/stream.ts', title: 'Batch and wait for the disk', note: 'Writes notes in batches and awaits `drain` between them. Check that an `error` event on the stream rejects the export instead of hanging.' },
+      { path: 'src/export/adapters/filesystem/backpressureWriteStream.ts', title: 'Write with backpressure', note: 'A helper that writes chunks and waits for `drain` when the buffer is full. Nothing calls it yet.' },
       { path: 'src/notes/store.ts', title: 'Expose export on the store', note: 'Adds `exportTo` to the store, delegating to the stream. The store keeps its notes in memory, so only the file side is streamed.', transition: 'The stream is useless until the store can call it.' },
     ] },
     { severity: 'significant', title: 'Importer rename', steps: [
@@ -176,6 +178,8 @@ const guide: DemoGuide = {
 const localThreads: readonly DemoLocalThread[] = [
   { path: 'src/export/stream.ts', startLine: 25, endLine: 28, question: 'Does this loop keep memory flat for a million notes?', resolved: false,
     answer: { title: 'Memory stays flat', text: 'Yes for the file side: each batch is joined and written, then `drain` pauses the loop. The notes themselves are still in memory in the store, so the peak is the store plus one batch of text.' } },
+  { path: 'src/export/adapters/filesystem/backpressureWriteStream.ts', startLine: 8, endLine: 8, question: 'Does this count chunks or bytes?', resolved: false,
+    answer: { title: 'Counts chunks', text: 'Chunks: `written` goes up by one per `write` call, whatever its length. Callers that need bytes must sum `chunk.length` themselves.' } },
   { path: 'src/notes/migrate.ts', startLine: 15, endLine: 15, question: 'Why six words for the fallback title?', resolved: true,
     answer: { title: 'Fallback title length', text: 'It is a convention, not a rule: six words fit the list view without the ellipsis. `shortTitle` still cuts at 80 characters if the words are long.' } },
 ];

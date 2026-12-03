@@ -1,11 +1,8 @@
 /** Tracks agent answers the user has not seen yet and lists them in Claude's menu. */
 import type { OverviewState } from '../protocol.js';
-import { closeClaudeMenu } from './claude/panel.js';
-import { jump } from './files/table.js';
 import { notifyHeader } from './header/store.js';
 import { received } from './state.js';
 import { post } from './transport.js';
-import type { Thread } from './types.js';
 
 /** New answers already reported seen, as `thread@time`, so a redraw before the next state does not list them again. */
 const seenAnswers = new Set<string>();
@@ -42,12 +39,6 @@ const isFresh = (thread: { readonly id: string; readonly newAnswer?: string }): 
 /** Claude's unseen answers, newest first. */
 export function freshAnswers(): readonly OverviewThread[] {
   return (received.current?.threads ?? []).filter(isFresh).sort((a, b) => (b.newAnswer ?? '').localeCompare(a.newAnswer ?? ''));
-}
-
-/** Jump to a thread with an unseen answer. */
-export function showAnswer(thread: OverviewThread): void {
-  closeClaudeMenu();
-  jump({ ...thread, source: 'local' } satisfies Thread);
 }
 
 /** The count of new answers on the chip and their list in its menu draw again. */

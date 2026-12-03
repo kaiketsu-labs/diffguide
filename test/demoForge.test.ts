@@ -108,6 +108,7 @@ test('opening the demo PR seeds its guide and Local threads from the real diff',
   const store = await createReviewStore(path.join(reviewDataPath(worktree), 'review.json'), worktree);
   assert.deepEqual(store.threads.map((thread) => [thread.status, thread.resolved, thread.messages.map((message) => message.author)]), [
     ['answered', false, ['human', 'claude']],
+    ['answered', false, ['human', 'claude']],
     ['answered', true, ['human', 'claude']],
   ]);
   assert.deepEqual(store.pendingEvents, []);

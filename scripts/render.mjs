@@ -76,7 +76,7 @@ async function renderScene(name) {
   const started = performance.now();
   const scene = scenes[name];
   // The CSP blocks Playwright's injected scripts, and the page loads its script by URL; both are replaced here.
-  const html = overviewHtml(scene.state, 'overview.js')
+  const html = overviewHtml(scene.state, 'overview.js', undefined, undefined, scene.agentPanel ?? false)
     .replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/u, '')
     .replace('<html lang="en">', `<html lang="en" style="${style}">`)
     .replace(/<body([^>]*)>/u, `<body$1 class="${bodyClass}" style="background:${colors['editor.background'] ?? '#1e1e1e'};color:${colors['editor.foreground'] ?? '#ccc'}">`)
@@ -104,6 +104,11 @@ async function renderScene(name) {
       await page.mouse.up();
     }
     if (step.click) await page.click(step.click);
+    if (step.grows) {
+      // Menu.tsx draws synchronously, so a popup that animates carries data-starting-style right after the click.
+      const grows = await page.evaluate((selector) => { document.querySelector(selector).click(); return document.querySelector('.pop[data-starting-style]') !== null; }, step.grows);
+      if (!grows) errors.push(`expected the popup ${step.grows} opens to grow in through .pop`);
+    }
     if (step.fill) await page.fill(...step.fill);
     if (step.press) await page.keyboard.press(step.press);
     if (step.scroll !== undefined) await page.evaluate((y) => window.scrollTo(0, y), step.scroll);
@@ -178,13 +183,18 @@ async function renderScene(name) {
       const [a, b] = await page.evaluate((selectors) => selectors.map((s) => { const r = document.querySelector(s)?.getBoundingClientRect(); return r && r.top + r.height / 2; }), step.level);
       if (a === undefined || b === undefined || Math.abs(a - b) > 4) errors.push(`expected ${step.level[0]} (middle ${a}) level with ${step.level[1]} (middle ${b})`);
     }
+    if (step.topmost) {
+      // A box an ancestor clips still has its full size, so ask what the user would hit at its middle.
+      const hit = await page.evaluate((selector) => { const found = document.querySelector(selector); const r = found?.getBoundingClientRect(); const top = r && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return found && top ? found.contains(top) : undefined; }, step.topmost);
+      if (!hit) errors.push(`expected ${step.topmost} on top at its middle, so nothing covers or clips it`);
+    }
     if (step.onScreen) {
       const box = await page.evaluate((selector) => { const r = document.querySelector(selector)?.getBoundingClientRect(); return r && { top: r.top, bottom: r.bottom, left: r.left, right: r.right, height: window.innerHeight, width: window.innerWidth }; }, step.onScreen);
       if (!box || box.top < 0 || box.left < 0 || box.bottom > box.height + 0.5 || box.right > box.width + 0.5) errors.push(`expected ${step.onScreen} on screen, got ${JSON.stringify(box)}`);
     }
     if (step.noScroll) {
-      const [wide, shown] = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
-      if (wide > shown) errors.push(`expected no sideways scroll, but the page is ${wide} px wide in a ${shown} px window`);
+      const [wide, shown] = await page.evaluate((selector) => { const node = selector === true ? document.documentElement : document.querySelector(selector); return node ? [node.scrollWidth, node.clientWidth] : [Infinity, 0]; }, step.noScroll);
+      if (wide > shown) errors.push(`expected no sideways scroll in ${step.noScroll === true ? 'the page' : step.noScroll}, but it is ${wide} px wide in ${shown} px`);
     }
     if (step.baseline) {
       // A zero-size inline-block sits on the text baseline, so its bottom edge is where the text's letters rest.

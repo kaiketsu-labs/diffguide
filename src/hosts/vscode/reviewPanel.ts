@@ -172,10 +172,11 @@ export async function showPullRequestOverview(
     panel.webview.onDidReceiveMessage(async (value: unknown) => {
       if (typeof value !== 'object' || value === null) return;
       const { action, id, ids, paths, event, body, method, what, values, teams, draft, path, viewed, side, startLine, endLine, text, intent, resolved, archived, pending, form, peek, line, column, extension, message, option,
-        range, whitespace, kind, hide, reason, content, on, login, run, headline, picked, branch, oid, title, deleteBranch, key, link, command, reviewers: reviewersPicked, focus, columns } = value as Record<string, unknown>;
+        range, whitespace, kind, hide, reason, content, on, login, run, headline, picked, branch, oid, title, deleteBranch, key, link, command, reviewers: reviewersPicked, focus, columns, open } = value as Record<string, unknown>;
       const formKey = typeof form === 'string' && form.length <= 200 ? form : undefined;
       try {
         if (action === 'ready') { post({ pageKey }); sendFiles(); }
+        else if (action === 'agent-panel' && typeof open === 'boolean') await setAgentPanelOpen(open);
         else if (action === 'theme-colors') { colors = themeColors((value as Record<string, unknown>)['colors']); updateTabIcon(); }
         else if (action === 'comment' && typeof path === 'string' && (side === 'old' || side === 'new') && isLine(startLine) && isLine(endLine)
           && startLine <= endLine && isText(text) && commentIntents.includes(intent) && parseColumns(columns) !== null) {
@@ -184,6 +185,9 @@ export async function showPullRequestOverview(
           post({ done: formKey });
         } else if (action === 'file-comment' && typeof path === 'string' && isText(text) && commentIntents.includes(intent)) {
           await actions.commentOnFile(path, text.trim(), intent as CommentIntent);
+          post({ done: formKey });
+        } else if (action === 'pr-comment' && isText(text) && commentIntents.includes(intent)) {
+          await actions.commentOnPullRequest(text.trim(), intent as CommentIntent);
           post({ done: formKey });
         } else if (action === 'github-comment' && typeof path === 'string' && (side === 'old' || side === 'new') && isLine(startLine) && isLine(endLine)
           && startLine <= endLine && isText(text) && typeof pending === 'boolean') {
@@ -356,6 +360,7 @@ export async function showPullRequestOverview(
           if (action === 'review' && isOptionalText(focus)) await actions.review(picks, focus?.trim() || undefined); else if (action === 'review-pick') await actions.pickReviewers(picks);
         } else if (action === 'review-stop') actions.stopReview();
         else if (action === 'review-clear') await actions.clearReview();
+        else if (action === 'review-drop') actions.dropReviewRun();
         else if (action === 'review-recheck') {
           const findings = state.threads.filter((thread) => thread.origin === 'review' && thread.archived !== true);
           for (const thread of findings) await actions.recheck(thread.id);
@@ -472,6 +477,7 @@ export async function showPullRequestOverview(
   });
   subscriptions.push(sync, panel.onDidChangeViewState(({ webviewPanel }) => { if (webviewPanel.visible) sync.now(); }));
   subscriptions.push(vscode.workspace.onDidChangeConfiguration((event) => { if (event.affectsConfiguration('diffGuide.fontSize')) post({ fontSize: uiFontSize() }); }));
+  subscriptions.push(agentPanelChanged.event((open) => { post({ agentPanelOpen: open }); }));
   if (onDidChangeFiles !== undefined) subscriptions.push(onDidChangeFiles(() => { sendFiles(); }));
   sync.now();
   if (changedEarly) redraw();
@@ -495,7 +501,23 @@ const createReviewPanel = (title: string, extensionUri: vscode.Uri): vscode.Webv
 
 function showState(panel: vscode.WebviewPanel, state: OverviewState, extensionUri: vscode.Uri): void {
   const resource = (...parts: string[]): string => panel.webview.asWebviewUri(vscode.Uri.joinPath(extensionUri, ...parts)).toString();
-  panel.webview.html = overviewHtml(state, resource('dist', 'overview.js'), resource('dist', 'pdf.js'), uiFontSize());
+  panel.webview.html = overviewHtml(state, resource('dist', 'overview.js'), resource('dist', 'pdf.js'), uiFontSize(), agentPanelOpen());
+}
+
+/** Where the agent panel's open or folded state is kept, once for all review pages. */
+let agentPanelMemory: vscode.Memento | undefined;
+const agentPanelKey = 'diffGuide.agentPanelOpen';
+const agentPanelChanged = new vscode.EventEmitter<boolean>();
+const agentPanelOpen = (): boolean => agentPanelMemory?.get<boolean>(agentPanelKey) ?? true;
+
+/** Keep the agent panel's open or folded state in `memory`, such as the extension's global state. */
+export function rememberAgentPanelIn(memory: vscode.Memento): void {
+  agentPanelMemory = memory;
+}
+
+async function setAgentPanelOpen(open: boolean): Promise<void> {
+  await agentPanelMemory?.update(agentPanelKey, open);
+  agentPanelChanged.fire(open);
 }
 
 /** The size of the review page's UI text, from `diffGuide.fontSize`. */

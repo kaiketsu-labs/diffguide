@@ -65,6 +65,9 @@ let appLog = '';
 app.stdout.on('data', (chunk) => { appLog += chunk; });
 app.stderr.on('data', (chunk) => { appLog += chunk; });
 
+/** Whether the review page in `frame` shows the agent panel open. */
+const panelOpen = (frame) => frame.evaluate(() => document.body.dataset.agentPanel === 'open');
+
 const until = async (what, check, timeout = 30_000) => {
   const end = Date.now() + timeout;
   for (;;) {
@@ -141,11 +144,24 @@ const scenarios = [
       await workbench.screenshot({ path: join(out, 'local-answered.png') });
       step('The simulated agent answer appeared in the thread under its line');
 
+      if (!(await panelOpen(page))) await page.click('#claude-chip');
+      await page.locator('#agent-feed .agent-from', { hasText: 'on src/export/stream.ts:12' }).waitFor({ timeout: 5_000 });
+      await page.locator('#agent-feed .agent-msg.from-agent .msg-text').last().click();
+      await page.locator('#agent-scope', { hasText: 'src/export/stream.ts:12' }).waitFor({ timeout: 5_000 });
+      await page.fill('#agent-box textarea', 'And for small files?');
+      await page.press('#agent-box textarea', 'ControlOrMeta+Enter');
+      await until('the panel reply and its simulated answer in the feed', async () => await page.locator('#agent-feed .agent-msg.from-agent').count() >= 2, 30_000);
+      await page.locator('#files tr.inline .thread >> text=And for small files?').waitFor({ timeout: 5_000 });
+      await workbench.screenshot({ path: join(out, 'local-panel-reply.png') });
+      step('A reply from the agent panel went to the thread under its line, and the simulated answer showed in the feed');
+      await page.click('#agent-fold');
+
+      if (await panelOpen(page)) await page.click('#agent-fold');
       await page.click('#claude-chip');
-      await page.waitForSelector('#claude-menu:visible #claude-body .claude-head', { timeout: 5_000 });
-      await page.click('#claude-chip');
-      await page.waitForSelector('#claude-menu', { state: 'hidden', timeout: 5_000 });
-      step('The Claude chip opened and closed its menu');
+      await until('the chip to open the agent panel', () => panelOpen(page), 5_000);
+      await page.click('#agent-fold');
+      await until('the agent panel to fold', async () => !(await panelOpen(page)), 5_000);
+      step('The Claude chip opened the agent panel and its close button folded it');
 
       await page.click('button:has-text("Resolve")');
       await page.locator('details.thread > summary .state:visible', { hasText: 'resolved' }).first().waitFor({ timeout: 10_000 });
@@ -178,6 +194,22 @@ const scenarios = [
       const tabs = await workbench.locator('.tabs-container .tab[aria-label*="142"]').count();
       if (tabs !== 1) throw new Error(`expected one tab for #142, found ${tabs}`);
       step('The page of #142 opened in the tab shown while its worktree was made');
+
+      if (!(await panelOpen(page))) await page.click('#claude-chip');
+      await page.locator('#agent-scope', { hasText: 'Whole PR' }).waitFor({ timeout: 5_000 });
+      await page.fill('#agent-box textarea', 'Why stream instead of one write?');
+      await page.press('#agent-box textarea', 'ControlOrMeta+Enter');
+      await page.locator('#agent-feed .agent-msg', { hasText: 'Why stream instead of one write?' }).waitFor({ timeout: 15_000 });
+      if (await page.inputValue('#agent-box textarea') !== '') throw new Error('the message box kept the sent question');
+      await workbench.screenshot({ path: join(out, 'pr-panel-question.png') });
+      step('A question about the whole PR from the agent panel became a thread in the feed and emptied the box');
+      // The simulated Claude the question started never exits, so Stop from the panel's ··· menu ends its run.
+      await page.waitForSelector('#claude-chip.working', { timeout: 15_000 });
+      await page.click('#agent-more');
+      await page.click('.agent-more-menu >> text=Stop');
+      await until('Claude to stop', async () => !(await page.$('#claude-chip.working')), 15_000);
+      step('Stop in the agent panel\'s ··· menu ended the run the question started');
+      await page.click('#agent-fold');
 
       await page.click('#page-menu-button');
       await page.click('#refresh');
@@ -363,24 +395,26 @@ const scenarios = [
 
       await page.click('#tab-files');
       await sendScene('claude');
-      await page.locator('[data-answer="33333333-3333-3333-3333-333333333333"]').scrollIntoViewIfNeeded();
+      await page.locator('#files [data-answer="33333333-3333-3333-3333-333333333333"]').scrollIntoViewIfNeeded();
       await page.waitForSelector('#claude-chip .chip-new:has-text("1 new")');
-      await page.click('#claude-chip');
-      await page.waitForSelector('#claude-menu .answer-row');
+      if (!(await panelOpen(page))) await page.click('#claude-chip');
+      await page.waitForSelector('#claude-body:visible #agent-feed .agent-msg');
       const working = scenes.claude.steps.find((entry) => entry.send?.state?.claude.running).send;
       await page.evaluate((message) => { window.__qaState = message.state; window.postMessage({ ...message, qa: true }, '*'); }, working);
       await page.waitForSelector('#claude-chip.working');
-      await page.waitForSelector('#claude-menu #stop-claude:visible');
+      await page.waitForSelector('#agent-panel #stop-claude:visible');
       const reviewing = scenes.claude.steps.find((entry) => entry.send?.state?.review?.running).send;
       await page.evaluate((message) => { window.__qaState = message.state; window.postMessage({ ...message, qa: true }, '*'); }, reviewing);
-      await page.waitForSelector('#claude-review .review-live');
-      await page.click('#claude-chip');
-      await page.locator('[data-answer="11111111-1111-1111-1111-111111111111"]').scrollIntoViewIfNeeded();
+      await page.waitForSelector('#agent-review-card.review-live #claude-review .review-lanes');
+      await page.locator('#files [data-answer="11111111-1111-1111-1111-111111111111"]').scrollIntoViewIfNeeded();
       await until('the visible answer to clear the new count', async () => (await page.textContent('#claude-chip .chip-new')) === '', 5_000);
       await workbench.screenshot({ path: join(out, 'pr-answers-seen.png') });
-      step('Simulated work and code review appeared in the chip menu, and scrolling to the unseen answer cleared its count');
+      step('Simulated work and code review appeared in the agent panel, and scrolling to the unseen answer cleared its count');
+      if (await panelOpen(page)) await page.click('#agent-fold');
       await page.locator('#page-menu-button').scrollIntoViewIfNeeded();
       await page.click('#page-menu-button');
+      // Earlier runs of the simulated Claude wrote this file too.
+      await rm(terminalLaunch, { force: true });
       await page.click('#terminal');
       const launch = await until('the simulated Claude terminal launch', async () => JSON.parse(await readFile(terminalLaunch, 'utf8')), 15_000);
       if (!launch.args.includes('--session-id') || !launch.cwd.includes('201')) throw new Error('The terminal did not launch a PR conversation in its worktree');

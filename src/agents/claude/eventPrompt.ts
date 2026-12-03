@@ -32,7 +32,7 @@ function reviewData(event: ReviewEvent, thread?: ReviewThread): string {
     currentHumanFeedback: event.text,
     capturedAt: event.createdAt,
     code: event.anchor.scope === 'pullRequest' ? {
-      scope: 'Pull request: the comment is about the PR as a whole, from its conversation, and has no code anchor. Read the PR\'s changes as needed.',
+      scope: 'Pull request: the comment is about the PR as a whole and has no code anchor. Read the PR\'s changes as needed.',
       baseRevision: event.anchor.baseRevision,
     } : {
       ...(event.anchor.scope === 'file' ? { scope: 'Whole file: the comment is about the file as a whole, not about particular lines. Read the current file.' } : {}),

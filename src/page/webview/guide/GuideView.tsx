@@ -80,7 +80,7 @@ function Summary({ result, groups }: { readonly result: Analysis; readonly group
       {analysis?.running ? <>
         <span className="chip agent working">{'Guide · ' + (analysis.step ?? 'Working')}</span>
         <IconButton className="quiet small" svg={icons.stop} label="Stop" onClick={() => post({ action: 'analysis-stop' })} />
-      </> : !analysis?.stale ? <IconButton className="quiet small" svg={icons.agentGuide} label="Rebuild" onClick={() => { $('error').textContent = ''; post({ action: 'analyze' }); }} /> : null}
+      </> : !analysis?.stale ? <IconButton className="quiet small agent-icon" svg={icons.guide} label="Rebuild" onClick={() => { $('error').textContent = ''; post({ action: 'analyze' }); }} /> : null}
     </div>
     {analysis?.stale ? <StaleRow result={result} groups={groups} /> : null}
     {analysis?.error ? <p className="bad">{'Guide failed: ' + analysis.error}</p> : null}
@@ -103,7 +103,7 @@ function StaleRow({ result, groups }: { readonly result: Analysis; readonly grou
   return <div className="row range-note stale-guide">
     <Adopt node={icon(icons.warning) as HTMLElement} />
     <span className="gap wait">{facts}</span>
-    <IconButton className="agent small" svg={running ? '' : icons.agentGuide} label={running ? 'Rebuilding…' : 'Rebuild guide'} disabled={running} onClick={() => { $('error').textContent = ''; post({ action: 'analyze' }); }} />
+    <IconButton className="agent small" svg={running ? '' : icons.guide} label={running ? 'Rebuilding…' : 'Rebuild guide'} disabled={running} onClick={() => { $('error').textContent = ''; post({ action: 'analyze' }); }} />
   </div>;
 }
 

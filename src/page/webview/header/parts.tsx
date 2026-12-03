@@ -90,7 +90,7 @@ export function AnswerForm({ id, title, question, placeholder, note, sendLabel, 
     <div className="row composer-actions">
       <span className={note === undefined ? 'gap' : 'muted gap'}>{note}</span>
       <button id={id + '-cancel'} className="quiet" onClick={onCancel}><Icon svg={icons.close} />Cancel</button>
-      <button id={id + '-send'} className="agent" onClick={answer}><Icon svg={icons.agentFix} />{sendLabel}</button>
+      <button id={id + '-send'} className="agent" onClick={answer}><Icon svg={icons.merge} />{sendLabel}</button>
     </div>
   </>;
 }

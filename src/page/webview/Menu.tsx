@@ -148,12 +148,23 @@ export function isMenuOpen(trigger: string): boolean {
   return openOn(trigger) !== undefined;
 }
 
+/** Whether any menu or panel is open. */
+export function anyMenuOpen(): boolean {
+  return surfaces.some((surface) => surface.open && surface.trigger.isConnected);
+}
+
 /** Open `next`, or close what is open on its trigger instead unless `replace`, as a second press on a menu button does. */
 function show(next: Surface, replace: boolean): void {
   const current = openOn(next.trigger.id);
   if (current && !replace) { close(current, false); return; }
   for (const surface of surfaces) if (surface.open && (!surface.kept || surface.trigger === next.trigger) && surface !== next) close(surface, false, false);
-  if (!next.kept) surfaces.push(next);
+  // Base UI skips the `.pop` grow-in for a popup mounted already open, so mount it closed first.
+  // Not the search picker: mounted closed, its arrow keys stop marking rows.
+  if (!next.kept && next.part !== 'search') {
+    next.open = false;
+    surfaces.push(next);
+    draw();
+  } else if (!next.kept) surfaces.push(next);
   next.open = true;
   next.trigger.setAttribute('aria-expanded', 'true');
   draw();

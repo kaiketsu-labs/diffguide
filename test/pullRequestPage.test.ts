@@ -43,7 +43,7 @@ async function page(answer: (method: string) => Promise<unknown>) {
     workspaceRepositories: async () => new Map(), parseLink: () => undefined,
   } as Partial<PageHost> as PageHost;
   const pullRequest = { number: 1, title: 'PR', url: 'https://github.com/o/r/pull/1', author: 'a', draft: false, headBranch: 'b', baseBranch: 'main', createdAt: '', updatedAt: '' };
-  return { head, folder, git, started, controller: pullRequestPageController({ provider: forge, repository: 'o/r', pullRequest, role: 'reviewer', folder, opened, fileReviews: new FileReviews(storage), revealed: new Set(), onCheckout: false, host }) };
+  return { head, folder, git, started, store: opened.session.store, controller: pullRequestPageController({ provider: forge, repository: 'o/r', pullRequest, role: 'reviewer', folder, opened, fileReviews: new FileReviews(storage), revealed: new Set(), onCheckout: false, host }) };
 }
 
 test('the page asks GitHub for linked changes while its other reads are still out', async () => {
@@ -181,4 +181,13 @@ test('a commit preview and the changes Claude reads do not wait for syntax color
 
   assert.ok(commit.colored !== undefined);
   assert.ok(lines(await commit.colored()).every((html) => html.includes('<span')));
+});
+
+test('a question about the whole PR starts a PR-level local thread', async () => {
+  const { head, store, controller } = await page(async (method) => method === 'listFiles' ? [] : undefined);
+  await controller.actions.commentOnPullRequest('Why a new cache?', 'ask');
+  const [thread] = store.threads;
+  assert.deepEqual(thread?.anchor, { scope: 'pullRequest', path: '', startLine: 1, endLine: 1, selectedText: '', contextBefore: '', contextAfter: '', documentHash: '', side: 'working', baseRevision: head });
+  assert.deepEqual(thread?.messages.map(({ author, text }) => [author, text]), [['human', 'Why a new cache?']]);
+  assert.equal(thread?.intent, 'ask');
 });

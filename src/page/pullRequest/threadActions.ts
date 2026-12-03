@@ -9,7 +9,7 @@ import type { PageParts } from './context.js';
 /** What an Implement without a note asks Claude in a thread that already has a conversation. */
 export const implementThreadRequest = 'Implement what this thread discussed.';
 
-export type ThreadActions = Pick<OverviewActions, 'comment' | 'commentOnFile' | 'reply' | 'recheck' | 'resolve' | 'archive' | 'withdraw' | 'publish' | 'postToGitHub'
+export type ThreadActions = Pick<OverviewActions, 'comment' | 'commentOnFile' | 'commentOnPullRequest' | 'reply' | 'recheck' | 'resolve' | 'archive' | 'withdraw' | 'publish' | 'postToGitHub'
   | 'askAboutGitHub' | 'askAboutComment' | 'seeAnswers' | 'revealThread'>;
 
 /** The page's actions on Local threads: comments to Claude, and questions about GitHub's comments. */
@@ -26,6 +26,9 @@ export function threadActions({ page, remote, diff, findThread }: PageParts): Th
       if (!diff.atHead) throw new Error('Show all changes to comment on this file.');
       const base = await diff.readBase();
       await store.submit(fileAnchor(await readFile(join(folder, path), 'utf8'), { path, side: 'working', baseRevision: base }), text, intent);
+    },
+    commentOnPullRequest: async (text, intent) => {
+      await store.submit(pullRequestAnchor(await diff.readBase()), text, intent);
     },
     reply: async (id, text, intent) => {
       const thread = findThread(id);

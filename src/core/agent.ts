@@ -169,6 +169,8 @@ export interface AgentCodeReview extends Disposable {
   stop(): void;
   /** Forget the last finished review. */
   clear(): Promise<void>;
+  /** Forget a stopped or failed run; the last finished review stays. */
+  dropRun(): void;
 }
 
 /** The agent's guide through a change: its blocks in reading order, with notes. */
