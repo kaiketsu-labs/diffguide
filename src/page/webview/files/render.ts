@@ -65,7 +65,7 @@ export function renderFiles(only?: readonly (string | undefined)[] | 'state'): v
   for (const name of ['guide', 'files', 'conversation'] as const) $('tab-' + name).setAttribute('aria-selected', String(tab === name));
   $('panel-overview').hidden = prefs.view !== 'overview';
   $('panel-files').hidden = prefs.view === 'overview';
-  $('diff-controls').hidden = prefs.view === 'overview';
+  $('code-bar').hidden = prefs.view === 'overview';
   showCodeTab();
   renderRangeControls();
   if (!received.files || prefs.view === 'overview') return;

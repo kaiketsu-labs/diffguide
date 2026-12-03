@@ -18,6 +18,7 @@ import { collapsed, received, save, ui } from '../state.js';
 import { elapsed, runMotion, stepLog } from '../status.js';
 import { textarea } from '../threads/composer.js';
 import { avatar, intentLabels, kindLabel, sending, stopClaude } from '../threads/threadBox.js';
+import { renderNavThreads } from '../threads/list.js';
 import { post } from '../transport.js';
 import type { Intent } from '../types.js';
 
@@ -29,7 +30,13 @@ let rememberedOpen = document.body.dataset['agentPanel'] === 'open';
 let overPage = false;
 
 function applyAgentPanel(): void {
-  document.body.dataset['agentPanel'] = (narrow.matches ? overPage : rememberedOpen) ? 'open' : 'closed';
+  const open = narrow.matches ? overPage : rememberedOpen;
+  document.body.dataset['agentPanel'] = open ? 'open' : 'closed';
+  // The Threads panel opens in the same place.
+  if (open && document.body.dataset['threadsPanel'] === 'open') {
+    document.body.dataset['threadsPanel'] = 'closed';
+    renderNavThreads();
+  }
   notifyHeader();
 }
 
@@ -104,7 +111,7 @@ export function ClaudeChip({ state }: { readonly state: OverviewState }): ReactN
   const open = agentPanelOpen();
   const working = claude.running || state.review?.running === true;
   // On the anchor, not the chip: the chip clips its overflow, tooltip included.
-  const tip = working && !open ? (claude.running ? status : reviewStatus()) : undefined;
+  const tip = working && !open ? (claude.running ? status : reviewStatus()) : 'Claude';
   return <span id="claude-anchor" data-tip={tip}>
     <button id="claude-chip" className={'claude-chip' + (working ? ' working' : '')} aria-controls="agent-panel" aria-expanded={open} onClick={() => { showAgentPanel(!open); }}>
       <Icon svg={icons.orb} />

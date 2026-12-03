@@ -11,7 +11,6 @@ import { followConnection } from './connect.js';
 import { Description, LinkedChanges, Rail } from './Details.js';
 import { Head } from './Head.js';
 import { keepMergeState } from './merge.js';
-import { MergeStatus } from './MergeMenu.js';
 import { followSync, SyncAsk } from './sync.js';
 import { headerVersion, notifyHeader, subscribeHeader } from './store.js';
 
@@ -21,7 +20,6 @@ function Header(): ReactNode {
   if (!state) return null;
   return <>
     {createPortal(<Head state={state} />, $('head'))}
-    {createPortal(<MergeStatus state={state} />, $('status-anchor'))}
     {createPortal(<Description state={state} />, $('description'))}
     {createPortal(<LinkedChanges state={state} />, $('linked'))}
     {createPortal(<Rail state={state} />, $('rail'))}
