@@ -80,7 +80,7 @@ const fixedTokens: Readonly<Record<string, string>> = {
   'radius-pill': '999px',
 };
 
-/** The UI text size `diffGuide.fontSize` defaults to; every `--text-*` and `--line-*` token is its size at this base. */
+/** The base UI text size: every `--text-*` and `--line-*` token is its size at this base. */
 export const defaultUiFontSize = 12;
 
 /** The factor that sizes UI text for `fontSize`, set as `--ui-scale` on the page's body. */
