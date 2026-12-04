@@ -476,7 +476,7 @@ export async function showPullRequestOverview(
     if (notice !== undefined) post({ notice });
   });
   subscriptions.push(sync, panel.onDidChangeViewState(({ webviewPanel }) => { if (webviewPanel.visible) sync.now(); }));
-  subscriptions.push(vscode.workspace.onDidChangeConfiguration((event) => { if (event.affectsConfiguration('diffGuide.fontSize')) post({ fontSize: uiFontSize() }); }));
+  subscriptions.push(vscode.workspace.onDidChangeConfiguration((event) => { if (event.affectsConfiguration('diffGuide.fontSize') || event.affectsConfiguration('editor.fontSize')) post({ fontSize: uiFontSize() }); }));
   subscriptions.push(agentPanelChanged.event((open) => { post({ agentPanelOpen: open }); }));
   if (onDidChangeFiles !== undefined) subscriptions.push(onDidChangeFiles(() => { sendFiles(); }));
   sync.now();
@@ -520,8 +520,9 @@ async function setAgentPanelOpen(open: boolean): Promise<void> {
   agentPanelChanged.fire(open);
 }
 
-/** The size of the review page's UI text, from `diffGuide.fontSize`. */
-const uiFontSize = (): number => vscode.workspace.getConfiguration('diffGuide').get<number>('fontSize', defaultUiFontSize);
+/** The size of the review page's UI text: `diffGuide.fontSize`, or the editor's font size while that is unset. */
+const uiFontSize = (): number => vscode.workspace.getConfiguration('diffGuide').get<number | null>('fontSize')
+  ?? vscode.workspace.getConfiguration('editor').get<number>('fontSize', defaultUiFontSize);
 
 /** Show a tab with `state` until the page `key` opens in it; false when that page is opening already, which then opens in the tab shown. */
 export function showOpeningPage(key: string, state: OverviewState, extensionUri: vscode.Uri): boolean {
