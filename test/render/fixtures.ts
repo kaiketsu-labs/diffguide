@@ -357,8 +357,8 @@ const hoverChecks = (width: number): Step[] => [
   { expect: '#change-base:focus-visible' }, { shot: `header-focus-pencil-${width}.png` }, { press: 'Shift+Tab' }, { expect: '#byline .base-ref .ref:focus-visible' }, { css: ['#byline .base-ref .ref .copy', '', 'opacity', '1'] }, { shot: `header-focus-${width}.png` },
 ];
 const headerFits = (width: number): Scene => scene(longHeader, [
-  { css: ['#byline', '', 'padding-right', '0px'] }, { tallest: ['#claude-chip', 30] }, { inside: ['#claude-chip .chip-new', '#claude-chip'] }, { inside: ['#claude-chip', '#claude-chip'] },
-  { tallest: ['#byline', 26] }, ...rowChecks(width), { after: ['#reviewed', '#status-anchor'] }, { inside: ['#finish-review', '#finish-review'] }, { tallest: ['#finish-review', 30] },
+  { css: ['#byline', '', 'padding-right', '0px'] }, { tallest: ['#claude-chip', 30] }, { onScreen: '#claude-chip .chip-new' }, { same: ['#claude-chip', '#threads-toggle', 'width'] }, { inside: ['#claude-chip > svg', '#claude-chip'] },
+  { tallest: ['#byline', 26] }, ...rowChecks(width), { inside: ['#finish-review', '#finish-review'] }, { tallest: ['#finish-review', 30] },
   { level: ['#title', '#finish-review'] }, { inside: ['#byline .base-ref .ref', '#byline'] }, { after: ['#head .toolbar', '#title'] }, { tallest: ['#push', 30] }, { inside: ['#push', '#push'] }, { shot: `header-long-${width}.png` },
   ...hoverChecks(width),
   { click: '#tab-files', wait: 200 }, { tallest: ['.seg', 30] }, { inside: ['.seg > *', '.seg'] }, { shot: `header-long-${width}-files.png` },
@@ -381,8 +381,8 @@ const readyMerge = withMerge({ checks: checksWith({}), reviewers: [{ name: 'alic
 const readyAsReviewer: OverviewState = { ...readyMerge, details: { ...readyMerge.details!, viewerIsAuthor: false, canEdit: false } };
 /** The status button sits in the tabs row without squashing its label, and its menu stays inside the window. */
 const statusChecks = (label: string, width: number): Step[] => [
-  { expect: '#status-button:visible', text: label }, { tallest: ['#status-button', 30] }, { inside: ['#status-button', '#status-button'] }, { inside: ['#status-button .status-text', '#status-button'] }, { after: ['#status-anchor', '#tab-conversation'] }, { after: ['#reviewed', '#status-anchor'] },
-  { click: '#status-button', expect: '#merge-menu:visible' }, { expect: '#status-button[aria-expanded=true]' }, { inside: ['#merge-menu', 'body'] }, { below: ['#merge-menu', '#tabs-row'] },
+  { expect: '#status-button:visible', text: label }, { tallest: ['#status-button', 30] }, ...width > 1048 ? [{ inside: ['#status-button', '#status-button'] } as Step, { inside: ['#status-button .status-text', '#status-button'] } as Step] : [{ css: ['#status-button .status-text', '', 'clip-path', 'inset(50%)'] } as Step], { below: ['#tabs-row', '#status-button'] },
+  { click: '#status-button', expect: '#merge-menu:visible' }, { expect: '#status-button[aria-expanded=true]' }, { inside: ['#merge-menu', 'body'] }, { below: ['#merge-menu', '#status-button'] },
   { tallest: ['#merge', 32] }, { tallest: ['#method', 32] }, { level: ['#method', '#merge'] }, { inside: ['#merge-row', '#merge-menu'] }, { css: ['#merge-menu', '', 'border-top-left-radius', '8px'] },
   { shot: `merge-menu-${label.replaceAll(/\W+/gu, '-').toLowerCase()}-${width}.png` },
 ];
@@ -390,7 +390,7 @@ const mergeMenuScene = (state: OverviewState, label: string, width: number, extr
 const oneFilled = (filled: '#merge-head' | '#finish-review', other: '#merge-head' | '#finish-review', width: number, shot: string): Step[] => [
   { expect: `${filled}:visible.primary` }, { absent: `${other}.primary` }, { expect: '#head .toolbar button.primary:visible', count: 1 }, { expect: `${other}:visible` },
   { tallest: ['#merge-head', 30] }, { tallest: ['#finish-review', 30] }, { inside: ['#merge-head', '#merge-head'] }, { level: ['#merge-head', '#finish-review'] }, { level: ['#title', '#finish-review'] },
-  { after: ['#merge-head', '#claude-chip'] }, { after: ['#finish-review', '#merge-head'] }, { after: ['#head .toolbar', '#title'] }, { shot: `header-${shot}-${width}.png` },
+  { after: ['#claude-chip', '#merge-head'] }, { after: ['#finish-review', '#merge-head'] }, { after: ['#head .toolbar', '#title'] }, { shot: `header-${shot}-${width}.png` },
 ];
 const headerMergeScene = (width: number): Scene => scene(readyMerge, [
   ...oneFilled('#merge-head', '#finish-review', width, 'author-ready'),   { click: '#merge-head', expect: '#merge-form:visible' }, { expect: '#merge.primary', text: 'Confirm merge' }, { absent: '#finish-review.primary' }, { inside: ['#merge-menu', 'body'] }, { inside: ['#merge-row', '#merge-menu'] }, { tallest: ['#merge', 32] }, { level: ['#method', '#merge'] }, { shot: `merge-confirm-${width}.png` },
@@ -401,7 +401,7 @@ const headerMergeScene = (width: number): Scene => scene(readyMerge, [
 /** A PR that is blocked or failing shows no Merge in the header: Finish review stays the one filled button and merging waits in the status menu. */
 const headerNotReadyScene = (width: number): Scene => scene(failingOne, [
   { expect: '#finish-review:visible.primary' }, { absent: '#merge-head:visible' }, { expect: '#head .toolbar button.primary:visible', count: 1 }, { tallest: ['#finish-review', 30] }, { level: ['#title', '#finish-review'] },
-  { after: ['#finish-review', '#claude-chip'] }, { after: ['#head .toolbar', '#title'] }, { shot: `header-author-not-ready-${width}.png` },
+  { after: ['#claude-chip', '#finish-review'] }, { after: ['#head .toolbar', '#title'] }, { shot: `header-author-not-ready-${width}.png` },
   { click: '#status-button', expect: '#merge-menu #merge:visible' }, { absent: '#merge-head:visible' }, { press: 'Escape' },
 ], { width, height: 500, saved: { view: 'overview' } });
 const pageMenuScene = (width: number): Scene => scene(readyMerge, [
@@ -584,31 +584,37 @@ const longTitled = '#thread-aaaaaaaa-1111-1111-1111-111111111111';
 const githubThread = '#thread-g-files-1';
 const userHead = '.file[data-path="src/auth/user.ts"] > .file-head';
 const longHead = `.file[data-path="${longPath}"] > .file-head`;
-/** The Threads heading reads like the Files one, a name and a count with a chevron; on a narrow page the section starts folded. */
-const threadsFoldChecks = (width: number): Step[] => width > 1000
-  ? [{ css: ['#nav-threads .nav-list', '', 'display', 'block'] }, { css: ['#nav-threads .nav-section .chevron', '', 'display', 'block'] }, { css: ['#nav-threads .nav-section', '', 'text-transform', 'none'] }, { same: ['#nav-threads .nav-section', '#file-nav > .nav-head', 'font-size'] }, { expect: '#nav-threads .nav-section[aria-expanded=true]' },
-    { click: '#nav-threads .nav-section' }, { css: ['#nav-threads .nav-list', '', 'display', 'none'] }, { click: '#nav-threads .nav-section' }, { css: ['#nav-threads .nav-list', '', 'display', 'block'] }]
-  : [{ css: ['#nav-threads .nav-list', '', 'display', 'none'] }, { expect: '#nav-threads .nav-section[aria-expanded=false]' }, { css: ['#nav-threads .nav-section .chevron', '', 'display', 'block'] },
-    { tallest: ['#nav-threads', 40] }, { shot: `files-tab-threads-folded-${width}.png` }, { click: '#nav-threads .nav-section' }, { css: ['#nav-threads .nav-list', '', 'display', 'block'] }, { expect: '#nav-threads .nav-section[aria-expanded=true]' }, { shot: `files-tab-threads-open-${width}.png` }, { click: '#nav-threads .nav-section' }, { css: ['#nav-threads .nav-list', '', 'display', 'none'] }];
-/** The plain tree panel with its Threads section; no card, no "M", no old icons. */
-/** The diff controls sit in the tabs row after "viewed", the old second row is gone, and the row never wraps or overlaps. */
+/** The Threads panel opens from the header in the agent panel's place: open threads first, All adds resolved ones, and it closes again. */
+const threadsPanelChecks = (width: number): Step[] => [
+  { absent: '#threads-panel:visible' }, { expect: '#threads-toggle[aria-pressed=false] .count', text: '6' },
+  { click: '#threads-toggle', expect: '#threads-panel .threads-list .nav-thread', count: 6 }, { expect: '#threads-toggle[aria-pressed=true]' }, { absent: '#agent-panel:visible' }, { inside: ['#claude-chip > svg', '#head'] }, { onScreen: '#claude-chip' },
+  { expect: '#threads-panel .threads-head', text: '6 open' }, { expect: '.threads-filters button[aria-pressed=true]', text: 'Open' },
+  { click: '.threads-filters button:has-text("All")', expect: '#threads-panel .nav-thread', count: 8 }, { expect: '#threads-panel .nav-thread.resolved .nav-kind', count: 2 },
+  { expect: '#threads-panel .nav-thread.github .nav-kind svg' }, { expect: '#threads-panel .nav-thread .thread-where' },
+  { css: ['#threads-panel .nav-thread .nav-name', '', 'text-overflow', 'ellipsis'] }, { css: ['#threads-panel .nav-thread .nav-name', '', 'white-space', 'nowrap'] },
+  { inside: ['#threads-panel .threads-head', '#threads-panel'] }, { onScreen: '#threads-close' }, { noScroll: true }, { shot: `files-tab-threads-${width}.png` },
+  { click: '#threads-close', absent: '#threads-panel:visible' }, { expect: '#threads-toggle[aria-pressed=false]' },
+];
+/** The tabs row holds only the tabs; the diff toolbar under it starts with the filter over the file list, then the list toggle, the range, progress and View. */
 const tabsRowChecks = (shot?: string): Step[] => [
-  { expect: '#tabs-row #reviewed + #diff-controls #range:visible' }, { expect: '#tabs-row #diff-controls #view-menu:visible' }, { absent: '#code-bar' }, { absent: '#unified' }, { absent: '#split' }, { absent: '#nav-order .seg' },
-  { after: ['#diff-controls', '#reviewed'] }, { after: ['#range', '#diff-controls .divider'] }, { after: ['#view-menu', '#range'] }, { after: ['#reviewed', '#status-button'] }, { after: ['#status-button', '#tab-conversation'] },
-  { level: ['#reviewed', '#range'] }, { level: ['#range', '#view-menu'] }, { level: ['#tab-files', '#range'] }, { level: ['#tab-files', '#view-menu'] }, { level: ['#status-button', '#range'] },
-  { tallest: ['#tabs-row', 44] }, { tallest: ['#range', 30] }, { tallest: ['#view-menu', 30] }, { tallest: ['#status-button', 30] }, { tallest: ['#reviewed', 24] },
-  { inside: ['#tabs-row', '#tabs-row'] }, { inside: ['#diff-controls', '#tabs-row'] }, { inside: ['#view-menu', '#tabs-row'] }, { inside: ['#reviewed', '#tabs-row'] }, { inside: ['#status-button', '#tabs-row'] }, { inside: ['#range', '#tabs-row'] }, { noScroll: true },
+  { expect: '#code-bar #diff-controls #range:visible' }, { expect: '#code-bar #view-menu:visible' }, { expect: '#code-bar #reviewed .ring' }, { absent: '#reviewed .bar' }, { absent: '#tabs-row #reviewed' }, { absent: '#tabs-row #range' },
+  { expect: '#head #status-button:visible' }, { absent: '#unified' }, { absent: '#split' }, { absent: '#nav-order' },
+  { after: ['#nav-toggle', '#filter-menu'] }, { after: ['#range', '#nav-toggle'] }, { after: ['#reviewed', '#range'] }, { after: ['#view-menu', '#reviewed'] }, { after: ['#push-split', '#status-button'] },
+  { level: ['#reviewed', '#range'] }, { level: ['#range', '#view-menu'] }, { level: ['#status-button', '#finish-review'] },
+  { tallest: ['#tabs-row', 44] }, { tallest: ['#code-bar', 44] }, { tallest: ['#range', 30] }, { tallest: ['#view-menu', 30] }, { tallest: ['#status-button', 30] }, { tallest: ['#reviewed', 24] },
+  { inside: ['#tabs-row', '#tabs-row'] }, { inside: ['#code-bar', '#code-bar'] }, { inside: ['#diff-controls', '#code-bar'] }, { inside: ['#view-menu', '#code-bar'] }, { inside: ['#reviewed', '#code-bar'] }, { inside: ['#range', '#code-bar'] }, { noScroll: true },
   ...shot ? [{ shot } as Step] : [],
 ];
 const treeChecks = (width: number): Step[] => [
   { expect: '#files > .file:first-child[data-path="docs/README.md"]' }, { expect: '#files > .file:last-child[data-path="src/service/classification/hierarchical_taxonomy_classifier_with_fallback.py"]' },
-  { expect: '#file-filter:visible' }, { tallest: ['#file-filter', 30] }, { inside: ['#filter-menu', '#filter-box'] }, { absent: '#search-toggle' }, { expect: '#diff-controls #nav-toggle:visible' }, { absent: '#fold-all' }, { absent: '#nav-split' },
-  { css: ['#file-nav', '', 'border-top-style', 'none'] }, { css: ['#nav-threads', '', 'border-top-style', 'none'] }, { css: ['#nav-threads', '', 'border-top-left-radius', '0px'] },
-  { expect: '#nav-threads .nav-section', text: 'Threads' }, { expect: '#file-nav > .nav-head', text: 'Files' }, { expect: '#nav-threads .nav-thread', count: 8 },
-  { expect: '#nav-threads .nav-thread.github .nav-kind svg' }, { expect: '#nav-threads .nav-thread.resolved .nav-kind', count: 2 },
-  { tallest: ['#nav-threads .nav-thread', 26] }, { css: ['#nav-threads .nav-thread .nav-name', '', 'text-overflow', 'ellipsis'] }, { css: ['#nav-threads .nav-thread .nav-name', '', 'white-space', 'nowrap'] }, { tallest: ['#file-nav .nav-file', 26] },
+  { expect: '#file-filter:visible' }, { tallest: ['#file-filter', 30] }, { after: ['#filter-menu', '#filter-box'] }, { absent: '#search-toggle' }, { expect: '#diff-controls #nav-toggle:visible' }, { absent: '#fold-all' }, { absent: '#nav-split' },
+  { css: ['#file-nav', '', 'border-top-style', 'none'] }, { absent: '#nav-threads' }, { absent: '#nav-col .nav-thread' },
+  // The list's own heading only folds it on a narrow page; wide, the Files tab already names it.
+  width > 1000 ? { absent: '#file-nav > .nav-head:visible' } : { expect: '#file-nav > .nav-head', text: 'Files' }, { tallest: ['#file-nav .nav-file', 26] }, { css: ['#filter-menu', '', 'border-top-style', 'none'] },
+  // One unbroken line runs down the file list's right edge, from the tabs through the header's bottom strip to the list.
+  ...width > 1000 ? [{ flush: ['#nav-tools', '#nav-col', 0.5] }, { css: ['#nav-tools', '::after', 'bottom', '-20px'] }, { css: ['#nav-tools', '::after', 'top', '-8px'] }] as Step[] : [],
   { absent: '.nav-file .badge:text-is("M")' }, { absent: '.badge.modified' }, { expect: '#file-nav .badge.added', text: 'A' }, { expect: '#file-nav .badge.deleted', text: 'D' }, { expect: '#file-nav .badge.renamed', text: 'R' },
-  ...threadsFoldChecks(width),
+  ...threadsPanelChecks(width),
   ...tabsRowChecks(),
   { shot: `files-tab-${width}.png` },
 ];
@@ -660,10 +666,11 @@ const threadChecks = (width: number): Step[] => [
   // A GitHub comment has no title of its own, so the head doesn't repeat its first line.
   { absent: `${githubThread} > summary .title` }, { expect: `${githubThread} > summary .source`, text: 'On GitHub' }, { expect: `${githubThread} > summary .state`, text: '· open' }, { expect: `${githubThread} > summary .source ${tanuki}` }, { after: [`${githubThread} > summary .gap`, `${githubThread} > summary .source`] },
   // The kind in its color and semibold, as the sidebar icon and the hover card show it; the status in grey like the place.
-  { same: [`${githubThread} > summary .source`, '#nav-threads .nav-thread.github:not(.resolved) .nav-kind', 'color'] }, { same: [`${userThread} > summary .source`, '#nav-threads .nav-thread.local:not(.resolved) .nav-kind', 'color'] },
-  { same: [`${resolvedThread} > summary .source`, '#nav-threads .nav-thread.resolved .nav-kind', 'color'] }, { differs: [`${githubThread} > summary .source`, `${userThread} > summary .source`, 'color'] },
+  { click: '#threads-toggle' }, { click: '.threads-filters button:has-text("All")' },
+  { same: [`${githubThread} > summary .source`, '#threads-panel .nav-thread.github:not(.resolved) .nav-kind', 'color'] }, { same: [`${userThread} > summary .source`, '#threads-panel .nav-thread.local:not(.resolved) .nav-kind', 'color'] },
+  { same: [`${resolvedThread} > summary .source`, '#threads-panel .nav-thread.resolved .nav-kind', 'color'] }, { differs: [`${githubThread} > summary .source`, `${userThread} > summary .source`, 'color'] },
   // Grey means done: an open thread's icon never shares the resolved grey.
-  { differs: ['#nav-threads .nav-thread.local:not(.resolved) .nav-kind', '#nav-threads .nav-thread.resolved .nav-kind', 'color'] }, { differs: [`${userThread} > summary .source`, `${resolvedThread} > summary .source`, 'color'] },
+  { differs: ['#threads-panel .nav-thread.local:not(.resolved) .nav-kind', '#threads-panel .nav-thread.resolved .nav-kind', 'color'] }, { differs: [`${userThread} > summary .source`, `${resolvedThread} > summary .source`, 'color'] }, { click: '#threads-close' },
   { css: [`${githubThread} > summary .source`, '', 'font-weight', '600'] }, { css: [`${githubThread} > summary .state`, '', 'font-weight', '400'] }, { same: [`${githubThread} > summary .state`, `${githubThread} > summary .at`, 'color'] },
   { shot: `files-tab-thread-github-${width}.png` },
   { click: `${githubThread} .actions .more`, expect: '.thread-menu .picker-row:has-text("Open on GitHub")' }, { press: 'Escape', absent: '.thread-menu' },
@@ -746,7 +753,7 @@ export const scenes: Readonly<Record<string, Scene>> = {
   ]),
   // A range other than all changes names itself on the button, or on its icon's tip when the row is tight.
   ...Object.fromEntries(widths.map((width): [string, Scene] => [`tabs-range-${width}`, { ...filesTabScene(width, [
-    { expect: '#range.on' }, ...tabsRowChecks(), ...width >= 1100 ? [{ expect: '#range .range-text', text: 'Since your last review' } as Step] : [{ css: ['#range .range-text', '', 'display', 'none'] } as Step],
+    { expect: '#range.on' }, ...tabsRowChecks(), { expect: '#range .range-text', text: 'Since your last review' },
     { shot: `tabs-range-${width}.png` },
   ]), messages: [{ state: filesTabState }, { ...filesMessage, files: filesTabFiles, selection: { range: { kind: 'since' }, whitespace: false } }] }])),
   // Hiding the list while a filter narrows the files leaves a dot on View.
@@ -761,11 +768,11 @@ export const scenes: Readonly<Record<string, Scene>> = {
     // Two rows: what the PR is and its actions, then the tabs with the viewed progress.
     { expect: '#files-bar > #head.head #title', text: 'Fix parser' }, { expect: '#files-bar > #tabs-row #tab-guide', text: 'Guide' }, { below: ['#tabs-row', '#head'] },
     { expect: '#tabs-row #tab-files', text: 'Files' }, { expect: '#tabs-row #tab-conversation', text: 'Conversation' }, { absent: '#view-overview, #view-code, #nav-order .seg' },
-    { expect: '#tabs-row #reviewed', text: '1 of 4 viewed' }, { absent: '#head #reviewed' }, { absent: '#file-nav > .nav-head:has-text("viewed")' },
+    { expect: '#code-bar #reviewed', text: '1 / 4 viewed' }, { absent: '#head #reviewed' }, { absent: '#file-nav > .nav-head:has-text("viewed")' },
     { expect: '#head #number', text: '#42' }, { expect: '#head #byline', text: 'fix/parser' }, { expect: '#head #byline', text: 'main' }, { expect: '#head #facts', text: '+24 −8' },
     { absent: '#head:has-text("wants to merge")' }, { absent: '#head:has-text("Opened")' },
-    { expect: '#tabs-row #status-button:visible', text: 'Pre-commit failing' }, { absent: '#tabs-row #verdict, #tabs-row #check-status, #pr-state' }, { absent: '#unpushed-chip, #unpushed-anchor' },
-    { expect: '#head #push-split #push:visible', text: 'Push 1' }, { next: ['#claude-anchor', '#push-split', 12] }, { absent: '#files-bar #show-unpushed' }, { expect: '#claude-chip .chip-text', text: 'Claude' }, { absent: '#claude-chip .chip-text:has-text("Idle")' },
+    { expect: '#head #status-button:visible', text: 'Pre-commit failing' }, { absent: '#tabs-row #verdict, #tabs-row #check-status, #pr-state' }, { absent: '#unpushed-chip, #unpushed-anchor' },
+    { expect: '#head #push-split #push:visible', text: 'Push 1' }, { next: ['#claude-anchor', '#threads-toggle', 12] }, { absent: '#files-bar #show-unpushed' }, { expect: '#claude-chip .chip-text', text: 'Claude' }, { absent: '#claude-chip .chip-text:has-text("Idle")' },
     { click: '#page-menu-button', expect: '#page-menu #pr', text: 'Open on GitHub' },
     { expect: '#page-menu #terminal', text: 'Open in terminal' }, { absent: '#agent-panel #terminal' }, { expect: '#page-menu #link-pr', text: 'Link a PR' }, { expect: '#page-menu #refresh', text: 'Refresh' }, { absent: '#refresh-button, #head > #refresh' }, { shot: 'header-menu.png' },
     { click: '#remove-worktree', expect: '.ask-menu .ask-text', text: '1 commit GitHub does not have', shot: 'header-remove.png' },
@@ -812,7 +819,7 @@ export const scenes: Readonly<Record<string, Scene>> = {
   ], { saved: { view: 'code' } }),
   'header-placement': scene(pullRequest, [
     { expect: '#head #page-menu-button:visible' }, { absent: '#tabs-row #page-menu-button' },
-    { expect: '#tabs-row #reviewed', text: '1 of 4 viewed' }, { expect: '#head #push-split:visible' },
+    { expect: '#code-bar #reviewed', text: '1 / 4 viewed' }, { expect: '#head #push-split:visible' },
     { absent: '#tabs-row #push-split' },
   ], { saved: { view: 'code' } }),
   'header-terminal': scene(pullRequest, [
@@ -887,8 +894,8 @@ export const scenes: Readonly<Record<string, Scene>> = {
   overview: scene(pullRequest, [{ css: ['.avatar.initials', '', 'font-size', '11px'] }, { absent: '#nav-toggle:visible' }, { absent: '#diff-controls:visible' }, { absent: '#range:visible' }, { absent: '#view-menu:visible' }, { expect: '#finish-review:visible', shot: 'overview.png', full: true }], { saved: { view: 'overview' } }),
   // A page saved before the Code tab remembers 'files' or 'guide' as its view; both open Code in that order.
   'code-files': scene(pullRequest, [
-    { expect: '#tab-files[aria-selected=true]' }, { absent: '#tab-guide[aria-selected=true]' }, { expect: '#nav-threads .nav-section', text: 'Threads' },
-    { expect: '#nav-threads .nav-thread .nav-name', text: 'Retry on timeout' },
+    { expect: '#tab-files[aria-selected=true]' }, { absent: '#tab-guide[aria-selected=true]' },
+    { click: '#threads-toggle', expect: '#threads-panel .nav-thread .nav-name', text: 'Retry on timeout' }, { click: '#threads-close' },
     // Every line of the three unviewed files; README.md is Viewed and folded in both orders.
     { expect: '#files tr:is(.context,.add,.del)', count: 78 },
     { scrollTo: '#files', shot: 'code-files.png' },
@@ -905,7 +912,7 @@ export const scenes: Readonly<Record<string, Scene>> = {
   ], { saved: { view: 'guide' } }),
   find: scene(pullRequest, [
     { absent: '#find-box:visible' },
-    { send: { find: true }, stay: '#tab-files', expect: '#files-bar #find-box:visible #find-input:focus' }, { after: ['#find-box', '#tab-conversation'] }, { after: ['#reviewed', '#find-box'] },
+    { send: { find: true }, stay: '#tab-files', expect: '#files-bar #find-box:visible #find-input:focus' }, { after: ['#find-box', '#tab-conversation'] },
     { tallest: ['#find-box', 28] },
     // The first match sits in folded lines, which open for it.
     { fill: ['#find-input', 'compute(1);'], wait: 400, expect: '#find-count', text: '1 of ' }, { expect: '.folded-body[hidden]', count: 5, shot: 'find.png' },
@@ -973,17 +980,17 @@ export const scenes: Readonly<Record<string, Scene>> = {
     { click: '#head-gap', press: 't', expect: '#file-filter:focus', shot: 'search-open.png' },
   ], { saved: { view: 'code', order: 'files', filter: 'user' } }),
   toolbar: scene(pullRequest, [
-    { expect: '#diff-controls #nav-toggle:visible' }, { absent: '#fold-all' }, { expect: '#tabs-row #reviewed + #diff-controls #range:visible' }, { expect: '#tabs-row #diff-controls #view-menu:visible' }, { absent: '#column-toggle' }, { absent: '#code-bar' }, { absent: '#unified' }, { absent: '#split' },
+    { expect: '#diff-controls #nav-toggle:visible' }, { absent: '#fold-all' }, { expect: '#code-bar #diff-controls #range:visible' }, { expect: '#code-bar #diff-controls #view-menu:visible' }, { absent: '#column-toggle' }, { absent: '#unified' }, { absent: '#split' },
     { absent: '.margin-mark' }, { expect: '#files tr.inline .thread' },
     { click: '#view-menu', absent: '.toolbar-menu .picker-row:has-text("margin")' },
-    { click: '#view-menu', scroll: 900, expect: '#tabs-row #view-menu:visible', shot: 'code-scrolled.png' },
+    { click: '#view-menu', scroll: 900, expect: '#code-bar #view-menu:visible', shot: 'code-scrolled.png' },
     // At the end of the page the sticky list stays under the tab row.
-    { scroll: 100_000, below: ['#nav-order', '#files-bar'] },
+    { scroll: 100_000, below: ['#nav-col', '#files-bar'] },
     { scroll: 0, click: '#view-menu', expect: '.toolbar-menu .picker-row:has-text("File list")' }, { click: '.toolbar-menu .picker-row:has-text("File list")', expect: '#files-layout.list-hidden' }, { absent: '#nav-col:visible', shot: 'list-hidden.png' },
     { click: '.toolbar-menu .picker-row:has-text("File list")', absent: '#files-layout.list-hidden' }, { expect: '#nav-col:visible' },
   ], { saved: { view: 'code', order: 'files' } }),
   'toolbar-guide': scene(pullRequest, [
-    { absent: '#nav-toggle:visible' }, { expect: '#tabs-row #range:visible' }, { absent: '#code-bar' }, { absent: '#analyze' },
+    { absent: '#nav-toggle:visible' }, { expect: '#code-bar #range:visible' }, { absent: '#analyze' },
     { click: '#view-menu', expect: '.toolbar-menu .picker-row:has-text("Collapse all steps")' }, { absent: '.toolbar-menu .picker-row:has-text("File list")' },
   ], { saved: { view: 'code', order: 'guide' } }),
   'order-switch': scene(pullRequest, [
@@ -1029,11 +1036,36 @@ export const scenes: Readonly<Record<string, Scene>> = {
   'guide-unbuilt': scene(withoutGuide, [
     { expect: '#tab-guide[aria-selected=true]' }, { expect: '#files .guide-intro button', text: 'Build guide' }, { expect: '#files .file', count: 4, shot: 'guide-unbuilt.png' },
   ], { saved: { view: 'code', order: 'guide' } }),
-  working: scene(working, [{ expect: '.orb-avatar[role=img][aria-label]' }, { css: ['.nav-count', '', 'font-size', '11px'] }, { css: ['#filter-menu', '::before', 'width', '24px'] }, { css: ['#filter-menu', '::before', 'height', '24px'], shot: 'working.png' }], { saved: { view: 'files' } }),
+  working: scene(working, [{ expect: '.orb-avatar[role=img][aria-label]' }, { css: ['.nav-count', '', 'font-size', '11px'] }, { css: ['#filter-menu', '', 'height', '26px'], shot: 'working.png' }], { saved: { view: 'files' } }),
   // A long step shortens the chip, which stays beside Finish review.
-  'working-long-step': scene({ ...working, claude: { ...working.claude, text: 'Running sed -n 225,236p src/service/classification/classifier.py' } }, [{ next: ['#bar-review', '#claude-chip', 12], shot: 'working-long-step.png' }], { saved: { view: 'files' }, width: 1200 }),
+  'working-long-step': scene({ ...working, claude: { ...working.claude, text: 'Running sed -n 225,236p src/service/classification/classifier.py' } }, [{ onScreen: '#claude-chip' }, { next: ['#claude-anchor', '#threads-toggle', 12], shot: 'working-long-step.png' }], { saved: { view: 'files' }, width: 1200 }),
+  // The header keeps its top gap when it sticks, so the title never jumps on scroll.
+  'sticky-top': scene(pullRequest, [{ css: ['#files-bar', '', 'padding-top', '8px'] }, { scroll: 40, stay: '#title', shot: 'sticky-top.png' }], { saved: { view: 'files' } }),
+  // Scrolled down, the top row folds into the tab row: tabs left, the PR's number and branch in the middle, the actions right.
+  'compact-header': scene(pullRequest, [
+    { absent: '#compact-ref-button:visible' }, { scroll: 600, wait: 300 }, { expect: '#compact-ref-button:visible', text: '#42' }, { expect: '#compact-ref-button', text: 'fix/parser' },
+    { absent: '#compact-ref-button:has-text("main")' }, { absent: '#title:visible' }, { level: ['#finish-review', '#tab-files'] }, { level: ['#claude-chip', '#tab-files'] }, { level: ['#compact-ref-button', '#tab-files'] },
+    { after: ['#compact-ref-button', '#tab-guide'] }, { after: ['#head .toolbar', '#compact-ref-button'] }, { noScroll: true }, { shot: 'compact-header.png' },
+    { scroll: 0, wait: 300 }, { absent: '#compact-ref-button:visible' }, { expect: '#title:visible' },
+  ], { saved: { view: 'files' } }),
+  // Too narrow for tabs and actions on one row: the full header stays when scrolled.
+  'compact-header-900': scene(pullRequest, [{ scroll: 600, wait: 300 }, { expect: '#title:visible' }, { absent: '#compact-ref-button:visible' }, { noScroll: true }], { saved: { view: 'files' }, width: 900 }),
+  // Find opens in the middle of the diff toolbar on Files.
+  'find-files': scene(pullRequest, [
+    { send: { find: true }, stay: '#view-menu', expect: '#code-bar #find-box:visible #find-input:focus' }, { after: ['#find-box', '#range'] }, { after: ['#reviewed', '#find-box'] }, { level: ['#find-box', '#range'] }, { shot: 'find-files.png' },
+  ], { saved: { view: 'files' } }),
+  // Threads and Claude open in the same place on the right, one at a time.
+  'threads-agent': scene(claudeIdle, [
+    { same: ['#claude-chip', '#threads-toggle', 'width'] }, { same: ['#claude-chip', '#threads-toggle', 'height'] }, { absent: '#claude-chip.open' },
+    { click: '#claude-chip', expect: '#agent-panel:visible' }, { expect: '#claude-chip.open' }, { click: '#threads-toggle', expect: '#threads-panel:visible' }, { absent: '#claude-chip.open' }, { absent: '#agent-panel:visible', shot: 'threads-agent.png' },
+    { click: '#claude-chip', expect: '#agent-panel:visible' }, { absent: '#threads-panel:visible' }, { expect: '#threads-toggle[aria-pressed=false]' },
+  ], { saved: { view: 'files' } }),
+  // No threads: the panel says what goes there and how to start one.
+  'threads-empty': scene({ ...pullRequest, threads: [], github: [] }, [
+    { absent: '#threads-toggle .count' }, { click: '#threads-toggle', expect: '#threads-panel .threads-empty', text: 'No threads yet' }, { expect: '#threads-panel .threads-empty', text: 'Select lines in a diff' }, { shot: 'threads-empty.png' },
+  ], { saved: { view: 'files' } }),
   // Half a laptop screen: the working chip shortens instead of pushing Finish review off the page.
-  'working-768': scene(working, [{ noScroll: true, onScreen: '#finish-review', inside: ['#claude-chip .chip-new', '#claude-chip'], next: ['#finish-review', '#claude-chip', 12] }, { expect: '#claude-anchor[data-tip="Reading src/api/client.ts"]', shot: 'working-768.png' }], { saved: { view: 'files' }, width: 768 }),
+  'working-768': scene(working, [{ noScroll: true, onScreen: '#claude-chip .chip-new', next: ['#claude-anchor', '#threads-toggle', 12] }, { expect: '#claude-anchor[data-tip="Reading src/api/client.ts"]', shot: 'working-768.png' }], { saved: { view: 'files' }, width: 768 }),
   // Claude's chip in the header opens and folds the agent panel, which holds the live steps, Review, Stop and new answers; folded, the panel is hidden and takes no room.
   claude: scene(claudeIdle, [
     { expect: '#head #claude-chip .chip-text', text: 'Claude' }, { absent: '#claude-chip .chip-text:has-text("Idle")' }, { expect: '#claude', text: 'Idle' }, { absent: '#claude:has-text("Claude")' }, { level: ['#claude-chip', '#finish-review'] }, { absent: '#claude-body:visible' }, { absent: '#column-toggle' }, { absent: '#claude-col' },
@@ -1058,7 +1090,7 @@ export const scenes: Readonly<Record<string, Scene>> = {
     { send: { state: claudeWorking }, expect: '#claude-chip.working', text: 'Reading src/api/client.ts' }, { send: { state: claudeIdle }, absent: '#claude-chip.working' },
     { click: '#claude-chip', expect: '#claude-body:visible' },
     { click: '#claude-chip', absent: '#claude-body:visible' },
-    { scroll: 900, expect: '#claude-chip:visible' }, { expect: '#tabs-row #view-menu:visible' },
+    { scroll: 900, expect: '#claude-chip:visible' }, { expect: '#code-bar #view-menu:visible' },
   ], { saved: { view: 'code', order: 'files' } }),
   // A long path names the file and gives way at its folders, so the feed never scrolls sideways.
   'agent-feed-long-path': scene({ ...claudeIdle, threads: claudeIdle.threads.map((thread) => thread.id === '22222222-2222-2222-2222-222222222222' ? { ...thread, location: 'services/release-management/testsuite/services/release_service/signoff.py:233' } : thread) }, [
@@ -1138,20 +1170,20 @@ export const scenes: Readonly<Record<string, Scene>> = {
   // Below 900 px the header drops "+24 −8" and the status words (the dots stay, the words show on hover); below 760 the branches wrap under the title. Title, chip and buttons keep their size.
   narrow: scene(pullRequest, [{ level: ['#title', '#finish-review'], shot: 'narrow.png' },
     { expect: '#byline:visible', text: 'fix/parser' }, { below: ['#byline', '#title'] }, { absent: '#facts:visible' }, { absent: '#head-gap:visible' }, { absent: '#head .head-status .label:visible' },
-    { inside: ['#page-menu-button', '#files-bar'] }, { inside: ['#tabs-row', '#tabs-row'] }, { absent: '#reviewed .bar:visible' }, { expect: '#reviewed', text: '1 of 4 viewed' },
+    { inside: ['#page-menu-button', '#files-bar'] }, { inside: ['#tabs-row', '#tabs-row'] }, { expect: '#reviewed .ring:visible' }, { expect: '#reviewed', text: '1 / 4 viewed' },
     // A long step shortens the chip instead of breaking the row.
     { send: { state: working }, stay: '#tabs-row', level: ['#title', '#claude-chip'] }, { level: ['#title', '#finish-review'] },
     { tallest: ['#finish-review', 26] }, { tallest: ['#claude-chip', 26] }, { after: ['#claude-chip', '#title'], shot: 'narrow-working.png' }], { saved: { view: 'files' }, width: 700, height: 900 }),
   // The author's ready PR has Merge too: a long Claude step must shorten its chip instead of breaking the row.
   // 740 px leaves the page 700 px beside the folded agent panel.
   'narrow-ready': scene({ ...readyMerge, claude: working.claude }, [
-    { expect: '#merge-head:visible.primary' }, { level: ['#title', '#finish-review'] }, { level: ['#title', '#merge-head'] }, { level: ['#title', '#claude-chip'] }, { tallest: ['#merge-head', 26] }, { after: ['#merge-head', '#claude-chip'] }, { after: ['#finish-review', '#merge-head'], shot: 'narrow-ready.png' },
+    { expect: '#merge-head:visible.primary' }, { level: ['#title', '#finish-review'] }, { level: ['#title', '#merge-head'] }, { level: ['#title', '#claude-chip'] }, { tallest: ['#merge-head', 26] }, { after: ['#claude-chip', '#merge-head'] }, { after: ['#finish-review', '#merge-head'], shot: 'narrow-ready.png' },
   ], { saved: { view: 'files' }, width: 740, height: 600 }),
   'find-narrow': scene(pullRequest, [
     { send: { find: true }, expect: '#find-box:visible' }, { fill: ['#find-input', 'compute(1);'], wait: 400 },
-    { after: ['#find-box', '#tab-conversation'] }, { after: ['#reviewed', '#find-box'] }, { after: ['#bar-review', '#claude-anchor'] }, { inside: ['#find-box', '#find-box'] }, { tallest: ['#files-bar', 140], shot: 'find-narrow.png' },
+    { after: ['#find-box', '#tab-conversation'] }, { after: ['#claude-anchor', '#bar-review'] }, { inside: ['#find-box', '#find-box'] }, { tallest: ['#files-bar', 180], shot: 'find-narrow.png' },
   ], { saved: { view: 'code' }, width: 600 }),
-  'local-find': scene(local, [{ press: 'ControlOrMeta+F', stay: '#view-menu', expect: '#tabs-row #find-box:visible #find-input:focus' }, { tallest: ['#find-box', 28], shot: 'local-find.png' }, { absent: '#code-bar' }]),
+  'local-find': scene(local, [{ press: 'ControlOrMeta+F', stay: '#view-menu', expect: '#code-bar #find-box:visible #find-input:focus' }, { after: ['#find-box', '#range'] }, { after: ['#reviewed', '#find-box'] }, { tallest: ['#find-box', 28], shot: 'local-find.png' }]),
   // A folder outside Git names no branch and offers no code review.
   'local-plain': scene({ ...local, headBranch: '' }, [
     { expect: '#byline', text: 'Files in this folder, outside Git' }, { absent: '#byline .branch-ref' }, { click: '#claude-chip', expect: '#claude-body:visible' }, { absent: '#agent-review-card:visible', shot: 'local-plain.png' },
@@ -1160,8 +1192,8 @@ export const scenes: Readonly<Record<string, Scene>> = {
     // One header row: the page, its branch, how many files, then Claude and More; Files is the only tab.
     { expect: '#head #title', text: 'Local changes' }, { expect: '#head #byline', text: 'on feat/parser' }, { expect: '#head #facts', text: '4 files' }, { expect: '#head #claude-chip:visible' }, { expect: '#head #page-menu-button:visible' },
     { after: ['#claude-chip', '#facts'] }, { level: ['#title', '#claude-chip'] },
-    { absent: '#tab-guide:visible' }, { absent: '#tab-conversation:visible' }, { expect: '#tab-files:visible', text: 'Files' }, { absent: '#finish-review:visible' }, { absent: '#panel-overview:visible' }, { absent: '#push-split:visible' }, { absent: '#tabs-row #status-button:visible' },
-    { expect: '#panel-files:visible .file', count: 4 }, { expect: '#nav-threads .nav-name', text: 'Null check in parseUser' },
+    { absent: '#tab-guide:visible' }, { absent: '#tab-conversation:visible' }, { expect: '#tab-files:visible', text: 'Files' }, { absent: '#finish-review:visible' }, { absent: '#panel-overview:visible' }, { absent: '#push-split:visible' }, { absent: '#status-button:visible' },
+    { expect: '#panel-files:visible .file', count: 4 }, { click: '#threads-toggle', expect: '#threads-panel .nav-name', text: 'Null check in parseUser' }, { click: '#threads-close' },
     { shot: 'local.png' }, { click: '#page-menu-button', expect: '#page-menu #refresh', text: 'Refresh' }, { absent: '#page-menu #pr' }, { absent: '#page-menu #terminal' },
     { click: '#claude-chip', expect: '#claude-body:visible' },
   ]),
@@ -1182,7 +1214,7 @@ export const scenes: Readonly<Record<string, Scene>> = {
     { expect: '.html-margin > .pin', count: 2 }, { absent: '.html-margin > .thread:visible' }, { expect: '.html-margin > .pin:first-of-type', text: '1' },
     { below: ['.html-margin > .pin[data-anchor="h2222222-2222-2222-2222-222222222222"]', '.html-margin > .pin[data-anchor="h1111111-1111-1111-1111-111111111111"]'] },
     { hover: '.html-margin > .pin[data-anchor="h2222222-2222-2222-2222-222222222222"]', expect: '.html-margin > .thread[data-anchor="h2222222-2222-2222-2222-222222222222"]:visible' },
-    { click: '.html-margin > .pin[data-anchor="h1111111-1111-1111-1111-111111111111"]', expect: '.html-margin > .pin.open' }, { hover: '#nav-threads' },
+    { click: '.html-margin > .pin[data-anchor="h1111111-1111-1111-1111-111111111111"]', expect: '.html-margin > .pin.open' }, { hover: '#file-filter' },
     { expect: '.html-margin > .thread[data-anchor="h1111111-1111-1111-1111-111111111111"]:visible' }, { after: ['.html-margin > .pin[data-anchor="h1111111-1111-1111-1111-111111111111"]', '.html-margin > .thread[data-anchor="h1111111-1111-1111-1111-111111111111"]'] }, { expect: '.html-margin > .pin[data-anchor="h2222222-2222-2222-2222-222222222222"]:visible' }, { shot: 'html-margin.png' },
   ] },
   // A thread Claude works on offers its terminal when the conversation runs in one.
@@ -1281,7 +1313,7 @@ export const scenes: Readonly<Record<string, Scene>> = {
       { expect: 'canvas.orb.step[data-motion="waiting"]' }, { scrollTo: '#files', wait: 600, shot: 'companion.png' },
     ] },
   hover: scene(pullRequest, [
-    { scrollTo: '#files', hover: '.nav-thread', wait: 600, shot: 'hover-nav.png' },
+    { click: '#threads-toggle' }, { scrollTo: '#files', hover: '#threads-panel .nav-thread', wait: 600, shot: 'hover-nav.png' },
     { hover: '#files', wait: 300, shot: 'hover-gone.png' },
   ], { saved: { view: 'files' } }),
   // A Local thread Claude is still working on has no status yet, so its head shows the kind alone.
@@ -1291,20 +1323,17 @@ export const scenes: Readonly<Record<string, Scene>> = {
   ] },
   // Once a card is open, the next thread's card shows at once; leaving the list closes it after a short pause.
   navThreadSlide: { ...filesTabScene(1280), steps: [
-    // Headers sit just inside the filter box's border; rows start one tree step in, the same in Files and Threads.
-    { same: ['#nav-threads .nav-head', '#file-nav .nav-head', 'padding-left'] }, { css: ['#file-nav .nav-head', '', 'padding-left', '2px'] },
-    { css: ['#file-nav .nav-folder', '', 'padding-left', '14px'] }, { css: ['#nav-threads .nav-thread', '', 'padding-left', '14px'] },
-    { flush: ['#file-nav .nav-head .chevron', '#nav-threads .nav-head .chevron', 0.5] }, { flush: ['#file-nav .nav-folder .chevron', '#nav-threads .nav-kind', 0.5] },
-    { next: ['#file-nav .nav-folder .chevron', '#file-nav .nav-head .chevron', 0.5] },
-    { same: ['#file-nav .nav-head .chevron', '#file-nav .nav-folder .chevron', 'width'] }, { same: ['#nav-threads .nav-head .chevron', '#nav-threads .nav-kind', 'width'] },
-    { hover: '#nav-threads li:nth-child(1) .nav-thread', wait: 600, expect: '.thread-hover:popover-open .where', text: 'src/api/client.ts:8' },
-    { hover: '#nav-threads li:nth-child(2) .nav-thread', wait: 50, expect: '.thread-hover:popover-open .where', text: 'src/auth/user.ts:7', shot: 'nav-thread-slide.png' }, { same: ['.thread-hover .source', '#nav-threads .nav-thread.local:not(.resolved) .nav-kind', 'color'] },
-    { hover: '#nav-threads li:nth-child(3) .nav-thread', wait: 50, expect: '.thread-hover:popover-open .where', text: 'src/auth/user.ts:9' },
-    { hover: '#nav-threads li:last-child .nav-thread.resolved', wait: 50, expect: '.thread-hover.resolved:popover-open' }, { same: ['.thread-hover .source', '#nav-threads .nav-thread.resolved .nav-kind', 'color'] },
+    { click: '#threads-toggle' }, { click: '.threads-filters button:has-text("All")' },
+    { hover: '#threads-panel li:nth-child(1) .nav-thread', wait: 600, expect: '.thread-hover:popover-open .where', text: 'src/api/client.ts:8' },
+    // Beside the panel the card opens to its left, so it never covers the other threads.
+    { after: ['#threads-panel', '.thread-hover'] },
+    { hover: '#threads-panel li:nth-child(2) .nav-thread', wait: 50, expect: '.thread-hover:popover-open .where', text: 'src/auth/user.ts:7', shot: 'nav-thread-slide.png' }, { same: ['.thread-hover .source', '#threads-panel .nav-thread.local:not(.resolved) .nav-kind', 'color'] },
+    { hover: '#threads-panel li:nth-child(3) .nav-thread', wait: 50, expect: '.thread-hover:popover-open .where', text: 'src/auth/user.ts:9' },
+    { hover: '#threads-panel li:last-child .nav-thread.resolved', wait: 50, expect: '.thread-hover.resolved:popover-open' }, { same: ['.thread-hover .source', '#threads-panel .nav-thread.resolved .nav-kind', 'color'] },
     { hover: '#file-filter', wait: 50, expect: '.thread-hover:popover-open' },
     { wait: 300, absent: '.thread-hover:popover-open' },
   ] },
-  hoverCard: scene(pullRequest, [{ hover: '#nav-threads .nav-thread', wait: 600, expect: '.thread-hover:popover-open', shot: 'hover-card.png' }, { after: ['.thread-hover', '#nav-col'] }, { expect: '#guide-count', text: '2' }], { saved: { view: 'files' } }),
+  hoverCard: scene(pullRequest, [{ click: '#threads-toggle' }, { hover: '#threads-panel .nav-thread', wait: 600, expect: '.thread-hover:popover-open', shot: 'hover-card.png' }, { after: ['#threads-panel', '.thread-hover'] }, { expect: '#guide-count', text: '2' }], { saved: { view: 'files' } }),
   // An open thread folds when resolved.
   resolveFold: scene(pullRequest, [
     { expect: '#thread-11111111-1111-1111-1111-111111111111[open]' },
@@ -1435,7 +1464,7 @@ export const reviewingScenes: Readonly<Record<string, Scene>> = {
     { send: { fontSize: 16 }, css: ['.file[data-path="src/auth/user.ts"] .thread', '', 'font-size', '17.3333px'] },
     { css: ['.file[data-path="src/auth/user.ts"] .thread', '', 'line-height', '26.6667px'] },
     { css: ['.claude-chip', '', 'min-height', '29.3333px'] }, { css: ['#files-bar .tabs button', '', 'font-size', '17.3333px'] },
-    { inside: ['.claude-chip', '.claude-chip'] }, { inside: ['.tabs .count', '.tabs .count'] }, { inside: ['label.viewed', 'label.viewed'] },
+    { inside: ['.claude-chip > svg', '.claude-chip'] }, { inside: ['.tabs .count', '.tabs .count'] }, { inside: ['label.viewed', 'label.viewed'] },
     { css: ['.file[data-path="src/auth/user.ts"] tr.hunk td', '', 'font-size', '11px'], shot: 'ui-font-size.png' },
   ], { saved: { view: 'code' } }),
   'ui-font-size-guide': scene(pullRequest, [{ send: { fontSize: 16 }, wait: 300, shot: 'ui-font-size-guide.png' }], { saved: { view: 'code', order: 'guide' } }),

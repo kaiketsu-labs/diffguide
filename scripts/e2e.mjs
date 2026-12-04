@@ -378,7 +378,7 @@ const scenarios = [
         const cell = body.querySelector('td.code');
         return cell.textContent.trim();
       });
-      await page.click('#reviewed');
+      await page.click('#tabs-row > .gap');
       await workbench.keyboard.press('Control+f');
       await workbench.keyboard.type(target);
       await workbench.keyboard.press('Enter');
@@ -479,7 +479,7 @@ const scenarios = [
       if (await page.locator('#head .toolbar button.primary:visible').count() !== 1) throw new Error('The header has no single filled button');
       await page.click('#pick-reviewers');
       await page.locator('.picker-row', { hasText: 'bob' }).click();
-      await page.click('#reviewed');
+      await page.click('#tabs-row > .gap');
       await page.locator('#reviewers li', { hasText: 'bob' }).locator('text=Review requested').waitFor({ timeout: 10_000 });
       step('Requesting bob as a reviewer showed him as requested in the demo forge');
 

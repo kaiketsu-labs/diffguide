@@ -72,19 +72,17 @@ export function render(state: OverviewState): void {
   const reviewed = $('reviewed');
   reviewed.replaceChildren();
   if (state.reviewed) {
-    const wrap = el('div', 'bar');
-    const fill = el('span');
-    fill.style.width = (state.reviewed.total ? 100 * state.reviewed.done / state.reviewed.total : 0) + '%';
-    wrap.append(fill);
+    const ring = el('span', 'ring');
+    ring.style.setProperty('--done', (state.reviewed.total ? 100 * state.reviewed.done / state.reviewed.total : 0) + '%');
     // The count holds the width of the total's digits, so ticking Viewed never shifts the controls beside it.
     const done = el('span', 'done', String(state.reviewed.done));
     done.style.minWidth = String(state.reviewed.total).length + 'ch';
     const text = el('span');
-    text.append(done, ' of ' + state.reviewed.total + ' viewed');
-    reviewed.append(wrap, text);
+    text.append(done, ' / ' + state.reviewed.total + ' viewed');
+    reviewed.append(ring, text);
   } else if (state.reviewedPending) {
     const bar = el('span', 'skeleton');
-    bar.style.width = '160px';
+    bar.style.width = '96px';
     reviewed.append(bar);
   }
   ui.author = !state.details || state.details.viewerIsAuthor;
