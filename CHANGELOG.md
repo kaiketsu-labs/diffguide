@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## [0.11.0](https://github.com/kaiketsu-labs/diffguide/compare/v0.10.0...v0.11.0) (2026-12-04)
+
+
+### Notes
+
 - Claude moves from the card under its header chip to a panel on the right of the review page, beside every tab. It holds one feed of your messages and Claude's answers from every thread, each naming the line it came from, and a box to Ask or Implement about the whole PR, or in a thread you pick by clicking one of its messages. Retry and Stop sit in its ··· menu. The chip opens and closes it, and closed it folds to a narrow strip with a dot for new answers. Open or closed is remembered for all pages; pages narrower than 1000 px start with it closed and open it over the page.
 - Menus work from the keyboard and with screen readers: arrow keys move through their rows, the pickers keep typing in the search field while arrows mark a row, and Escape closes a menu and returns to its button.
 - The tabs are lighter: medium-weight labels with plain grey counts.
@@ -37,9 +42,6 @@
 - A review agent's lane lists the candidates it handed back, so a lane no longer says No candidates while its candidates go on to verification. The lane no longer shows a bare "candidates" next to its name.
 - Find in page has Match case, Match whole word and Use regular expression toggles, also on Alt+C, Alt+W and Alt+R. On large diffs the find bar opens at once and searches about twice as fast.
 - HTML previews sit on a white page like a browser's, show images stored in the repository, and drop the help line above them. Comment cards beside the preview no longer overlap when one grows, such as when you show earlier messages.
-
-## [0.11.0](https://github.com/kaiketsu-labs/diffguide/compare/v0.10.0...v0.11.0) (2026-12-04)
-
 
 ### Features
 
