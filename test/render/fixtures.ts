@@ -884,7 +884,7 @@ export const scenes: Readonly<Record<string, Scene>> = {
     { click: '#pick-milestone' }, { click: '#status-button' }, { click: '#merge', expect: '#merge-form:visible' },
     { click: '#merge-cancel' }, { click: '#tab-guide', expect: '#tab-guide[aria-selected=true]' }, { expect: '.guide-intro .section-head button', text: 'Rebuild' },
   ], { saved: { view: 'overview' } }),
-  overview: scene(pullRequest, [{ absent: '#nav-toggle:visible' }, { absent: '#diff-controls:visible' }, { absent: '#range:visible' }, { absent: '#view-menu:visible' }, { expect: '#finish-review:visible', shot: 'overview.png', full: true }], { saved: { view: 'overview' } }),
+  overview: scene(pullRequest, [{ css: ['.avatar.initials', '', 'font-size', '11px'] }, { absent: '#nav-toggle:visible' }, { absent: '#diff-controls:visible' }, { absent: '#range:visible' }, { absent: '#view-menu:visible' }, { expect: '#finish-review:visible', shot: 'overview.png', full: true }], { saved: { view: 'overview' } }),
   // A page saved before the Code tab remembers 'files' or 'guide' as its view; both open Code in that order.
   'code-files': scene(pullRequest, [
     { expect: '#tab-files[aria-selected=true]' }, { absent: '#tab-guide[aria-selected=true]' }, { expect: '#nav-threads .nav-section', text: 'Threads' },
@@ -1029,9 +1029,11 @@ export const scenes: Readonly<Record<string, Scene>> = {
   'guide-unbuilt': scene(withoutGuide, [
     { expect: '#tab-guide[aria-selected=true]' }, { expect: '#files .guide-intro button', text: 'Build guide' }, { expect: '#files .file', count: 4, shot: 'guide-unbuilt.png' },
   ], { saved: { view: 'code', order: 'guide' } }),
-  working: scene(working, [{ shot: 'working.png' }], { saved: { view: 'files' } }),
+  working: scene(working, [{ expect: '.orb-avatar[role=img][aria-label]' }, { css: ['.nav-count', '', 'font-size', '11px'] }, { css: ['#filter-menu', '::before', 'width', '24px'] }, { css: ['#filter-menu', '::before', 'height', '24px'], shot: 'working.png' }], { saved: { view: 'files' } }),
   // A long step shortens the chip, which stays beside Finish review.
   'working-long-step': scene({ ...working, claude: { ...working.claude, text: 'Running sed -n 225,236p src/service/classification/classifier.py' } }, [{ next: ['#bar-review', '#claude-chip', 12], shot: 'working-long-step.png' }], { saved: { view: 'files' }, width: 1200 }),
+  // Half a laptop screen: the working chip shortens instead of pushing Finish review off the page.
+  'working-768': scene(working, [{ noScroll: true, onScreen: '#finish-review', inside: ['#claude-chip .chip-new', '#claude-chip'], next: ['#finish-review', '#claude-chip', 12] }, { expect: '#claude-anchor[data-tip="Reading src/api/client.ts"]', shot: 'working-768.png' }], { saved: { view: 'files' }, width: 768 }),
   // Claude's chip in the header opens and folds the agent panel, which holds the live steps, Review, Stop and new answers; folded, the panel is hidden and takes no room.
   claude: scene(claudeIdle, [
     { expect: '#head #claude-chip .chip-text', text: 'Claude' }, { absent: '#claude-chip .chip-text:has-text("Idle")' }, { expect: '#claude', text: 'Idle' }, { absent: '#claude:has-text("Claude")' }, { level: ['#claude-chip', '#finish-review'] }, { absent: '#claude-body:visible' }, { absent: '#column-toggle' }, { absent: '#claude-col' },
