@@ -177,6 +177,14 @@ window.addEventListener('scroll', () => {
   if (ui.navFrame || prefs.view === 'overview') return;
   ui.navFrame = requestAnimationFrame(() => { ui.navFrame = 0; markCurrentNavFile(false); markEndingFiles(); });
 }, { passive: true });
+// Scrolled down, the header's top row folds into the tab row. Folding shortens the page, so it unfolds only near the very top; one threshold would flicker on short pages.
+const foldHeader = (): void => {
+  const folded = document.body.dataset['compact'] !== undefined;
+  if (!folded && window.scrollY > 64) document.body.dataset['compact'] = '';
+  else if (folded && window.scrollY < 4) delete document.body.dataset['compact'];
+};
+window.addEventListener('scroll', foldHeader, { passive: true });
+foldHeader();
 // Lists and file heads stick under the header and the tab row, which holds the diff controls.
 const bars = new ResizeObserver(() => {
   fitPush();

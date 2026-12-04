@@ -59,6 +59,14 @@ function drawDiffsOnScreen(): void {
   drawTables(onScreen);
 }
 
+/** Find sits in the middle of the diff toolbar on Files and Guide, and in the tab row on Conversation, which has no toolbar. */
+function placeFind(): void {
+  const find = $('find-box');
+  const home = prefs.view === 'overview' ? $('tabs-row') : $('diff-controls');
+  if (find.parentElement === home) return;
+  home.querySelector(':scope > ' + (prefs.view === 'overview' ? '.tabs' : '.gap'))?.after(find);
+}
+
 /** Redraw the file list; given paths, or 'state' for files whose state changed, redraw only those boxes when the rest are on the page. */
 export function renderFiles(only?: readonly (string | undefined)[] | 'state'): void {
   const tab = prefs.view === 'overview' ? 'conversation' : guided() ? 'guide' : 'files';
@@ -66,6 +74,7 @@ export function renderFiles(only?: readonly (string | undefined)[] | 'state'): v
   $('panel-overview').hidden = prefs.view !== 'overview';
   $('panel-files').hidden = prefs.view === 'overview';
   $('code-bar').hidden = prefs.view === 'overview';
+  placeFind();
   showCodeTab();
   renderRangeControls();
   if (!received.files || prefs.view === 'overview') return;

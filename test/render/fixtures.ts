@@ -610,7 +610,9 @@ const treeChecks = (width: number): Step[] => [
   { expect: '#file-filter:visible' }, { tallest: ['#file-filter', 30] }, { after: ['#filter-menu', '#filter-box'] }, { absent: '#search-toggle' }, { expect: '#diff-controls #nav-toggle:visible' }, { absent: '#fold-all' }, { absent: '#nav-split' },
   { css: ['#file-nav', '', 'border-top-style', 'none'] }, { absent: '#nav-threads' }, { absent: '#nav-col .nav-thread' },
   // The list's own heading only folds it on a narrow page; wide, the Files tab already names it.
-  width > 1000 ? { absent: '#file-nav > .nav-head:visible' } : { expect: '#file-nav > .nav-head', text: 'Files' }, { tallest: ['#file-nav .nav-file', 26] },
+  width > 1000 ? { absent: '#file-nav > .nav-head:visible' } : { expect: '#file-nav > .nav-head', text: 'Files' }, { tallest: ['#file-nav .nav-file', 26] }, { css: ['#filter-menu', '', 'border-top-style', 'none'] },
+  // One unbroken line runs down the file list's right edge, from the tabs through the header's bottom strip to the list.
+  ...width > 1000 ? [{ flush: ['#nav-tools', '#nav-col', 0.5] }, { css: ['#nav-tools', '::after', 'bottom', '-20px'] }, { css: ['#nav-tools', '::after', 'top', '-8px'] }] as Step[] : [],
   { absent: '.nav-file .badge:text-is("M")' }, { absent: '.badge.modified' }, { expect: '#file-nav .badge.added', text: 'A' }, { expect: '#file-nav .badge.deleted', text: 'D' }, { expect: '#file-nav .badge.renamed', text: 'R' },
   ...threadsPanelChecks(width),
   ...tabsRowChecks(),
@@ -1038,7 +1040,20 @@ export const scenes: Readonly<Record<string, Scene>> = {
   // A long step shortens the chip, which stays beside Finish review.
   'working-long-step': scene({ ...working, claude: { ...working.claude, text: 'Running sed -n 225,236p src/service/classification/classifier.py' } }, [{ onScreen: '#claude-chip' }, { next: ['#claude-anchor', '#threads-toggle', 12], shot: 'working-long-step.png' }], { saved: { view: 'files' }, width: 1200 }),
   // The header keeps its top gap when it sticks, so the title never jumps on scroll.
-  'sticky-top': scene(pullRequest, [{ css: ['#files-bar', '', 'padding-top', '8px'] }, { scroll: 600, stay: '#title', shot: 'sticky-top.png' }], { saved: { view: 'files' } }),
+  'sticky-top': scene(pullRequest, [{ css: ['#files-bar', '', 'padding-top', '8px'] }, { scroll: 40, stay: '#title', shot: 'sticky-top.png' }], { saved: { view: 'files' } }),
+  // Scrolled down, the top row folds into the tab row: tabs left, the PR's number and branch in the middle, the actions right.
+  'compact-header': scene(pullRequest, [
+    { absent: '#compact-ref-button:visible' }, { scroll: 600, wait: 300 }, { expect: '#compact-ref-button:visible', text: '#42' }, { expect: '#compact-ref-button', text: 'fix/parser' },
+    { absent: '#compact-ref-button:has-text("main")' }, { absent: '#title:visible' }, { level: ['#finish-review', '#tab-files'] }, { level: ['#claude-chip', '#tab-files'] }, { level: ['#compact-ref-button', '#tab-files'] },
+    { after: ['#compact-ref-button', '#tab-guide'] }, { after: ['#head .toolbar', '#compact-ref-button'] }, { noScroll: true }, { shot: 'compact-header.png' },
+    { scroll: 0, wait: 300 }, { absent: '#compact-ref-button:visible' }, { expect: '#title:visible' },
+  ], { saved: { view: 'files' } }),
+  // Too narrow for tabs and actions on one row: the full header stays when scrolled.
+  'compact-header-900': scene(pullRequest, [{ scroll: 600, wait: 300 }, { expect: '#title:visible' }, { absent: '#compact-ref-button:visible' }, { noScroll: true }], { saved: { view: 'files' }, width: 900 }),
+  // Find opens in the middle of the diff toolbar on Files.
+  'find-files': scene(pullRequest, [
+    { send: { find: true }, stay: '#view-menu', expect: '#code-bar #find-box:visible #find-input:focus' }, { after: ['#find-box', '#range'] }, { after: ['#reviewed', '#find-box'] }, { level: ['#find-box', '#range'] }, { shot: 'find-files.png' },
+  ], { saved: { view: 'files' } }),
   // Threads and Claude open in the same place on the right, one at a time.
   'threads-agent': scene(claudeIdle, [
     { same: ['#claude-chip', '#threads-toggle', 'width'] }, { same: ['#claude-chip', '#threads-toggle', 'height'] }, { absent: '#claude-chip.open' },
@@ -1168,7 +1183,7 @@ export const scenes: Readonly<Record<string, Scene>> = {
     { send: { find: true }, expect: '#find-box:visible' }, { fill: ['#find-input', 'compute(1);'], wait: 400 },
     { after: ['#find-box', '#tab-conversation'] }, { after: ['#claude-anchor', '#bar-review'] }, { inside: ['#find-box', '#find-box'] }, { tallest: ['#files-bar', 180], shot: 'find-narrow.png' },
   ], { saved: { view: 'code' }, width: 600 }),
-  'local-find': scene(local, [{ press: 'ControlOrMeta+F', stay: '#view-menu', expect: '#tabs-row #find-box:visible #find-input:focus' }, { tallest: ['#find-box', 28], shot: 'local-find.png' }]),
+  'local-find': scene(local, [{ press: 'ControlOrMeta+F', stay: '#view-menu', expect: '#code-bar #find-box:visible #find-input:focus' }, { after: ['#find-box', '#range'] }, { after: ['#reviewed', '#find-box'] }, { tallest: ['#find-box', 28], shot: 'local-find.png' }]),
   // A folder outside Git names no branch and offers no code review.
   'local-plain': scene({ ...local, headBranch: '' }, [
     { expect: '#byline', text: 'Files in this folder, outside Git' }, { absent: '#byline .branch-ref' }, { click: '#claude-chip', expect: '#claude-body:visible' }, { absent: '#agent-review-card:visible', shot: 'local-plain.png' },
