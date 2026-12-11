@@ -57,6 +57,10 @@ export interface Step {
   readonly highlight?: readonly [string, string];
   /** A selector whose top must not move through this step's send, click and scroll. */
   readonly stay?: string;
+  /** A selector whose place in the page, not in the window, must not move through this step, so nothing above it grows or shrinks. */
+  readonly stayInPage?: string;
+  /** A selector whose top on screen must not move more than half a pixel through this step, such as actions that hold still while the page scrolls. */
+  readonly fixed?: string;
   /** Two selectors: the first must start at or below the bottom of the second, so it does not draw over it. */
   readonly below?: readonly [string, string];
   /** Two selectors: the first must start at or right of the end of the second, so they do not overlap on a row. */
@@ -67,6 +71,8 @@ export interface Step {
   readonly same?: readonly [string, string, string];
   /** Two selectors and a tolerance in pixels: their right edges must line up, as a card's does with the header above it. */
   readonly flush?: readonly [string, string, number];
+  /** Two selectors and a tolerance in pixels: their left edges must line up, as a menu's does with the button that opens it. */
+  readonly leftFlush?: readonly [string, string, number];
   /** Two selectors and a CSS property: the elements must compute different values, such as a card's background and the code's. */
   readonly differs?: readonly [string, string, string];
   /** A selector and a gap in pixels: at least two matches, each at least that far below the one before, so rows do not run together. */
@@ -79,8 +85,14 @@ export interface Step {
   readonly css?: readonly [string, string, string, string];
   /** Two selectors whose vertical centers must line up, as on one row. */
   readonly level?: readonly [string, string];
+  /** Two selectors whose horizontal centers must line up, such as a popover under its button. */
+  readonly centered?: readonly [string, string];
   /** A selector whose whole box must lie inside the window, such as a menu that opens near its bottom edge. */
   readonly onScreen?: string;
+  /** A selector whose box must end at the window's bottom edge, such as a sticky column whose border runs to the bottom. */
+  readonly reachesBottom?: string;
+  /** Two selectors and a gap in pixels: the first must sit inside the second's height with at least that much room above and below, so it does not crowd the row's edges. */
+  readonly room?: readonly [string, string, number];
   /** What the user hits at the middle of this selector is inside it: nothing covers it and no ancestor clips it. */
   readonly topmost?: string;
   /** The page, or the element this selector names, must not scroll sideways: nothing may stick out past its right edge. */
@@ -755,6 +767,13 @@ export const scenes: Readonly<Record<string, Scene>> = {
   ...Object.fromEntries(widths.map((width): [string, Scene] => [`tabs-range-${width}`, { ...filesTabScene(width, [
     { expect: '#range.on' }, ...tabsRowChecks(), { expect: '#range .range-text', text: 'Since your last review' },
     { shot: `tabs-range-${width}.png` },
+    // The menu opens under its button, also with the file list hidden; where it would run off the page it moves in.
+    ...[false, true].flatMap((listHidden): Step[] => [
+      ...listHidden ? [{ click: '#nav-toggle', expect: '#files-layout.list-hidden' }] : [],
+      { click: '#range', wait: 300, expect: '.range-menu:visible' }, { below: ['.range-menu', '#range'] }, { onScreen: '.range-menu' },
+      ...width >= 1100 ? [{ leftFlush: ['.range-menu', '#range-anchor', 1] as const }] : [],
+      { shot: `tabs-range-menu${listHidden ? '-list-hidden' : ''}-${width}.png` }, { press: 'Escape', absent: '.range-menu' },
+    ]),
   ]), messages: [{ state: filesTabState }, { ...filesMessage, files: filesTabFiles, selection: { range: { kind: 'since' }, whitespace: false } }] }])),
   // Hiding the list while a filter narrows the files leaves a dot on View.
   'files-tab-filter-dot': filesTabScene(1280, [
@@ -985,7 +1004,7 @@ export const scenes: Readonly<Record<string, Scene>> = {
     { click: '#view-menu', absent: '.toolbar-menu .picker-row:has-text("margin")' },
     { click: '#view-menu', scroll: 900, expect: '#code-bar #view-menu:visible', shot: 'code-scrolled.png' },
     // At the end of the page the sticky list stays under the tab row.
-    { scroll: 100_000, below: ['#nav-col', '#files-bar'] },
+    { scroll: 100_000, below: ['#nav-col', '#files-bar'], reachesBottom: '#nav-col' },
     { scroll: 0, click: '#view-menu', expect: '.toolbar-menu .picker-row:has-text("File list")' }, { click: '.toolbar-menu .picker-row:has-text("File list")', expect: '#files-layout.list-hidden' }, { absent: '#nav-col:visible', shot: 'list-hidden.png' },
     { click: '.toolbar-menu .picker-row:has-text("File list")', absent: '#files-layout.list-hidden' }, { expect: '#nav-col:visible' },
   ], { saved: { view: 'code', order: 'files' } }),
@@ -1039,14 +1058,15 @@ export const scenes: Readonly<Record<string, Scene>> = {
   working: scene(working, [{ expect: '.orb-avatar[role=img][aria-label]' }, { css: ['.nav-count', '', 'font-size', '11px'] }, { css: ['#filter-menu', '', 'height', '26px'], shot: 'working.png' }], { saved: { view: 'files' } }),
   // A long step shortens the chip, which stays beside Finish review.
   'working-long-step': scene({ ...working, claude: { ...working.claude, text: 'Running sed -n 225,236p src/service/classification/classifier.py' } }, [{ onScreen: '#claude-chip' }, { next: ['#claude-anchor', '#threads-toggle', 12], shot: 'working-long-step.png' }], { saved: { view: 'files' }, width: 1200 }),
-  // The header keeps its top gap when it sticks, so the title never jumps on scroll.
-  'sticky-top': scene(pullRequest, [{ css: ['#files-bar', '', 'padding-top', '8px'] }, { scroll: 40, stay: '#title', shot: 'sticky-top.png' }], { saved: { view: 'files' } }),
+  // Too narrow to fold, the header keeps its top gap when it sticks, so the title never jumps on scroll.
+  'sticky-top': scene(pullRequest, [{ css: ['#files-bar', '', 'padding-top', '8px'] }, { scroll: 40, stay: '#title', shot: 'sticky-top.png' }], { saved: { view: 'files' }, width: 900 }),
   // Scrolled down, the top row folds into the tab row: tabs left, the PR's number and branch in the middle, the actions right.
   'compact-header': scene(pullRequest, [
-    { absent: '#compact-ref-button:visible' }, { scroll: 600, wait: 300 }, { expect: '#compact-ref-button:visible', text: '#42' }, { expect: '#compact-ref-button', text: 'fix/parser' },
-    { absent: '#compact-ref-button:has-text("main")' }, { absent: '#title:visible' }, { level: ['#finish-review', '#tab-files'] }, { level: ['#claude-chip', '#tab-files'] }, { level: ['#compact-ref-button', '#tab-files'] },
-    { after: ['#compact-ref-button', '#tab-guide'] }, { after: ['#head .toolbar', '#compact-ref-button'] }, { noScroll: true }, { shot: 'compact-header.png' },
-    { scroll: 0, wait: 300 }, { absent: '#compact-ref-button:visible' }, { expect: '#title:visible' },
+    { absent: '#compact-ref-button:visible' }, { scroll: 20, wait: 300, fixed: '#finish-review', stayInPage: '#code-main', absent: '#compact-ref-button:visible' }, { onScreen: '#head .toolbar' }, { topmost: '#finish-review', shot: 'compact-header-20.png' }, { scroll: 40, wait: 100, fixed: '#finish-review', onScreen: '#head .toolbar' }, { topmost: '#finish-review', shot: 'compact-header-40.png' }, { below: ['#tabs-row', '#title'] }, { scroll: 600, wait: 300, fixed: '#finish-review', stayInPage: '#code-main' }, { expect: '#compact-ref-button:visible', text: '#42' }, { expect: '#compact-ref-button', text: 'fix/parser' },
+    { absent: '#compact-ref-button:has-text("main")' }, { below: ['#tabs-row', '#title'] }, { level: ['#finish-review', '#tab-files'] }, { level: ['#claude-chip', '#tab-files'] }, { level: ['#compact-ref-button', '#tab-files'] },
+    { after: ['#compact-ref-button', '#tab-guide'] }, { after: ['#head .toolbar', '#compact-ref-button'] }, { noScroll: true }, { reachesBottom: '#nav-col' }, { room: ['#head .toolbar', '#tabs-row', 4] }, { css: ['#head > .title-row', '', 'opacity', '0'] }, { shot: 'compact-header.png' },
+    { hover: '#compact-ref-button', wait: 500 }, { expect: '#compact-ref-button .jump-tip:visible', text: 'Jump to top' }, { expect: '#compact-ref-button .jump-tip svg:visible' }, { centered: ['#compact-ref-button .jump-tip', '#compact-ref-button'] }, { below: ['#compact-ref-button .jump-tip', '#compact-ref-button'] }, { onScreen: '#compact-ref-button .jump-tip' }, { shot: 'compact-header-hover.png' },
+    { scroll: 0, wait: 300, fixed: '#finish-review', stayInPage: '#code-main' }, { absent: '#compact-ref-button:visible' }, { expect: '#title:visible' },
   ], { saved: { view: 'files' } }),
   // Too narrow for tabs and actions on one row: the full header stays when scrolled.
   'compact-header-900': scene(pullRequest, [{ scroll: 600, wait: 300 }, { expect: '#title:visible' }, { absent: '#compact-ref-button:visible' }, { noScroll: true }], { saved: { view: 'files' }, width: 900 }),

@@ -67,12 +67,13 @@ function Facts({ state }: { readonly state: OverviewState }): ReactNode {
   return state.changes ? <><span className="stat-add">{'+' + state.changes.additions}</span>{' '}<span className="stat-del">{'−' + state.changes.deletions}</span></> : null;
 }
 
-/** The PR's number and branch, in the tab row once the header folds into it on scroll. Its tooltip is the title; a click scrolls back to the full header. */
+/** The PR's number and branch, in the tab row once the header folds into it on scroll; a click scrolls back to the full header. */
 export function CompactRef({ state }: { readonly state: OverviewState }): ReactNode {
   const title = state.heading ?? state.title;
-  return <button id="compact-ref-button" className="compact-ref-button" data-tip={title} aria-label={title + ', back to top'} onClick={() => { window.scrollTo({ top: 0 }); }}>
+  return <button id="compact-ref-button" className="compact-ref-button" aria-label={title + ', back to top'} onClick={() => { window.scrollTo({ top: 0 }); }}>
     {state.number === undefined ? null : <span className="compact-number">{'#' + state.number}</span>}
     {state.headBranch ? <span className="compact-branch">{state.headBranch}</span> : null}
+    <span className="jump-tip" aria-hidden="true"><Icon svg={icons.arrowUp} />Jump to top</span>
   </button>;
 }
 
