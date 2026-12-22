@@ -73,11 +73,11 @@
     "package": "node scripts/package.mjs"
   },
   "dependencies": {
-    "@base-ui/react": "1.9.0",
-    "@modelcontextprotocol/sdk": "1.32.2",
-    "highlight.js": "11.12.0",
+    "@base-ui/react": "1.10.0",
+    "@modelcontextprotocol/sdk": "1.32.3",
+    "highlight.js": "11.13.0",
     "jsonc-parser": "3.3.1",
-    "markdown-it": "15.0.3",
+    "markdown-it": "15.1.1",
     "parse5": "8.1.1",
     "pdfjs-dist": "6.5.438",
     "react": "19.3.1",
@@ -87,13 +87,13 @@
   },
   "devDependencies": {
     "@types/node": "^22.20.8",
-    "@types/react": "19.3.3",
+    "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "@types/vscode": "1.100.0",
     "@vscode/vsce": "4.1.1",
     "esbuild": "0.28.2",
-    "playwright-core": "1.66.0",
-    "typescript": "7.0.2"
+    "playwright-core": "1.66.1",
+    "typescript": "7.1.2"
   },
   "contributes": {
     "colors": [
