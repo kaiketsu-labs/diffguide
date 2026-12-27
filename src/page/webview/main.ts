@@ -177,15 +177,44 @@ window.addEventListener('scroll', () => {
   if (ui.navFrame || prefs.view === 'overview') return;
   ui.navFrame = requestAnimationFrame(() => { ui.navFrame = 0; markCurrentNavFile(false); markEndingFiles(); });
 }, { passive: true });
+// On wide pages the bar sticks with a negative top, so the header's top row scrolls away; once it is gone the page counts as folded.
+let barStart = 0;
+const foldHeader = (): void => {
+  const top = parseFloat(getComputedStyle($('files-bar')).top) || 0;
+  const fold = top < 0 ? Math.min(1, window.scrollY / (barStart - top)) : 0;
+  if ((fold === 1) !== (document.body.dataset['compact'] !== undefined)) document.body.toggleAttribute('data-compact', fold === 1);
+};
+window.addEventListener('scroll', foldHeader, { passive: true });
 // Lists and file heads stick under the header and the tab row, which holds the diff controls.
 const bars = new ResizeObserver(() => {
   fitPush();
   fitRange();
-  const tabs = $('files-bar').offsetHeight;
-  document.body.style.setProperty('--tabs-height', tabs + 'px');
-  document.body.style.setProperty('--bar-height', tabs + 'px');
+  const bar = $('files-bar');
+  const row = $('tabs-row');
+  const style = document.body.style;
+  style.setProperty('--head-height', row.offsetTop + 'px');
+  // Where the bar sits in the page before it sticks; while stuck its place on screen no longer says.
+  const barBox = bar.getBoundingClientRect();
+  if (barBox.top > (parseFloat(getComputedStyle(bar).top) || 0) + 0.5) barStart = barBox.top + window.scrollY;
+  const toolbar = $('head').querySelector<HTMLElement>(':scope > .toolbar');
+  if (toolbar) {
+    // Measured without the slide the scroll gave it so far.
+    const slid = new DOMMatrixReadOnly(getComputedStyle(toolbar).transform).m42;
+    const actions = toolbar.getBoundingClientRect();
+    const tabsRow = row.getBoundingClientRect();
+    const shift = tabsRow.top + tabsRow.height / 2 - (actions.top - slid + actions.height / 2);
+    // The actions hold still on screen while the top row scrolls away, through a scroll-driven animation; a scroll handler would lag a frame behind the scroll. The tab row sticks where it lines up with them.
+    style.setProperty('--fold-shift', shift + 'px');
+    style.setProperty('--bar-stuck-top', (barStart - shift) + 'px');
+    style.setProperty('--toolbar-width', toolbar.offsetWidth + 'px');
+  }
+  const tabs = bar.offsetHeight + Math.min(parseFloat(getComputedStyle(bar).top) || 0, 0);
+  style.setProperty('--tabs-height', tabs + 'px');
+  style.setProperty('--bar-height', tabs + 'px');
+  foldHeader();
 });
 bars.observe($('files-bar'));
+bars.observe($('head'));
 post({ action: 'ready' });
 sendThemeColors();
 // VS Code rewrites the page's theme variables and body class when the theme changes.

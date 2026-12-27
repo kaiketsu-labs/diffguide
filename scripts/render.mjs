@@ -94,6 +94,9 @@ async function renderScene(name) {
   for (const step of scene.steps) {
     const top = (selector) => page.evaluate((s) => document.querySelector(s)?.getBoundingClientRect().top, selector);
     const before = step.stay ? await top(step.stay) : undefined;
+    const fixedBefore = step.fixed ? await top(step.fixed) : undefined;
+    const pageTop = (selector) => page.evaluate((s) => { const r = document.querySelector(s)?.getBoundingClientRect(); return r && r.top + window.scrollY; }, selector);
+    const placedBefore = step.stayInPage ? await pageTop(step.stayInPage) : undefined;
     if (step.send) await page.evaluate((m) => window.postMessage(m, '*'), step.send);
     if (step.select) await page.evaluate((selector) => { const node = document.querySelector(selector); if (node) getSelection().selectAllChildren(node); document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true })); }, step.select);
     if (step.drag) {
@@ -127,6 +130,14 @@ async function renderScene(name) {
     if (step.stay) {
       const after = await top(step.stay);
       if (before === undefined || after !== before) errors.push(`expected ${step.stay} to stay at ${before}, got ${after}`);
+    }
+    if (step.fixed) {
+      const after = await top(step.fixed);
+      if (fixedBefore === undefined || after === undefined || Math.abs(after - fixedBefore) > 0.5) errors.push(`expected ${step.fixed} to hold its place on screen at ${fixedBefore}, got ${after}`);
+    }
+    if (step.stayInPage) {
+      const after = await pageTop(step.stayInPage);
+      if (placedBefore === undefined || after === undefined || Math.abs(after - placedBefore) > 0.5) errors.push(`expected ${step.stayInPage} to keep its place in the page at ${placedBefore}, got ${after}`);
     }
     if (step.below) {
       const [lower, upper] = await page.evaluate(([a, b]) => [document.querySelector(a)?.getBoundingClientRect().top, document.querySelector(b)?.getBoundingClientRect().bottom], step.below);
@@ -191,6 +202,22 @@ async function renderScene(name) {
     if (step.onScreen) {
       const box = await page.evaluate((selector) => { const r = document.querySelector(selector)?.getBoundingClientRect(); return r && { top: r.top, bottom: r.bottom, left: r.left, right: r.right, height: window.innerHeight, width: window.innerWidth }; }, step.onScreen);
       if (!box || box.top < 0 || box.left < 0 || box.bottom > box.height + 0.5 || box.right > box.width + 0.5) errors.push(`expected ${step.onScreen} on screen, got ${JSON.stringify(box)}`);
+    }
+    if (step.centered) {
+      const [a, b] = await page.evaluate((selectors) => selectors.map((s) => { const r = document.querySelector(s)?.getBoundingClientRect(); return r && r.left + r.width / 2; }), step.centered);
+      if (a === undefined || b === undefined || Math.abs(a - b) > 1) errors.push(`expected ${step.centered[0]} (center ${a}) centered on ${step.centered[1]} (center ${b})`);
+    }
+    if (step.leftFlush) {
+      const [a, b] = await page.evaluate((selectors) => selectors.map((s) => document.querySelector(s)?.getBoundingClientRect().left), step.leftFlush.slice(0, 2));
+      if (a === undefined || b === undefined || Math.abs(a - b) > step.leftFlush[2]) errors.push(`expected ${step.leftFlush[0]} (left ${a}) to line up with ${step.leftFlush[1]} (left ${b})`);
+    }
+    if (step.room) {
+      const [inner, outer] = await page.evaluate((selectors) => selectors.map((s) => { const r = document.querySelector(s)?.getBoundingClientRect(); return r && { top: r.top, bottom: r.bottom }; }), step.room.slice(0, 2));
+      if (!inner || !outer || inner.top - outer.top < step.room[2] || outer.bottom - inner.bottom < step.room[2]) errors.push(`expected ${step.room[0]} (${inner?.top}-${inner?.bottom}) inside ${step.room[1]} (${outer?.top}-${outer?.bottom}) with at least ${step.room[2]} px above and below`);
+    }
+    if (step.reachesBottom) {
+      const [bottom, height] = await page.evaluate((selector) => [document.querySelector(selector)?.getBoundingClientRect().bottom, window.innerHeight], step.reachesBottom);
+      if (bottom === undefined || Math.abs(bottom - height) > 0.5) errors.push(`expected ${step.reachesBottom} to end at the window's bottom (${height} px), got ${bottom}`);
     }
     if (step.noScroll) {
       const [wide, shown] = await page.evaluate((selector) => { const node = selector === true ? document.documentElement : document.querySelector(selector); return node ? [node.scrollWidth, node.clientWidth] : [Infinity, 0]; }, step.noScroll);

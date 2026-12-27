@@ -10,6 +10,8 @@ import { post } from '../transport.js';
 import { PushSplit, openPageMenu } from './actions.js';
 import { mergeReady, toggleMergeMenu } from './merge.js';
 import { Icon, Labeled } from './parts.js';
+import { MergeStatus } from './MergeMenu.js';
+import { ThreadsButton } from '../threads/list.js';
 import { closeTitleForm, copyValue, editTitle, titleEditing } from './pullRequest.js';
 import { BaseRef } from './reviewers.js';
 
@@ -65,6 +67,16 @@ function Facts({ state }: { readonly state: OverviewState }): ReactNode {
   return state.changes ? <><span className="stat-add">{'+' + state.changes.additions}</span>{' '}<span className="stat-del">{'−' + state.changes.deletions}</span></> : null;
 }
 
+/** The PR's number and branch, in the tab row once the header folds into it on scroll; a click scrolls back to the full header. */
+export function CompactRef({ state }: { readonly state: OverviewState }): ReactNode {
+  const title = state.heading ?? state.title;
+  return <button id="compact-ref-button" className="compact-ref-button" aria-label={title + ', back to top'} onClick={() => { window.scrollTo({ top: 0 }); }}>
+    {state.number === undefined ? null : <span className="compact-number">{'#' + state.number}</span>}
+    {state.headBranch ? <span className="compact-branch">{state.headBranch}</span> : null}
+    <span className="jump-tip" aria-hidden="true"><Icon svg={icons.arrowUp} />Jump to top</span>
+  </button>;
+}
+
 export function Head({ state }: { readonly state: OverviewState }): ReactNode {
   const canEdit = state.details?.canEdit === true;
   const editing = titleEditing();
@@ -80,11 +92,14 @@ export function Head({ state }: { readonly state: OverviewState }): ReactNode {
     <span id="facts" className="muted facts"><Facts state={state} /></span>
     <span id="head-gap" className="gap" />
     <span className="toolbar">
+      <span id="status-anchor" className="menu-anchor pr-only"><MergeStatus state={state} /></span>
       <PushSplit state={state} />
-      <ClaudeChip state={state} />
       <button id="merge-head" className={ready ? 'small pr-only primary' : 'small pr-only'} data-pr-action="" disabled={ui.busy} hidden={!ready} onClick={() => { toggleMergeMenu(true); }}>Merge</button>
       <FinishReview state={state} />
       <span className="menu-anchor"><button id="page-menu-button" className="icon-button" data-tip="More" aria-label="More" aria-haspopup="true" aria-expanded="false" onClick={openPageMenu}><Icon svg={icons.more} /></button></span>
+      <span className="divider" />
+      <ThreadsButton />
+      <ClaudeChip state={state} />
     </span>
   </>;
 }

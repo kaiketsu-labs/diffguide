@@ -123,7 +123,7 @@ const scenarios = [
       step('Review local changes opened the review page');
 
       if (await page.isVisible('#tab-guide') || await page.isVisible('#tab-conversation') || await page.isVisible('#finish-review')) throw new Error('Local mode still shows tabs or Finish review');
-      await page.waitForSelector('#tabs-row #view-menu:visible', { timeout: 5_000 });
+      await page.waitForSelector('#diff-controls #view-menu:visible', { timeout: 5_000 });
       if (await page.isVisible('#panel-overview')) throw new Error('Local mode still shows Overview');
       step('Local mode opened Code directly without tabs, Overview or Finish review');
       const line = 'td.num.pick[data-path="src/export/stream.ts"][data-side="new"]';
@@ -378,7 +378,7 @@ const scenarios = [
         const cell = body.querySelector('td.code');
         return cell.textContent.trim();
       });
-      await page.click('#reviewed');
+      await page.click('#tabs-row > .gap');
       await workbench.keyboard.press('Control+f');
       await workbench.keyboard.type(target);
       await workbench.keyboard.press('Enter');
@@ -458,7 +458,7 @@ const scenarios = [
         for (const frame of workbench.frames()) if (await frame.$('#tab-files') && !await frame.$('text=stream notes as newline-delimited JSON')) return frame;
         return undefined;
       });
-      await local.waitForSelector('#tabs-row #view-menu:visible', { timeout: 5_000 });
+      await local.waitForSelector('#diff-controls #view-menu:visible', { timeout: 5_000 });
       if (await local.isVisible('#tab-guide') || await local.isVisible('#tab-conversation') || await local.isVisible('#finish-review') || await local.isVisible('#panel-overview')) throw new Error('Reload restored local tabs, Overview or Finish review');
       await workbench.screenshot({ path: join(out, 'reload-local.png') });
       step('The local page opened again in its tab');
@@ -479,7 +479,7 @@ const scenarios = [
       if (await page.locator('#head .toolbar button.primary:visible').count() !== 1) throw new Error('The header has no single filled button');
       await page.click('#pick-reviewers');
       await page.locator('.picker-row', { hasText: 'bob' }).click();
-      await page.click('#reviewed');
+      await page.click('#tabs-row > .gap');
       await page.locator('#reviewers li', { hasText: 'bob' }).locator('text=Review requested').waitFor({ timeout: 10_000 });
       step('Requesting bob as a reviewer showed him as requested in the demo forge');
 
@@ -502,7 +502,7 @@ const scenarios = [
     name: 'maximized panel',
     async run(workbench, step) {
       await palette(workbench, 'DiffGuide: Review local changes');
-      const page = await reviewPage(workbench, '#tabs-row #view-menu');
+      const page = await reviewPage(workbench, '#diff-controls #view-menu');
       await page.click('#files .file-head .name');
       // A maximize within the first second of opening the page comes undone as the page opens; this checks a page already open.
       await new Promise((done) => setTimeout(done, 3_000));

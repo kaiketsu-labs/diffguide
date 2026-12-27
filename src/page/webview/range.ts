@@ -167,7 +167,7 @@ export function renderRangeControls(): void {
 
 /** The range menu: all changes, since your last review, or commits; click a commit for its changes, Shift-click another for the commits between. */
 export function openRangeMenu(): void {
-  openMenu({ trigger: 'range', anchor: $('tabs-row'), className: 'range-menu', entries: rangeEntries });
+  openMenu({ trigger: 'range', align: 'start', className: 'range-menu', entries: rangeEntries });
 }
 
 function rangeEntries(): MenuEntry[] {

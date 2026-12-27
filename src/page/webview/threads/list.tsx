@@ -10,6 +10,10 @@ import { filteredFiles, filtersOn } from '../files/filters.js';
 import { jump } from '../files/table.js';
 import { threadKind } from '../review/review.js';
 import { guided, hostName, prefs, received, ui } from '../state.js';
+import { showAgentPanel } from '../claude/panel.js';
+import { Icon } from '../header/parts.js';
+import { notifyHeader } from '../header/store.js';
+import { icons } from '../../icons.js';
 import { post } from '../transport.js';
 import type { Thread, ThreadKind } from '../types.js';
 import { allThreads, inFiles, standalone } from './model.js';
@@ -25,38 +29,89 @@ function draw(target: HTMLElement, node: ReactNode): void {
   flushSync(() => { shown.render(node); });
 }
 
-/** The Threads section of the file list: threads on files the filters leave by title, open ones first, each in page order; a click jumps to the thread. Each starts with its kind's icon, grey once resolved. */
-export function renderNavThreads(): void {
+/** Which threads the Threads panel lists. */
+type ThreadsFilter = 'all' | 'open' | 'mine';
+let threadsFilter: ThreadsFilter = 'open';
+const filterLabels: Readonly<Record<ThreadsFilter, string>> = { all: 'All', open: 'Open', mine: 'Mine' };
+
+/** Whether the Threads panel is open on the page's right, where the agent panel opens; one of them is open at a time. */
+export function threadsPanelOpen(): boolean {
+  return document.body.dataset['threadsPanel'] === 'open';
+}
+
+/** Open or close the Threads panel; opening it folds the agent panel. */
+export function showThreadsPanel(open: boolean): void {
+  if (open) showAgentPanel(false);
+  document.body.dataset['threadsPanel'] = open ? 'open' : 'closed';
+  renderNavThreads();
+  notifyHeader();
+}
+
+/** Threads the file filters leave, open ones first, each in page order. */
+function listedThreads(): Thread[] {
   const pageFiles = received.files ?? [];
   const order = new Map(treeOrder(fileTree(pageFiles)).map((file, index) => [file.path, index]));
   const shown = new Set(filteredFiles(pageFiles).map((file) => file.path));
-  const threads = allThreads().filter((thread) => standalone(thread) && (prefs.view !== 'code' || guided() || inFiles(thread)) && (shown.has(thread.path) || (!order.has(thread.path) && !filtersOn())))
+  return allThreads().filter((thread) => standalone(thread) && (prefs.view !== 'code' || guided() || inFiles(thread)) && (shown.has(thread.path) || (!order.has(thread.path) && !filtersOn())))
     .sort((left, right) => Number(left.resolved) - Number(right.resolved) || (order.get(left.path) ?? Infinity) - (order.get(right.path) ?? Infinity)
       || left.path.localeCompare(right.path) || left.startLine - right.startLine);
-  const panel = $('nav-threads');
-  const loadError = received.current?.githubError;
-  panel.hidden = threads.length === 0 && loadError === undefined;
-  panel.classList.toggle('folded', ui.threadsFolded);
-  draw(panel, <NavThreads threads={threads} loadError={loadError} />);
 }
 
-function NavThreads({ threads, loadError }: { readonly threads: readonly Thread[]; readonly loadError: string | undefined }): ReactNode {
+/** Threads you started: every local thread, and GitHub threads whose first comment is yours. */
+function mine(thread: Thread): boolean {
+  if (thread.source === 'local') return true;
+  const login = received.current?.conversation?.viewerLogin;
+  return login !== undefined && thread.messages[0]?.author === login;
+}
+
+/** The Threads panel: every thread the file filters leave, narrowed to All, Open or Mine; a click jumps to the thread. Each starts with its kind's icon, grey once resolved. */
+export function renderNavThreads(): void {
+  const panel = $('threads-panel');
+  draw(panel, threadsPanelOpen() ? <ThreadsPanel threads={listedThreads()} loadError={received.current?.githubError} /> : null);
+}
+
+function ThreadsPanel({ threads, loadError }: { readonly threads: readonly Thread[]; readonly loadError: string | undefined }): ReactNode {
+  const open = threads.filter((thread) => !thread.resolved).length;
+  const shown = threads.filter((thread) => threadsFilter === 'all' || (threadsFilter === 'open' ? !thread.resolved : mine(thread)));
   return <>
-    <button className="nav-head nav-section" aria-expanded={!ui.threadsFolded} onClick={() => { ui.threadsFolded = !ui.threadsFolded; renderNavThreads(); }}>
-      <span className={ui.threadsFolded ? 'chevron closed' : 'chevron'} />Threads<span className="muted">{String(threads.length)}</span>
-    </button>
-    <ul className="nav-list">
-      {loadError === undefined ? null : <li className="bad">{`Could not load ${hostName()} comments: ` + loadError}</li>}
-      {threads.map((thread) => {
+    <div className="threads-head">
+      <h2>Threads</h2><span className="muted">{open + ' open'}</span><span className="gap" />
+      <button id="threads-close" className="icon-button" data-tip="Close" aria-label="Close threads" onClick={() => { showThreadsPanel(false); }}><Icon svg={icons.close} /></button>
+    </div>
+    <div className="threads-filters" role="group" aria-label="Show threads">
+      {(['all', 'open', 'mine'] as const).map((filter) => <button key={filter} aria-pressed={threadsFilter === filter} onClick={() => { threadsFilter = filter; renderNavThreads(); }}>{filterLabels[filter]}</button>)}
+    </div>
+    {loadError === undefined ? null : <p className="bad threads-error">{`Could not load ${hostName()} comments: ` + loadError}</p>}
+    {shown.length === 0 ? <EmptyThreads any={threads.length > 0} /> : <ul className="threads-list">
+      {shown.map((thread) => {
         const kind = threadKind(thread);
         return <li key={thread.source + ':' + thread.id}>
-          <button className={'nav-file nav-thread ' + kind + (thread.resolved ? ' resolved' : '')} title={kindName(kind) + ' · ' + thread.location} onClick={() => { jump(thread); }} {...hoverProps(thread)}>
-            <span className="nav-kind" dangerouslySetInnerHTML={{ __html: kindMark(kind) }} /><span className="nav-name">{threadTitle(thread)}</span>
+          <button className={'nav-thread ' + kind + (thread.resolved ? ' resolved' : '')} title={kindName(kind) + ' · ' + thread.location} onClick={() => { jump(thread); }} {...hoverProps(thread)}>
+            <span className="nav-kind" dangerouslySetInnerHTML={{ __html: kindMark(kind) }} />
+            <span className="thread-lines"><span className="nav-name">{threadTitle(thread)}</span><span className="thread-where">{thread.location.split('/').pop()}</span></span>
           </button>
         </li>;
       })}
-    </ul>
+    </ul>}
   </>;
+}
+
+/** What the panel shows when nothing is listed: a first step when there are no threads, the filter's name when it hides them all. */
+function EmptyThreads({ any }: { readonly any: boolean }): ReactNode {
+  return <div className="threads-empty">
+    <Icon svg={icons.comment} />
+    <p className="threads-empty-title">{any ? (threadsFilter === 'open' ? 'No open threads' : 'No threads of yours') : 'No threads yet'}</p>
+    <p className="muted">{any ? 'All shows every thread.' : 'Select lines in a diff to start one.'}</p>
+  </div>;
+}
+
+/** The header's Threads button with the count of open threads; it opens and closes the Threads panel. */
+export function ThreadsButton(): ReactNode {
+  const open = threadsPanelOpen();
+  const count = allThreads().filter((thread) => !thread.resolved && standalone(thread)).length;
+  return <button id="threads-toggle" className={'panel-chip' + (open ? ' on' : '')} aria-pressed={open} aria-controls="threads-panel" data-tip="Threads" aria-label={'Threads, ' + count + ' open'} onClick={() => { showThreadsPanel(!open); }}>
+    <Icon svg={icons.comment} />{count > 0 ? <span className="count">{count}</span> : null}
+  </button>;
 }
 
 /** A thread's name in lists: its title, or the first line of its first message. */
@@ -162,6 +217,13 @@ function showThreadHover(anchor: HTMLElement, thread: Thread): void {
   const height = threadHover.offsetHeight;
   const width = threadHover.offsetWidth;
   const top = (y: number): string => Math.max(8, Math.min(y, window.innerHeight - 8 - height)) + 'px';
+  // Beside the Threads panel the card opens to its left, so it never covers the other threads.
+  const panel = anchor.closest('#threads-panel')?.getBoundingClientRect();
+  if (panel && panel.left - 8 - width >= 8) {
+    threadHover.style.top = top(box.top - 9);
+    threadHover.style.left = panel.left - 8 - width + 'px';
+    return;
+  }
   // Beside the file list the card opens to its right, so it never covers the other threads.
   const list = anchor.closest('#nav-col')?.getBoundingClientRect();
   if (list && list.right + 8 + width <= window.innerWidth - 8) {

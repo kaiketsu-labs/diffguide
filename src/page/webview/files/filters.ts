@@ -56,7 +56,7 @@ function chaptersShown(): boolean {
 
 /** Show or hide the file list; the View button shows a dot while a hidden list still filters the files. */
 export function showListToggle(): void {
-  $('files-layout').classList.toggle('list-hidden', prefs.listHidden || chaptersShown());
+  for (const id of ['files-layout', 'code-bar']) $(id).classList.toggle('list-hidden', prefs.listHidden || chaptersShown());
   const toggle = $('nav-toggle');
   toggle.hidden = chaptersShown();
   setTip(toggle, prefs.listHidden ? 'Show file list' : 'Hide file list');
